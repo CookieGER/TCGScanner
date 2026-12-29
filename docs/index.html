@@ -40,8 +40,10 @@
   <p id="read" class="quiet"></p>
   <div id="hits"></div>
   <form id="missing">
-    <label for="expected">Nicht dabei? Name und Nummer der Karte:</label>
-    <div><input id="expected" autocomplete="off" placeholder="z. B. Glurak 4/102"><button>Speichern</button></div>
+    <label for="expected">Nicht dabei? Suche nach Name, Nummer oder Set:</label>
+    <input id="expected" type="search" autocomplete="off" placeholder="z. B. Glurak 4/102">
+    <ul id="found"></ul>
+    <button>Karte gibt es hier nicht</button>
   </form>
 </section>
 

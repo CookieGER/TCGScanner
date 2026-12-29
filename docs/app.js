@@ -11,7 +11,7 @@ count();
 
 try {
   await scanner.init(t => { $('status').textContent = t + ' …'; });
-  $('status').textContent = `${scanner.cards.length.toLocaleString('de-DE')} Karten bereit.`;
+  $('status').textContent = `${scanner.cards.length.toLocaleString('de-DE')} Karten bereit, weitere ${scanner.rest.length} nur über die Suche.`;
   $('go').textContent = 'Kamera starten'; $('go').disabled = false;
 } catch (e) {
   console.error(e);
@@ -74,13 +74,20 @@ function show() {
     if (r.sure) b.className = 'sure';
     b.append(img, n, s); b.onclick = () => done(i, label(r)); return b;
   }));
-  $('expected').value = ''; $('sheet').hidden = false; $('sheet').scrollTop = 0;
+  $('expected').value = ''; $('found').replaceChildren(); $('sheet').hidden = false; $('sheet').scrollTop = 0;
 }
 function done(rank, expected) {
   log.push({ rank, expected, first: label(current.results[0]), sure: current.results[0].sure, numbers: current.numbers.map(z => `${z.n}/${z.of}`), ms: current.ms.image + current.ms.number });
   save(); $('sheet').hidden = true;
 }
-$('missing').onsubmit = e => { e.preventDefault(); done(-1, $('expected').value.trim() || 'unbekannt'); };
+$('expected').oninput = () => {
+  $('found').replaceChildren(...scanner.search($('expected').value).map(r => {
+    const l = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
+    b.type = 'button'; b.textContent = r.card.n; s.textContent = `${r.set.n} ${r.card.l}${r.set.o ? '/' + r.set.o : ''}${r.image ? '' : ' · ohne Vergleichsbild'}`;
+    b.append(s); b.onclick = () => done(current.results.findIndex(x => x.card.id === r.card.id), label(r) + (r.image ? '' : ' [ohne Vergleichsbild]')); l.append(b); return l;
+  }));
+};
+$('missing').onsubmit = e => { e.preventDefault(); done(-1, ($('expected').value.trim() || 'unbekannt') + ' [nicht im Verzeichnis]'); };
 $('cancel').onclick = () => { $('sheet').hidden = true; };
 
 function summary() {

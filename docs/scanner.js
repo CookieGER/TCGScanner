@@ -29,7 +29,7 @@ export class Scanner {
   async init(onStep = () => {}) {
     onStep('Kartenverzeichnis laden');
     const meta = await load('data/cards.json', 'json');
-    this.cards = meta.cards; this.sets = meta.sets; this.dim = meta.dim; this.inDim = meta.inDim;
+    this.cards = meta.cards; this.rest = meta.rest; this.sets = meta.sets; this.dim = meta.dim; this.inDim = meta.inDim;
     this.index = new Int8Array(await load('data/index.bin'));
     const proj = new Float32Array(await load('data/projection.bin'));
     this.mean = proj.subarray(0, this.inDim);
@@ -101,6 +101,21 @@ export class Scanner {
     const val = i => scores[i] + (hit[i] && scores[i] > max - 0.15 ? 0.15 : 0);
     const res = order.slice(0, 400).sort((a, b) => val(b) - val(a)).slice(0, top);
     return res.map((i, r) => ({ card: this.cards[i], set: this.sets[this.cards[i].s], score: scores[i], number: hit[i], sure: r === 0 && hit[i] && i === order[0] }));
+  }
+
+  // Sucht nach Name, Nummer oder Setname, auch in Karten ohne Vergleichsbild.
+  search(text, top = 30) {
+    const flat = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), words = flat(text).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    this.texts ||= [...this.cards, ...this.rest].map(c => {
+      const set = this.sets[c.s], short = c.l.replace(/^0+(?=\d)/, '');
+      return [c, flat(`${c.n} ${set.n}`), set.o ? [c.l, short, `${c.l}/${set.o}`, `${short}/${set.o}`].map(flat) : [flat(c.l), flat(short)]];
+    });
+    const out = [];
+    for (const [card, t, nums] of this.texts) {
+      if (words.every(w => /\d/.test(w) ? nums.includes(w) || t.split(' ').includes(w) : t.includes(w))) { out.push({ card, set: this.sets[card.s], image: !!card.im }); if (out.length >= top) break; }
+    }
+    return out;
   }
 
   async identify(src) {
