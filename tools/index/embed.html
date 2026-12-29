@@ -1,0 +1,10 @@
+<script type=module>
+import {ImageEmbedder} from '/app/vendor/mediapipe/vision_bundle.mjs';
+const fs={wasmLoaderPath:'/app/vendor/mediapipe/vision_wasm_internal.js',wasmBinaryPath:'/app/vendor/mediapipe/vision_wasm_internal.wasm'};
+const mk=m=>ImageEmbedder.createFromOptions(fs,{baseOptions:{modelAssetPath:(m.includes('small')?'/models/':'/app/vendor/mediapipe/')+m,delegate:'CPU'},runningMode:'IMAGE',l2Normalize:true});
+const S=await mk('mobilenet_v3_small.tflite'),L=await mk('mobilenet_v3_large.tflite');
+const c=document.createElement('canvas');c.width=c.height=224;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';
+window.run=async(ids)=>{for(const i of ids){try{const r=await fetch('/img/'+i+'.webp');if(!r.ok)continue;const b=await createImageBitmap(await r.blob());x.drawImage(b,0,0,224,224);
+ const a=S.embed(c).embeddings[0].floatEmbedding,d=L.embed(c).embeddings[0].floatEmbedding;const o=new Float32Array(a.length+d.length);o.set(a);o.set(d,a.length);await fetch('/put/'+i,{method:'POST',body:o});}catch(e){console.log(i,e.message)}}return S.embed(c).embeddings[0].floatEmbedding.length};
+window.ready=1;
+</script>

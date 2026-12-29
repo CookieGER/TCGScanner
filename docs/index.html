@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<title>Scanner-Test</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="start">
+  <h1>Scanner-Test</h1>
+  <p>Scanne etwa 100 deutsche Pokémon-Karten und tippe jedes Mal auf den richtigen Treffer. So sehen wir, ob die Erkennung im Browser gut genug ist.</p>
+  <ul>
+    <li>Karte ohne Hülle auf einen einfarbigen Untergrund legen</li>
+    <li>Den Rahmen möglichst genau mit der Karte füllen</li>
+    <li>Spiegelungen vermeiden, besonders bei Holo-Karten</li>
+  </ul>
+  <button id="go" class="primary" disabled>Wird geladen</button>
+  <p id="status" role="status">Beim ersten Öffnen werden etwa 35 MB geladen.</p>
+  <p class="quiet">Deine Fotos bleiben auf dem Gerät. Nur die Vorschaubilder der Treffer kommen von TCGdex.</p>
+</main>
+
+<div id="camera" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="frame" aria-hidden="true"></div>
+  <p id="hint" role="status">Karte in den Rahmen legen</p>
+  <div id="bar">
+    <button id="stats" aria-label="Auswertung öffnen">0 Karten</button>
+    <button id="shot" aria-label="Karte scannen"></button>
+    <label id="pick">Foto<input id="file" type="file" accept="image/*"></label>
+  </div>
+</div>
+
+<section id="sheet" hidden aria-label="Treffer">
+  <header><h2>Welche Karte ist es?</h2><button id="cancel">Verwerfen</button></header>
+  <p id="read" class="quiet"></p>
+  <div id="hits"></div>
+  <form id="missing">
+    <label for="expected">Nicht dabei? Name und Nummer der Karte:</label>
+    <div><input id="expected" autocomplete="off" placeholder="z. B. Glurak 4/102"><button>Speichern</button></div>
+  </form>
+</section>
+
+<section id="report" hidden aria-label="Auswertung">
+  <header><h2>Auswertung</h2><button id="close">Schließen</button></header>
+  <dl id="numbers"></dl>
+  <h3>Falsch oder nicht erkannt</h3>
+  <ol id="misses"></ol>
+  <button id="copy" class="primary">Ergebnis kopieren</button>
+  <button id="reset">Test neu beginnen</button>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
