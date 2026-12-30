@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <main id="login" hidden>
@@ -51,12 +51,14 @@
     <div id="summary" hidden>
       <p id="filtered" class="quiet" role="status"></p>
       <button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button>
+      <button id="wish-market" type="button" class="plain" aria-haspopup="dialog" hidden>Cardmarket</button>
       <button id="scope-share" type="button" class="plain" hidden>Teilen</button>
       <button id="pick" type="button" class="plain" hidden>Auswählen</button>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
     <div id="friend-trades" class="stack" hidden></div>
     <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
+    <div id="binders" hidden></div>
     <div id="folders" hidden></div>
     <div id="decks" hidden></div>
     <div id="binder"></div>
@@ -80,6 +82,7 @@
       <button type="button" class="chip" data-have="missing">Fehlt</button>
       <button type="button" class="chip" id="have-extra" hidden>Mit Sonderdrucken</button>
     </div>
+    <button id="set-binder" type="button" aria-haspopup="dialog" hidden>Als Binder ansehen</button>
     <p id="search-note" class="quiet" role="status"></p>
     <div id="set-hits"></div>
     <div id="results" class="page"></div>
@@ -284,6 +287,54 @@
     <button id="deck-save" class="primary"></button>
     <button id="deck-remove" type="button" class="danger" hidden></button>
   </form>
+</dialog>
+
+<dialog id="binder-open" aria-labelledby="binder-title">
+  <header class="top"><h2 id="binder-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+  <p id="binder-note" class="quiet" role="status"></p>
+  <div id="binder-pages" tabindex="0" role="group" aria-label="Seiten des Binders"></div>
+  <div id="binder-nav">
+    <button id="binder-prev" type="button" aria-label="Zurückblättern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <span id="binder-at" role="status"></span>
+    <button id="binder-next" type="button" aria-label="Weiterblättern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <div class="bar"><button id="binder-change" type="button">Ändern</button><button id="binder-gap" type="button">Nächste Lücke</button><button id="binder-wants" type="button" class="primary">Wantliste</button></div>
+</dialog>
+
+<dialog id="binder-edit" aria-labelledby="binder-edit-title">
+  <form id="binder-form" class="stack">
+    <header class="top"><h2 id="binder-edit-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="binder-which" class="stack"><label>Sprache<select id="binder-lang"></select></label><label>Set<select id="binder-set" required></select></label></div>
+    <div class="stack tight"><span class="quiet" id="binder-kind-label">Was gehört hinein?</span>
+      <div id="binder-kind" class="segments" role="group" aria-labelledby="binder-kind-label"><button type="button" data-master="true">Master-Set</button><button type="button" data-master="false">Jede Karte einmal</button></div>
+      <span class="quiet">Im Master-Set hat jede Ausführung ihr eigenes Fach, also Normal, Holo und Reverse.</span></div>
+    <div class="stack tight"><span class="quiet" id="binder-pockets-label">Fächer je Seite</span>
+      <div id="binder-pockets" class="segments" role="group" aria-labelledby="binder-pockets-label"><button type="button" data-pockets="4">4</button><button type="button" data-pockets="9">9</button><button type="button" data-pockets="12">12</button></div></div>
+    <p class="error" id="binder-error" role="alert"></p>
+    <button id="binder-save" class="primary"></button>
+    <button id="binder-remove" type="button" class="danger" hidden></button>
+  </form>
+</dialog>
+
+<dialog id="wants" aria-labelledby="wants-title">
+  <div class="stack">
+    <header class="top"><h2 id="wants-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="wants-range" class="segments" role="group" aria-label="Umfang"></div>
+    <p id="wants-sum" role="status"></p>
+    <p class="error" id="wants-error" role="alert"></p>
+    <button id="wants-wish" type="button"></button>
+    <button id="wants-unwish" type="button" class="plain" hidden></button>
+    <section id="wants-market" class="friend-box">
+      <h3>Liste für Cardmarket</h3>
+      <div id="wants-print" class="segments" role="group" aria-label="Welcher Druck?"><button type="button" data-print="exact">Dieser Druck</button><button type="button" data-print="any">Jeder Druck</button></div>
+      <p id="wants-text" role="status"></p>
+      <div id="wants-copies" class="stack"></div>
+      <ul id="wants-notes" class="quiet"></ul>
+      <details id="wants-preview"><summary>Text ansehen</summary><textarea id="wants-lines" rows="8" readonly aria-label="Liste für Cardmarket"></textarea></details>
+      <p class="quiet">So geht es weiter: Bei Cardmarket eine Wants-Liste anlegen, dort „Deckliste hinzufügen“ öffnen und den Text einfügen. Rot gemeldete Zeilen hat Cardmarket nicht erkannt.</p>
+      <a class="button" href="https://www.cardmarket.com/de/Pokemon/Wants" target="_blank" rel="noopener">Wants-Listen bei Cardmarket öffnen</a>
+    </section>
+  </div>
 </dialog>
 
 <dialog id="account-dialog" aria-labelledby="account-title">

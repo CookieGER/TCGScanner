@@ -3,6 +3,7 @@
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
+  python sync.py products  Produktnamen von Cardmarket für Wants-Listen auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
@@ -407,6 +408,60 @@ def store_cards(conn, cards, english, products, names):
                 'cardmarket_product_id', 'price_column', 'single_finish'], variants)
 
 
+# --- Namen bei Cardmarket -----------------------------------------------------
+
+# Cardmarket nennt in der Produktliste keine Namen der Erweiterungen. Meist sind es die englischen Setnamen.
+EXPANSIONS = {'svp': 'SV Black Star Promos'}
+
+
+def product_names(conn):
+    """Name, Attacken, Version und Erweiterung je Produkt, wie sie eine Wants-Liste braucht.
+
+    Cardmarket zählt Versionen (V.1, V.2) je Erweiterung über Karten mit gleichem Namen und gleichen Attacken,
+    in der Reihenfolge der Produktnummern."""
+    listed = get_json(PRODUCT_FILE)['products']
+    if len(listed) < 50000:
+        sys.exit(f'Produktliste wirkt unvollständig ({len(listed)} Produkte), Abbruch.')
+    same, meanings = {}, {}
+    for p in sorted(listed, key=lambda p: p['idProduct']):
+        p['bare'] = re.sub(r'\s*\[.*$', '', p['name'])
+        same.setdefault((p['idExpansion'], p['idMetacard']), []).append(p['idProduct'])
+        meanings.setdefault((p['idExpansion'], p['bare']), set()).add(p['idMetacard'])
+    listed = {p['idProduct']: p for p in listed}
+
+    linked = conn.execute('''
+        select distinct v.cardmarket_product_id, c.set_id, coalesce(e.name, j.name) from public.card_variants v
+        join public.cards c on c.id = v.card_id
+        left join public.set_texts e on e.set_id = c.set_id and e.lang = 'en'
+        left join public.set_texts j on j.set_id = c.set_id and j.lang = 'ja'
+        where v.cardmarket_product_id is not null''').fetchall()
+    # Sonderdrucke führt Cardmarket oft in einer anderen Erweiterung. Zum Set gehört die häufigste.
+    counts = {}
+    for product, set_id, _ in linked:
+        if product in listed:
+            of = counts.setdefault(set_id, {})
+            of[listed[product]['idExpansion']] = of.get(listed[product]['idExpansion'], 0) + 1
+    rows = {}
+    for product, set_id, set_name in linked:
+        p = listed.get(product)
+        if not p:
+            continue
+        prints, attacks = same[p['idExpansion'], p['idMetacard']], re.search(r'\[(.*)\]', p['name'])
+        expansion = EXPANSIONS.get(set_id, set_name)
+        # Namen mit „&“ erkennt das Einfügefeld nicht als Erweiterung, Namen wie „Boss's Orders - Ghetsis“ lehnt es
+        # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist.
+        exact = expansion and '&' not in expansion and ' - ' not in p['bare'] \
+            and len(meanings[p['idExpansion'], p['bare']]) == 1 and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
+        rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
+                         prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute('delete from public.cardmarket_products')
+        with cur.copy('copy public.cardmarket_products (product_id, name, attacks, version, expansion) from stdin') as copy:
+            for row in rows.values():
+                copy.write_row(row)
+    print(f'Cardmarket-Namen: {len(rows)} Produkte, davon {sum(bool(r[4]) for r in rows.values())} eindeutig mit Erweiterung')
+
+
 # --- Deckregeln --------------------------------------------------------------
 
 # In einer Abfrage lassen sich tausend Karten holen, daher werden die Angaben jeden Tag vollständig erneuert.
@@ -685,7 +740,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'rules': rules, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'migrate': migrate, 'catalog': catalog, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

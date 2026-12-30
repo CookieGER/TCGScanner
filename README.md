@@ -71,6 +71,18 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 
 In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
 
+### Set-Binder und Wantliste
+
+`docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst.
+
+`docs/sammlung/cardmarket.js` schreibt fehlende Karten als Text für das Feld „Deckliste hinzufügen“ einer Wants-Liste:
+
+- „Dieser Druck“ schreibt `1x Spewpa (V.2) (Perfect Order)`. Cardmarket beschreibt das nur für andere Spiele, bei Pokémon haben es andere mit einzelnen Karten erfolgreich ausprobiert.
+- „Jeder Druck“ schreibt Name und Attacken, `1x Umbreon EX Moon Mirage Onyx`. So steht es in der Anleitung von Cardmarket für Pokémon, trifft aber auch Drucke aus anderen Sets.
+- `sync.py products` bereitet die Namen täglich aus der Produktliste vor (`cardmarket_products`). Die Versionsnummer ist der Rang der Produktnummer unter gleichen Karten einer Erweiterung. Verglichen mit bekannten Adressen bei Cardmarket stimmt das, dokumentiert ist es nicht.
+- Fehlt `expansion`, lässt sich der Druck nicht eindeutig angeben, und es bleibt bei Name und Attacken. Das betrifft Setnamen mit „&“, Trainer wie „Boss's Orders - Ghetsis“, Sonderdrucke in anderen Erweiterungen und verschiedene Karten gleichen Namens in einem Set.
+- Reverse und Kartennummern kennt das Feld nicht. Eine Wants-Liste fasst 150 Einträge, längere Listen teilt die App auf.
+
 ### Preisalarm
 
 `docs/sammlung/alarm.js` meldet das Gerät an und zeigt Einstellungen und letzte Alarme. Wann gemeldet wird, steht in `make_price_alerts` (Migration 0010).
