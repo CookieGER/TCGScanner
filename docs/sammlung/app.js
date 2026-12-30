@@ -10,9 +10,10 @@ import { initShare } from './teilen.js?v=1';
 import { initAlarm } from './alarm.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=9';
+import { initVersions } from './versionen.js?v=10';
 import { initCalendar } from './kalender.js?v=1';
 import { initDecks } from './decks.js?v=1';
+import { initSetBinders } from './setbinder.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -85,7 +86,7 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) { clearStand(); alarm.forget(); }
-  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset();
+  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -97,7 +98,7 @@ async function enter(next) {
   // Bis die Datenbank antwortet, steht der letzte Stand vom Gerät da.
   const stand = await readStand(user.id);
   if (stand && user?.id === next.id && !fresh) {
-    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks);
+    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks); setBinders.restore(stand.binders);
     redrawAll(stand.history); drawOffline();
     // Abfragen ohne Netz geben erst nach vielen Sekunden auf. Der Hinweis kommt früher und verschwindet bei Erfolg.
     setTimeout(() => { if (!fresh && loading && user?.id === next.id) { loadError ||= message('Load failed'); drawOffline(); } }, 4000);
@@ -138,7 +139,7 @@ function redrawAll(history) {
 let standTimer;
 function keepStand() {
   clearTimeout(standTimer); const owner = user?.id;
-  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
+  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), binders: setBinders.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
 }
 function drawOffline() {
   $('offline').hidden = !loadError;
@@ -160,7 +161,7 @@ async function refresh() {
     const before = fresh || standTime ? print() : '';
     items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
-    keepStand(); friends.load(); alarm.load(); decks.load();
+    keepStand(); friends.load(); alarm.load(); decks.load(); setBinders.load();
   } catch (e) {
     if (owner !== user?.id || run !== refreshRun) return;
     loadError = message(e); drawOffline();
@@ -178,7 +179,7 @@ async function refreshOne(id, extra) {
     if (owner !== user?.id) return;
     if (!row || run !== refreshRun) return refresh();
     Object.assign(row, extra); const n = items.findIndex(i => i.id === id);
-    items = n < 0 ? [row, ...items] : items.with(n, row); redrawAll(); keepStand();
+    items = n < 0 ? [row, ...items] : items.with(n, row); redrawAll(); keepStand(); setBinders.load();
   } catch { await refresh(); }
 }
 
@@ -206,9 +207,9 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(items, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !count;
   $('value-note').textContent = `${cards(count)}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope); decks.draw(order.scope); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
+  order.drawScopes(); friends.draw(order.scope); decks.draw(order.scope); setBinders.draw(); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
-  $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('show-filter').hidden = wishing;
+  $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
 
   fillFilter('set-filter', 'Alle Sets', new Map(source.map(i => [i.set_id, setName(i)])));
   fillFilter('rarity-filter', 'Jede Seltenheit', new Map(source.filter(i => i.rarity).map(i => [i.rarity, i.rarity])));
@@ -356,7 +357,7 @@ $('more').onclick = () => search(true);
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
   $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Karten suchen'; $('set-back').hidden = !openSet;
-  $('have').hidden = !openSet; $('set-mode').hidden = !openSet && !!q; drawSetHits(q);
+  $('have').hidden = !openSet; $('set-binder').hidden = !openSet || !setBinders.ready; $('set-mode').hidden = !openSet && !!q; drawSetHits(q);
   for (const b of $('set-mode').children) b.setAttribute('aria-pressed', String((b.dataset.mode === 'master') === master));
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
@@ -416,6 +417,7 @@ function drawSet() {
   $('search-note').textContent = !found.length ? 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.'
     : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !owned.has(id(c))).length}` : `${have.length} von ${all.length}${each ? ' Ausführungen' : ''} gesammelt${missing.length ? `. Die fehlenden kosten zusammen etwa ${eur.format(sum(missing, c => c.price || 0) / 100)}` : ''}`;
 }
+$('set-binder').onclick = () => setBinders.openFor(openSet.id, lang, master);
 $('have-extra').onclick = () => { extras = !extras; drawSet(); };
 $('have').onclick = e => { const b = e.target.closest('[data-have]'); if (b) { haveFilter = b.dataset.have; if (found.length) drawSet(); } };
 
@@ -629,6 +631,11 @@ const decks = initDecks({
   get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, language: () => lang, el, check, message, money, cards, toast, pocket, face, title, setName, numberOf, foreign, words, search: matches, openCard, refresh,
   changed: () => { decks.draw(order.scope); keepStand(); },
 });
+const setBinders = initSetBinders({
+  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
+  changed: () => { drawCollection(); $('set-binder').hidden = !openSet || !setBinders.ready; keepStand(); },
+});
+$('wish-market').onclick = () => setBinders.exportWishes(order.wishes);
 const stats = initStats({
   items: () => items, el, money, cards, setName, row: trend.row, change: trend.change,
   // Zeigt in der Ansicht „Karten“ nur, was zu einer Zeile der Verteilung gehört.
