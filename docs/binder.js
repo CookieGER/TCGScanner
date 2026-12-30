@@ -255,6 +255,11 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   if (matched) { // sicher, wenn keine zweite Karte mit demselben Bild infrage kommt oder die Nummer entscheidet
     top.sure = !doubt && top.match >= MATCH && (top.number || !twins(results));
   } else top.sure = top.name >= 0.8 && (top.number || top.match > 0.5);
+  // Ohne Vergleichsbilder muss das Bildmodell klar für eine Karte sprechen. Nachdrucke mit gleichem Motiv liegen gleichauf und bleiben offen.
+  if (!scanner.game.compare && !top.sure) {
+    const ahead = top.score - Math.max(-1, ...results.slice(1).map(r => r.score));
+    top.sure = top.name >= 0.8 ? ahead >= 0.15 : top.score >= 0.6 && ahead >= 0.3;
+  }
   // Karten ohne Vergleichsbild, vor allem Promos: Name und Nummer lesen.
   if (!matched && l !== 'ja' && read && !top.sure) {
     const flat = digits.join(' '), nums = new Set([...flat.matchAll(/\d+/g)].map(m => parseInt(m[0], 10))), names = new Map();
