@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const FIXED = ['all', 'folders', 'sealed', 'wish', 'trade'];
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items()
+// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items(), saveTrade(id, zahl)
 export function initOrder(app) {
   const { el, check, message, money } = app;
   // scope: all, folders (Übersicht der Ordner), sealed (versiegelte Produkte, versiegelt.js), wish, trade oder die ID des offenen Ordners
@@ -169,7 +169,7 @@ export function initOrder(app) {
   function stopPicking() { picking = false; picked.clear(); drawPicking(); }
   function drawPicking() {
     $('pick-bar').hidden = !picking; $('tabs').hidden = picking;
-    $('pick-count').textContent = `${picked.size} gewählt`; $('pick-sort').disabled = !picked.size;
+    $('pick-count').textContent = `${picked.size} gewählt`; $('pick-sort').disabled = $('pick-trade').disabled = !picked.size;
   }
   $('pick').onclick = () => { picking = true; picked.clear(); drawPicking(); app.redraw(); };
   $('pick-done').onclick = () => { stopPicking(); app.redraw(); };
@@ -180,15 +180,20 @@ export function initOrder(app) {
     node.setAttribute('aria-pressed', String(picked.has(i.id))); drawPicking();
   }
 
+  const action = (text, run) => { const b = el('button', '', text); b.type = 'button'; b.onclick = () => apply(run); return b; };
+  const chosen = () => app.items().filter(i => picked.has(i.id));
+  function openAssign(text, list) {
+    $('assign-title').textContent = text; $('assign-error').textContent = ''; $('assign-list').replaceChildren(...list);
+    if (!$('assign').open) $('assign').showModal();
+  }
+  const entries = n => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`;
   $('pick-sort').onclick = () => {
-    const action = (text, run) => { const b = el('button', '', text); b.type = 'button'; b.onclick = () => apply(run); return b; };
-    const chosen = () => app.items().filter(i => picked.has(i.id)), here = folder(), some = chosen();
+    const here = folder();
     const into = f => action(f.name, async () => {
       const rows = chosen().filter(i => !i.folders.has(f.id)).map(i => ({ folder_id: f.id, item_id: i.id }));
       if (rows.length) check(await app.db.from('folder_items').upsert(rows, { onConflict: 'folder_id,item_id', ignoreDuplicates: true }));
       return `In „${f.name}“ einsortiert`;
     });
-    const trade = (keep, text) => async () => { check(await app.db.rpc('mark_for_trade', { p_items: some.map(i => i.id), p_keep: keep })); return text; };
     const fresh = el('button', 'plain', '+ Neuer Ordner'); fresh.type = 'button';
     fresh.onclick = () => editFolder(null, () => $('pick-sort').onclick());
     const list = [el('h3', '', 'In einen Ordner'), ...manual().filter(f => f !== here).map(into), fresh];
@@ -197,18 +202,48 @@ export function initOrder(app) {
       for (let n = 0; n < ids.length; n += 100) check(await app.db.from('folder_items').delete().eq('folder_id', here.id).in('item_id', ids.slice(n, n + 100)));
       return `Aus „${here.name}“ herausgenommen`;
     }));
-    list.push(el('h3', '', 'Tauschliste'));
+    openAssign(`${entries(chosen().length)} einsortieren`, list);
+  };
+  // Ändert nur die Tauschzahl, nie die Anzahl. Gibt es nichts zu entscheiden, wird sofort vorgemerkt.
+  $('pick-trade').onclick = () => {
+    const some = chosen(), trade = (keep, text) => async () => { check(await app.db.rpc('mark_for_trade', { p_items: some.map(i => i.id), p_keep: keep })); return text; };
+    const all = trade(0, 'Zum Tauschen vorgemerkt'), list = [];
+    if (some.every(i => i.quantity === 1 && !i.trade_quantity)) { apply(all); return; }
     if (some.some(i => i.quantity > 1)) list.push(action('Doppelte vormerken, je eine behalten', trade(1, 'Doppelte zum Tauschen vorgemerkt')));
-    list.push(action('Alle Exemplare vormerken', trade(0, 'Zum Tauschen vorgemerkt')));
+    if (some.some(i => i.trade_quantity < i.quantity)) list.push(action('Alle Exemplare vormerken', all));
     if (some.some(i => i.trade_quantity)) list.push(action('Von der Tauschliste nehmen', trade(2147483647, 'Von der Tauschliste genommen')));
-    $('assign-title').textContent = `${some.length} ${some.length === 1 ? 'Eintrag' : 'Einträge'} einsortieren`;
-    $('assign-error').textContent = ''; $('assign-list').replaceChildren(...list);
-    if (!$('assign').open) $('assign').showModal();
+    openAssign(`${entries(some.length)} zum Tausch`, list);
   };
   async function apply(run) {
-    const buttons = $('assign-list').querySelectorAll('button'); buttons.forEach(b => { b.disabled = true; });
+    const buttons = [...$('assign-list').querySelectorAll('button'), $('pick-trade')]; buttons.forEach(b => { b.disabled = true; });
     try { const text = await run(); $('assign').close(); stopPicking(); app.toast(text); await app.refresh(); }
-    catch (err) { $('assign-error').textContent = message(err); buttons.forEach(b => { b.disabled = false; }); }
+    catch (err) { if ($('assign').open) $('assign-error').textContent = message(err); else app.toast(message(err)); buttons.forEach(b => { b.disabled = false; }); }
+  }
+
+  // --- Schon vorhandene Exemplare im Kartenfenster ---
+  // Wer eine Karte über Suche, Set oder Scanner öffnet, merkt vorhandene Exemplare hier vor. „Hinzufügen“ würde die Anzahl erhöhen.
+  function drawOwned(list) {
+    $('card-have').hidden = !list.length;
+    $('card-have-list').replaceChildren(...list.map(i => {
+      const names = [app.variantName(i), i.condition, i.lang !== 'de' && app.langs[i.lang], ...manual().filter(f => i.folders.has(f.id)).map(f => f.name)].filter(Boolean).join(', ');
+      const state = el('span', 'state'), less = el('button', '', '−'), more = el('button', '', '+');
+      let want = i.trade_quantity || 0, saved = want, max = i.quantity, busy = false;
+      const draw = () => {
+        state.textContent = `${want} von ${max}`; less.setAttribute('aria-disabled', String(!want)); more.setAttribute('aria-disabled', String(want >= max));
+      };
+      // Schnelles Tippen: Es läuft immer nur ein Speichern, danach folgt der letzte Stand.
+      async function save() {
+        busy = true;
+        try { while (saved !== want) { const row = await app.saveTrade(i.id, want); if (row.quantity !== max) { max = row.quantity; want = Math.min(want, max); } saved = row.trade_quantity; } }
+        catch (err) { want = saved; if (state.isConnected) $('card-error').textContent = message(err); else app.toast(message(err)); }
+        busy = false; draw();
+      }
+      const step = d => () => { const next = Math.min(max, Math.max(0, want + d)); if (next === want) return; $('card-error').textContent = ''; want = next; draw(); if (!busy) save(); };
+      less.type = more.type = 'button'; less.onclick = step(-1); more.onclick = step(1);
+      less.setAttribute('aria-label', 'Eine weniger zum Tausch'); more.setAttribute('aria-label', 'Eine mehr zum Tausch'); state.setAttribute('role', 'status'); draw();
+      const box = el('div', 'stepper', less, state, more); box.setAttribute('role', 'group'); box.setAttribute('aria-label', `Zum Tausch: ${names}`);
+      return el('div', 'have-row', el('span', '', `${i.quantity}× ${names}`), box);
+    }));
   }
 
   // --- Bereich „Ordner und Tausch“ im Kartenfenster ---
@@ -220,7 +255,7 @@ export function initOrder(app) {
   const cardFolders = () => new Set([...$('card-folders').querySelectorAll('input:checked')].map(i => i.value));
   function fillCard(existing) {
     $('order').hidden = !ready; $('order').open = false; $('wish-open').hidden = !ready || !!existing;
-    $('trade-quantity').value = existing?.trade_quantity || 0;
+    $('trade-quantity').value = existing?.trade_quantity || 0; $('trade-label').textContent = existing ? 'Davon zum Tauschen' : 'Von den neuen zum Tauschen';
     drawCardFolders(existing ? existing.folders : new Set(folder() && !folder().rules ? [scope] : []));
   }
   function drawCardFolders(chosen) {
@@ -302,7 +337,7 @@ export function initOrder(app) {
   return {
     // Für den Stand auf dem Gerät (geraet.js)
     snapshot: () => ({ ready, folders, wishes }), restore: s => { ({ ready, folders, wishes } = s); },
-    load, reset, home: () => setScope('all'), source, units, drawScopes, fillCard, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
+    load, reset, home: () => setScope('all'), source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
     folderList: manual,   // Automatische Ordner füllen sich selbst
     async putInFolder(id, items) { if (id && items.length) check(await app.db.from('folder_items').upsert(items.map(i => ({ folder_id: id, item_id: i })), { onConflict: 'folder_id,item_id', ignoreDuplicates: true })); },
