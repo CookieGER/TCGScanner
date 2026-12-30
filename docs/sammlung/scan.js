@@ -2,29 +2,33 @@
 const $ = id => document.getElementById(id);
 const HINT = 'Karte in den Rahmen legen';
 
-// tools: openCard(karte), pocket(karte, anzahl, unterzeile, preis, onclick), el, ownedCount(id), numberOf(karte)
-export function initScan({ openCard, pocket, el, ownedCount, numberOf }) {
+// tools: openCard(karte), pocket(karte, anzahl, unterzeile, preis, onclick), el, ownedCount(id, sprache), numberOf(karte), language()
+export function initScan({ openCard, pocket, el, ownedCount, numberOf, language }) {
   let capture, scanner, loading, results = [], run = 0, busy = false, added = 0;
   const video = $('scan-video'), dialog = $('scan'), hint = t => { $('scan-hint').textContent = t; };
   const controls = () => {
     $('scan-shot').disabled = busy || !scanner || !video.srcObject;
     $('scan-file').disabled = busy || !scanner; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
   };
-  const toCard = r => ({
-    card_id: r.card.id, name: r.card.n, number: r.card.l, set_id: r.card.s, set_name: r.set.n, official_count: r.set.o,
-    image_url: r.card.im ? `https://assets.tcgdex.net/${r.card.im}` : null,
-  });
+  const toCard = (r, lang = r.lang || scanner.lang) => {
+    const card = scanner.inLang(r.card, lang) || r.card, set = scanner.pools[lang].sets[card.s];
+    return {
+      card_id: card.id, lang, name: card.n, other_names: card.t, number: card.l,
+      set_id: card.s, set_name: set.n, abbreviation: set.k, official_count: set.o,
+      image_url: card.im ? `https://assets.tcgdex.net/${card.im}` : null,
+    };
+  };
 
   // Etwa 40 MB beim ersten Mal, deshalb erst laden, wenn jemand scannen will.
   function load() {
     return loading ||= (async () => {
-      const { Scanner } = await import('../scanner.js?v=3'), s = new Scanner();
+      const { Scanner } = await import('../scanner.js?v=4'), s = new Scanner();
       await s.init(t => hint(`${t} …`)); scanner = s;
     })().catch(e => { loading = null; throw e; });
   }
 
   async function camera() {
-    const mine = run; capture ||= await import('../capture.js?v=1');
+    const mine = run; capture ||= await import('../capture.js?v=2');
     if (mine !== run) return;
     try { await capture.startCamera(video, () => mine === run); return ''; } catch (e) {
       if (mine !== run) return;
@@ -50,8 +54,9 @@ export function initScan({ openCard, pocket, el, ownedCount, numberOf }) {
     try {
       const frames = await get(); if (mine !== run) return;
       hint('Karte wird erkannt …'); await new Promise(r => setTimeout(r, 30));
-      const found = (await scanner.identify(frames)).results; if (mine !== run) return;
-      results = found; hint(HINT);
+      scanner.setLang(language());
+      const found = await scanner.identify(frames); if (mine !== run) return;
+      results = found.results; results[0].lang = found.lang; hint(HINT);
       results[0].sure ? pick(results[0]) : showHits();
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; controls(); }
@@ -60,7 +65,7 @@ export function initScan({ openCard, pocket, el, ownedCount, numberOf }) {
   $('scan-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scan(async () => [await capture.fromFile(f)]); };
 
   const pick = r => { openCard(toCard(r)); $('card-other').hidden = false; };
-  const tile = r => { const c = toCard(r); return pocket(c, ownedCount(c.card_id), `${numberOf(c)} ${c.set_name}`, undefined, () => pick(r)); };
+  const tile = r => { const c = toCard(r); return pocket(c, ownedCount(c.card_id, c.lang), `${numberOf(c)} ${c.set_name}`, undefined, () => pick(r)); };
   function showHits() {
     $('hits-query').value = ''; $('hits-note').textContent = ''; $('hits-list').replaceChildren(...results.map(tile));
     if (!$('hits').open) $('hits').showModal();

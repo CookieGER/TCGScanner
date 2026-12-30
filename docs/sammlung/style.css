@@ -40,6 +40,9 @@ select{-webkit-appearance:none;appearance:none;text-overflow:ellipsis;padding-ri
 .pocket .sub{color:var(--quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pocket .price{font-variant-numeric:tabular-nums}
 .count{position:absolute;top:0;right:0;min-width:28px;padding:3px 7px;border-radius:0 7px 0 9px;background:var(--accent);color:var(--on-accent);font:700 14px/1.4 var(--display);text-align:center}
+.pocket .lang{position:absolute;top:0;left:0;padding:3px 7px;border-radius:7px 0 9px 0;background:var(--cover);font:700 12px/1.4 var(--display)}
+.langs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--page)}
+.langs button{min-height:44px;padding:6px 4px;background:none;color:var(--quiet);font-weight:600;font-size:16px}.langs [aria-pressed=true]{background:var(--raised);color:var(--ink)}
 #empty{display:grid;gap:12px;padding:28px 0;max-width:420px}
 
 #sets{display:grid;gap:22px}#sets:empty{display:none}#sets h2{font-size:18px;margin-bottom:4px}
@@ -76,7 +79,8 @@ details .pair{margin-bottom:12px}
 #scan{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;background:#000;overflow:hidden}
 #scan-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #scan-frame{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(78vw,calc(66vh*63/88));aspect-ratio:63/88;border:3px solid var(--accent);border-radius:14px;box-shadow:0 0 0 100vmax rgba(5,9,18,.5)}
-#scan-hint{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;right:16px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
+#scan .langs{position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));left:16px;right:16px;max-width:420px;margin:auto;background:rgba(15,24,44,.8)}
+#scan-hint{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 60px);left:16px;right:16px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
 #scan-count{position:absolute;left:0;right:0;bottom:calc(104px + env(safe-area-inset-bottom));text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
 #scan-bar{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;justify-items:center}
 #scan-shot{width:76px;height:76px;padding:0;border-radius:50%;background:#fff;border:6px solid #888;background-clip:padding-box}#scan-shot:disabled{opacity:.4}
