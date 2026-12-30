@@ -16,6 +16,14 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche P
 - Die Sammlungskurve bewertet die heutigen Karten mit den Preisen von damals. Eine neu eingetragene Karte lässt sie also nicht springen.
 - Auch im Verlauf gilt der bereinigte Preis. `sync.py` speichert ihn beim Abruf in `price_history.price` und `price_foil`.
 
+### Ordnung
+
+`docs/sammlung/ordnung.js` enthält Ordner, Wunschliste, Tauschliste und die Mehrfachauswahl.
+
+- Eine Karte kann in mehreren Ordnern liegen. Ordner gelten für den ganzen Eintrag. Wer Exemplare trennen will, legt einen zweiten Eintrag an. Beim Hinzufügen werden nur Einträge mit gleichen Angaben und gleichen Ordnern zusammengezählt.
+- Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
+- Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
+
 ### Scannen
 
 `docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 40 MB. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.

@@ -84,6 +84,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     new ResizeObserver(() => { if (plot.clientWidth !== width) render(); }).observe(plot);
 
     return {
+      drawn: () => points.length > 1,
       busy: on => box.classList.toggle('busy', on),
       hide: () => { box.hidden = true; box.classList.remove('busy'); points = []; plot.replaceChildren(); },
       note: text => { box.hidden = false; box.classList.remove('busy'); points = []; plot.replaceChildren(); plot.hidden = chips.hidden = true; readout.textContent = text; },
@@ -92,7 +93,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
         if (points.length < 2) return this.note(`Preise werden seit dem ${date(ms(days[0]))} täglich gespeichert. Ab dem zweiten Tag erscheint hier die Kurve.`);
         box.hidden = plot.hidden = chips.hidden = false; box.classList.remove('busy');
         RANGES.forEach(([, d], i) => chips.children[i].setAttribute('aria-pressed', d === range));
-        render();
+        summary(); render();
       },
     };
   }
@@ -125,6 +126,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   }
 
   function movers() {
+    $('trend-toggle').hidden = !total.drawn();
     const before = new Map(current?.item_ids.map((id, n) => [id, current.prices_before[n]]));
     // Gleiche Karten in verschiedenen Einträgen nur einmal zeigen.
     const seen = new Map();
@@ -141,6 +143,14 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     $('movers-since').textContent = !list.length ? 'In diesem Zeitraum hat sich kein Preis geändert.' : `Preis je Karte seit ${date(ms(current.days[0]))}`;
     $('movers-list').replaceChildren(...group('Gestiegen', list.filter(m => m.d > 0).sort((a, b) => b.d - a.d)), ...group('Gefallen', list.filter(m => m.d < 0).sort((a, b) => a.d - b.d)));
   }
+  // Zugeklappt bleibt nur die Zeile mit der Veränderung stehen. Das merkt sich das Gerät.
+  let folded = localStorage.getItem('kurve') === 'zu';
+  function fold() {
+    $('trend').classList.toggle('folded', folded); $('trend-toggle').textContent = folded ? 'Kurve zeigen' : 'Kurve ausblenden';
+    $('trend-toggle').setAttribute('aria-expanded', String(!folded));
+  }
+  $('trend-toggle').onclick = () => { folded = !folded; localStorage.setItem('kurve', folded ? 'zu' : 'auf'); fold(); };
+  fold();
   $('movers-open').onclick = () => { $('movers').showModal(); $('movers').scrollTop = 0; };
 
   // --- Einzelne Karte ---
