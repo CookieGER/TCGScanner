@@ -1,5 +1,5 @@
 // Versiegelte Produkte: suchen, eintragen, Bestand mit Wert. Getrennt von den Karten, weil Ordner, Tausch und Sets nur Karten kennen.
-import { GAMES } from './spiele.js?v=5';
+import { GAMES } from './spiele.js?v=6';
 
 const $ = id => document.getElementById(id);
 const PAGE = 40;

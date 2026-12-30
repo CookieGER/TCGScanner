@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 <main id="login" hidden>
@@ -52,7 +52,7 @@
       <p id="filtered" class="quiet" role="status"></p>
       <button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button>
       <button id="wish-market" type="button" class="plain" aria-haspopup="dialog" hidden>Cardmarket</button>
-      <button id="scope-share" type="button" class="plain" hidden>Teilen</button>
+      <button id="scope-share" type="button" class="plain" hidden>Als Text teilen</button>
       <button id="pick" type="button" class="plain" hidden>Auswählen</button>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
@@ -428,7 +428,8 @@
       <div id="wants-copies" class="stack"></div>
       <ul id="wants-notes" class="quiet"></ul>
       <details id="wants-preview"><summary>Text ansehen</summary><textarea id="wants-lines" rows="8" readonly aria-label="Liste für Cardmarket"></textarea></details>
-      <p class="quiet">So geht es weiter: Bei Cardmarket eine Wants-Liste anlegen, dort „Deckliste hinzufügen“ öffnen und den Text einfügen. Rot gemeldete Zeilen hat Cardmarket nicht erkannt.</p>
+      <details id="wants-direct"><summary>Karten einzeln bei Cardmarket öffnen</summary><ul id="wants-links"></ul></details>
+      <p class="quiet">So geht es weiter: Bei Cardmarket eine neue, leere Wants-Liste anlegen, dort „Deckliste hinzufügen“ öffnen und den Text einfügen. Rot gemeldete Zeilen hat Cardmarket nicht erkannt, diese Karten öffnest du oben einzeln. Steht eine Karte schon ohne Set in der Liste, zählt Cardmarket sie nur dort dazu.</p>
       <a id="wants-link" class="button" href="https://www.cardmarket.com/de/Pokemon/Wants" target="_blank" rel="noopener">Wants-Listen bei Cardmarket öffnen</a>
     </section>
   </div>
@@ -612,6 +613,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=29"></script>
+<script type="module" src="app.js?v=30"></script>
 </body>
 </html>

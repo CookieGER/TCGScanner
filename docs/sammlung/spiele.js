@@ -6,7 +6,7 @@ export const GAMES = {
   // series: Reihenfolge der Gruppen in der Set-Liste. minor: Gruppen, die im Kalender fehlen.
   magic: { name: 'Magic', market: 'Magic', prefix: 'mtg:', langs: ['de', 'en'], examples: { de: 'Blitzschlag 117/331', en: 'Lightning Bolt 117/331' }, finishes: 'Normal und Foil', exact: true,
     series: ['Erweiterungen', 'Grundsets', 'Commander', 'Masters', 'Einsteigersets', 'Spaß-Sets', 'Themendecks', 'Sonderprodukte', 'Promos', 'Spielsteine'], minor: ['Sonderprodukte', 'Promos', 'Spielsteine'] },
-  yugioh: { name: 'Yu-Gi-Oh!', market: 'YuGiOh', prefix: 'ygo:', langs: ['de', 'en'], examples: { de: 'Dunkler Magier LOB-005', en: 'Dark Magician LOB-005' }, finishes: 'jeder Seltenheit',
+  yugioh: { name: 'Yu-Gi-Oh!', market: 'YuGiOh', prefix: 'ygo:', langs: ['de', 'en'], examples: { de: 'Dunkler Magier LOB-005', en: 'Dark Magician LOB-005' }, finishes: 'jeder Seltenheit', exact: true,
     series: ['Erweiterungen', 'Decks', 'Tins', 'Sonderprodukte', 'Speed Duel', 'Promos'], minor: ['Sonderprodukte', 'Promos'] },
 };
 export const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };

@@ -1,10 +1,11 @@
-import { gameId, GAMES } from './spiele.js?v=5';
+import { gameId, GAMES } from './spiele.js?v=6';
 
 // Zeilen für Wants-Listen bei Cardmarket. Dort gibt es je Liste ein Feld „Deckliste hinzufügen“, eine Karte je Zeile.
 //
 // Dokumentiert ist für Pokémon „2x Umbreon EX Moon Mirage Onyx“, also Name und Attacken. Das trifft jeden Druck der Karte.
-// Einen bestimmten Druck erreicht „1x Spewpa (V.2) (Perfect Order)“. Das ist die Schreibweise der anderen Spiele, sie
-// klappt auch bei Pokémon, verträgt sich aber nicht mit Attacken. Kartennummern und Reverse kennt das Feld nicht.
+// Bei Magic und Yu-Gi-Oh! ist „4x High Tide (V.1) (Fallen Empires)“ dokumentiert, bei Lorcana nur der Name sicher.
+// Pokémon brauchen auch mit Set die Attacken. Von Oliver bei Cardmarket getestet (30.12.2026): „Alolan Exeggutor Scale Up
+// Mega Drain (V.1) (30th Celebration)“ wird angenommen, ohne Attacken abgelehnt. Kartennummern und Reverse kennt das Feld nicht.
 export const LIMIT = 150;   // Einträge je Wants-Liste
 
 const PLAIN = ['normal', 'holo', 'reverse', 'foil'];
@@ -25,8 +26,9 @@ export function writeLines(found, exact) {
   const lines = new Map(), loose = new Set(), reverse = new Set(), foil = new Set(), unknown = [];
   for (const { card, product: p } of found) {
     if (!p) { unknown.push(card); continue; }
-    const pinned = exact && p.expansion;
-    const text = pinned ? `${p.name}${p.version ? ` (V.${p.version})` : ''} (${p.expansion})` : `${gameId(p.card_id) === 'pokemon' ? p.name.replace(' - ', ' ') : p.name}${p.attacks ? ' ' + p.attacks : ''}`;
+    const pokemon = gameId(p.card_id) === 'pokemon', pinned = exact && p.expansion;
+    const name = `${pokemon ? p.name.replace(' - ', ' ') : p.name}${p.attacks ? ' ' + p.attacks : ''}`;
+    const text = pinned ? `${name}${p.version ? ` (V.${p.version})` : ''} (${p.expansion})` : name;
     lines.set(text, (lines.get(text) || 0) + 1);
     if (exact && !pinned) loose.add(text);
     if (card.variant_key && p.finish === 'reverse') reverse.add(card);
@@ -51,7 +53,7 @@ export function initWants(app) {
   const bare = () => app.wishes().filter(w => w.max_price == null && !w.note && chosen().some(c => same(w, c) && (w.variant_key || null) === c.variant_key));
 
   function open(title, list, gaps, first = 0) {
-    choices = list; at = first; wishable = gaps; found = null; $('wants-title').textContent = title; $('wants-error').textContent = '';
+    choices = list; at = first; wishable = gaps; found = null; exact = true; $('wants-title').textContent = title; $('wants-error').textContent = '';
     $('wants-range').hidden = list.length < 2;
     $('wants-range').replaceChildren(...list.map((c, n) => { const b = app.el('button', '', c.label); b.type = 'button'; b.onclick = () => { at = n; pick(); }; return b; }));
     pick(); $('wants').showModal(); $('wants').scrollTop = 0;
@@ -71,7 +73,7 @@ export function initWants(app) {
     $('wants-unwish').hidden = !wishable || !bare().length; $('wants-unwish').textContent = `${cards(bare().length)} von der Wunschliste nehmen`;
     $('wants-market').hidden = !list.length; $('wants-print').hidden = !GAMES[game()].exact; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
     for (const b of $('wants-print').children) b.setAttribute('aria-pressed', String((b.dataset.print === 'exact') === exact));
-    $('wants-copies').replaceChildren(); $('wants-notes').replaceChildren(); $('wants-preview').hidden = true; $('wants-text').textContent = found ? '' : 'Namen bei Cardmarket werden geladen …';
+    $('wants-copies').replaceChildren(); $('wants-notes').replaceChildren(); $('wants-preview').hidden = $('wants-direct').hidden = true; $('wants-text').textContent = found ? '' : 'Namen bei Cardmarket werden geladen …';
     if (!found) return;
     const named = !GAMES[game()].exact, { parts, count, loose, reverse, foil, unknown } = writeLines(found, exact && !named), notes = [];
     $('wants-copies').replaceChildren(...parts.map((text, n) => {
@@ -85,12 +87,16 @@ export function initWants(app) {
     $('wants-preview').hidden = !count; $('wants-lines').value = parts.join('\n\n');
     if (named) notes.push(`Bei ${GAMES[game()].name} steht nur der Name in der Liste. Cardmarket nimmt dann jeden Druck, auch aus anderen Sets.`);
     else if (!exact) notes.push(`Cardmarket nimmt dann jeden Druck mit gleichem Namen${game() === 'pokemon' ? ' und gleichen Attacken' : ''}, auch aus anderen Sets.`);
-    if (loose) notes.push(`${loose === 1 ? 'Eine Zeile lässt' : `${loose} Zeilen lassen`} sich nicht auf den Druck festlegen, weil Name oder Set bei Cardmarket nicht eindeutig sind. Dort gilt jeder Druck.`);
+    if (loose) notes.push(`${loose === 1 ? 'Eine Zeile lässt' : `${loose} Zeilen lassen`} sich beim Einfügen nicht auf den Druck festlegen. Dort gilt jeder Druck.`);
     if (reverse) notes.push(`${reverse} Reverse-${reverse === 1 ? 'Karte steht' : 'Karten stehen'} als normale Karte in der Liste. „Reverse Holo“ stellst du bei Cardmarket am Eintrag ein.`);
     if (foil) notes.push(`${cards(foil)} in Foil ${foil === 1 ? 'steht' : 'stehen'} ohne diesen Zusatz in der Liste. „Foil“ stellst du bei Cardmarket am Eintrag ein.`);
     if (parts.length > 1) notes.push(`Eine Wants-Liste fasst ${LIMIT} Einträge, deshalb sind es ${parts.length} Teile für ${parts.length} Listen.`);
     if (unknown.length) notes.push(`${cards(unknown.length)} ohne Zuordnung zu Cardmarket ${unknown.length === 1 ? 'fehlt' : 'fehlen'} in der Liste: ${unknown.slice(0, 8).map(app.label).join(', ')}${unknown.length > 8 ? ` und ${unknown.length - 8} weitere` : ''}`);
     $('wants-notes').replaceChildren(...notes.map(t => app.el('li', '', t)));
+    // Erkennt Cardmarket eine Zeile nicht, führt der Link zur Karte selbst. Dort steht ein Knopf für die Wants-Liste.
+    const direct = new Map(found.filter(f => f.product).map(f => [f.product.product_id, f.card]));
+    $('wants-direct').hidden = !direct.size;
+    $('wants-links').replaceChildren(...[...direct].map(([id, c]) => { const a = app.el('a', '', app.label(c)); a.href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Products?idProduct=${id}`; a.target = '_blank'; a.rel = 'noopener'; return app.el('li', '', a); }));
     if (!count) $('wants-text').textContent = 'Zu diesen Karten kennen wir keine Produkte bei Cardmarket.';
   }
   $('wants-print').onclick = e => { const b = e.target.closest('[data-print]'); if (b) { exact = b.dataset.print === 'exact'; draw(); } };

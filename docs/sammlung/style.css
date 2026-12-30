@@ -397,6 +397,7 @@ details .pair{margin-bottom:12px}
 #match-bar{align-self:center;justify-self:center;z-index:1;display:grid;grid-template-columns:repeat(5,56px);gap:6px}#match-bar button{display:grid;place-items:center;min-height:48px;padding:0;background:none;font-weight:600}#match-bar svg{width:26px;height:26px}
 #match-setup #match-game{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 @container(max-width:180px){.middle .what{font-size:13px}.middle .value[data-length]{font-size:min(38cqw,var(--high))}.middle .value[data-length="3"]{font-size:min(28cqw,var(--high))}.side>.less,.side>.more{padding-inline:8px;font-size:26px}.many button{font-size:13px;gap:3px}}
+#wants-links{margin:0;padding:0;list-style:none}#wants-links a{display:flex;align-items:center;min-height:44px;color:var(--accent)}
 
 /* Kartenbild groß ansehen (gross.js) */
 #card-image,#shown-image{display:block;min-height:0;padding:0;background:none;align-self:start;border-radius:9px}#card-image{width:100%}

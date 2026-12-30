@@ -130,11 +130,14 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 
 `docs/sammlung/cardmarket.js` schreibt fehlende Karten als Text für das Feld „Deckliste hinzufügen“ einer Wants-Liste:
 
-- „Dieser Druck“ schreibt `1x Spewpa (V.2) (Perfect Order)`. Cardmarket beschreibt das nur für andere Spiele, bei Pokémon haben es andere mit einzelnen Karten erfolgreich ausprobiert.
-- „Jeder Druck“ schreibt Name und Attacken, `1x Umbreon EX Moon Mirage Onyx`. So steht es in der Anleitung von Cardmarket für Pokémon, trifft aber auch Drucke aus anderen Sets.
+- „Jeder Druck“ schreibt bei Pokémon Name und Attacken, `1x Umbreon EX Moon Mirage Onyx`. So steht es in der Anleitung von Cardmarket, trifft aber auch Drucke aus anderen Sets.
+- „Dieser Druck“ schreibt `4x High Tide (V.1) (Fallen Empires)`. Das ist für Magic und Yu-Gi-Oh! dokumentiert. Pokémon brauchen zusätzlich die Attacken, `1x Alolan Exeggutor Scale Up Mega Drain (V.1) (30th Celebration)`, sonst lehnt Cardmarket sie ab (dort ausprobiert am 30.12.2026).
+- Karten- und Setnamen müssen englisch sein, auch auf der deutschen Seite.
+- Steht eine Karte schon ohne Set in der Wants-Liste, zählt Cardmarket neue Zeilen dort dazu, und die Angabe des Sets geht verloren. Deshalb am besten in eine leere Liste einfügen.
+- „Karten einzeln bei Cardmarket öffnen“ verlinkt jede Karte über ihre Produktnummer, falls eine Zeile nicht erkannt wird.
 - `sync.py products` bereitet die Namen täglich aus der Produktliste vor (`cardmarket_products`). Die Versionsnummer ist der Rang der Produktnummer unter gleichen Karten einer Erweiterung. Verglichen mit bekannten Adressen bei Cardmarket stimmt das, dokumentiert ist es nicht.
-- Fehlt `expansion`, lässt sich der Druck nicht eindeutig angeben, und es bleibt bei Name und Attacken. Das betrifft Setnamen mit „&“, Trainer wie „Boss's Orders - Ghetsis“, Sonderdrucke in anderen Erweiterungen und verschiedene Karten gleichen Namens in einem Set.
-- Für Lorcana und Yu-Gi-Oh! ist keine Schreibweise mit Erweiterung belegt. Dort steht nur der Name, und Cardmarket nimmt jeden Druck. Wants-Listen gelten je Spiel, die Wunschliste wird danach getrennt.
+- Fehlt `expansion`, lässt sich der Druck nicht eindeutig angeben, und es bleibt bei Name und Attacken. Das betrifft Setnamen mit „&“, Trainer wie „Boss's Orders - Ghetsis“, Sonderdrucke in anderen Erweiterungen und verschiedene Karten gleichen Namens in einem Set, wenn keine Attacken sie unterscheiden.
+- Bei Lorcana erwartet Cardmarket Kürzel wie `(PR1)` statt Setnamen, die Liste der Kürzel fehlt uns. Dort steht nur der Name, und Cardmarket nimmt jeden Druck. Wants-Listen gelten je Spiel, die Wunschliste wird danach getrennt.
 - Reverse, Foil und Kartennummern kennt das Feld nicht. Eine Wants-Liste fasst 150 Einträge, längere Listen teilt die App auf.
 
 ### Preisalarm
