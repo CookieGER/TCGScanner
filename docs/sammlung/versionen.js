@@ -1,6 +1,8 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.20.2', date: '2026-12-30', title: 'Serien klarer abgesetzt', news: [
+    'Unter „Suchen“ liegen die Sets einer aufgeklappten Serie eingerückt auf dunklerem Grund, die Serie steht als kräftige Zeile darüber.'] },
   { version: '1.20.1', date: '2026-12-30', title: 'Neues Logo', news: [
     'Die App hat ein neues Symbol: ein Kartenfächer mit goldener Karte. Auf dem iPhone erscheint es womöglich erst, wenn du die App neu zum Home-Bildschirm hinzufügst.'] },
   { version: '1.20', date: '2026-12-30', title: 'Neue Leisten, Profil und Profilbild', news: [
