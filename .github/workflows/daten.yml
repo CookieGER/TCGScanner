@@ -53,6 +53,13 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
           PGSSLMODE: require
+      - name: Sammlungen sichern
+        if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
+        run: /tmp/venv/bin/python tools/data/sync.py backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
       # GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung am Repository ab.
       - name: Zeitplan aktiv halten
         if: ${{ !cancelled() }}

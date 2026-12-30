@@ -16,6 +16,31 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-K
 - Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
 - Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
 
+### Preisentwicklung
+
+`docs/sammlung/verlauf.js` zeichnet die Kurven für die ganze Sammlung und für jede Karte und listet die größten Veränderungen auf. Tagespreise gibt es ab dem 30.12.2026, frühere bietet Cardmarket nicht an.
+
+- Die Sammlungskurve bewertet die heutigen Karten mit den Preisen von damals. Eine neu eingetragene Karte lässt sie also nicht springen.
+- Auch im Verlauf gilt der bereinigte Preis. `sync.py` speichert ihn beim Abruf in `price_history.price` und `price_foil`.
+
+### Ordnung
+
+`docs/sammlung/ordnung.js` enthält Ordner, Wunschliste, Tauschliste und die Mehrfachauswahl.
+
+- Eine Karte kann in mehreren Ordnern liegen. Ordner gelten für den ganzen Eintrag. Wer Exemplare trennen will, legt einen zweiten Eintrag an. Beim Hinzufügen werden nur Einträge mit gleichen Angaben und gleichen Ordnern zusammengezählt.
+- Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
+- Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
+
+### Sicherung und Import
+
+`docs/sammlung/sicherung.js` ist das Fenster dazu, `docs/sammlung/import.js` liest fremde CSV-Dateien und ordnet die Zeilen dem Katalog zu.
+
+- Die Sicherungsdatei (JSON) enthält Karten, Ordner, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
+- Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht. Dafür ist die Datei da.
+- Wiederherstellen und Import laufen über `collection_load`, ganz oder gar nicht. Vorher entsteht immer eine Sicherung.
+- Die Spalten von Collectr und TCGplayer sind bekannt. Bei anderen Apps werden sie am Namen erkannt oder von Hand zugeordnet. Abweichende Setnamen stehen in `ALIAS`.
+- Bewertungen wie PSA 9 landen in der Notiz, andere Spiele und versiegelte Produkte werden übersprungen und aufgelistet.
+
 ### Scannen
 
 `docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Verglichen wird nur mit Karten der gewählten Sprache. Ob eine Karte deutsch oder englisch ist, erkennt er zusätzlich am Namen. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.

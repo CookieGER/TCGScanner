@@ -76,3 +76,21 @@ join public.card_texts t on t.card_id = i.card_id and t.lang = i.lang
 left join public.set_texts st on st.set_id = s.id and st.lang = i.lang
 join public.card_variants v on v.card_id = i.card_id and v.variant_key = i.variant_key
 left join public.variant_prices p on p.card_id = i.card_id and p.variant_key = i.variant_key;
+
+create or replace view public.wishlist_view with (security_invoker = true) as
+select w.id, w.card_id, w.variant_key, w.lang, w.max_price, w.note, w.created_at,
+       t.name, t.rarity, t.image_url,
+       c.number, c.sort_number, c.dex_ids,
+       s.id as set_id, st.name as set_name, s.official_count, s.release_date,
+       v.finish, v.subtype, v.stamps, v.foil, v.size, p.price,
+       t.other_names, s.abbreviation
+from public.wishlist_items w
+join public.cards c on c.id = w.card_id
+join public.sets s on s.id = c.set_id
+join public.card_texts t on t.card_id = w.card_id and t.lang = w.lang
+left join public.set_texts st on st.set_id = s.id and st.lang = w.lang
+left join public.card_variants v on v.card_id = w.card_id and v.variant_key = w.variant_key
+left join lateral (
+  select min(q.price) as price from public.variant_prices q
+  where q.card_id = w.card_id and (w.variant_key is null or q.variant_key = w.variant_key)
+) p on true;

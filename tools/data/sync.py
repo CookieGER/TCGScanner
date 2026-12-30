@@ -3,6 +3,7 @@
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
+  python sync.py backup    geänderte Sammlungen in der Datenbank sichern
 
 Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort in der URL).
 """
@@ -119,6 +120,19 @@ def variants_of(card):
             key = f'{base}:{products[i] or ""}:{n}'
         used.add(key)
         keys[i] = key
+
+    # Manchmal steht die Nummer nur an einer Ausführung, obwohl Cardmarket mehrere darunter führt:
+    # die unbegrenzte Auflage bei der ersten, einfache Reverse-Karten bei der normalen Karte.
+    def plain(i):
+        v = variants[i]
+        return not v.get('foil') and (v.get('subtype') or 'unbegrenzt') == 'unbegrenzt' and (v.get('size') or '').lower() != 'jumbo'
+
+    known = [(i, p) for i, p in enumerate(products) if p and plain(i) and set(variants[i].get('stamp') or []) <= {'1. Auflage'}]
+    for i, v in enumerate(variants):
+        if not products[i] and plain(i) and not v.get('stamp'):
+            same = [p for k, p in known if finishes[k] == finishes[i]] \
+                or [p for k, p in known if finishes[i] == 'reverse' and not variants[k].get('stamp')]
+            products[i] = same[0] if same else None
 
     out = []
     for i, v in enumerate(variants):
@@ -415,14 +429,15 @@ def prices(conn):
         # Lauf am selben Tag folgenlos.
         cur.execute('delete from public.price_history where day = %s', [day])
         cur.execute('''
-            insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil)
-            select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil
-            from neu n
+            insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil, price, price_foil)
+            select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil
+            from (select *, public.plausible_price(trend, avg30) as price,
+                         public.plausible_price(trend_foil, avg30_foil) as price_foil from neu) n
             left join lateral (select * from public.price_history h where h.product_id = n.product_id
                                order by h.day desc limit 1) h on true
             where h.product_id is null
-               or (h.trend, h.low, h.trend_foil, h.low_foil)
-                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil)''', [day])
+               or (h.trend, h.low, h.trend_foil, h.low_foil, h.price, h.price_foil)
+                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil)''', [day])
         changed = cur.rowcount
         cur.execute(f'''
             insert into public.prices_current (product_id, day, {', '.join(COLUMNS)})
@@ -449,8 +464,16 @@ def prices(conn):
           f'{thinned} alte Werte ausgedünnt, Datenbank {size} MB')
 
 
+# --- Sicherung ---------------------------------------------------------------
+
+def backup(conn):
+    made = conn.execute('select public.make_backups()').fetchone()[0]
+    conn.commit()
+    print(f'{made} geänderte Sammlungen gesichert')
+
+
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices}
+    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:
