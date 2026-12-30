@@ -83,12 +83,12 @@ export function initOrder(app) {
         : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
   }
 
-  // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer.
+  // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer, ein leerer drei Umrisse.
   function drawFolders() {
     const add = el('button', 'folder add', '+ Neuer Ordner'); add.type = 'button'; add.onclick = () => editFolder(null);
     $('folders').replaceChildren(...folders.map(f => {
       const list = contents(f), total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
-      const fan = el('span', 'fan', ...list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)));
+      const fan = el('span', 'fan', ...(list.length ? list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)) : [1, 2, 3].map(() => el('span', 'face blank'))));
       const b = el('button', 'folder', fan, el('span', 'name', f.name), el('span', 'sub', list.length ? `${app.cards(list.reduce((n, i) => n + i.quantity, 0))}, ${money(total)}` : 'Leer'), ...(f.rules ? [el('span', 'sub', 'Automatisch')] : []));
       b.type = 'button'; b.onclick = () => setScope(f.id); return b;
     }), add);

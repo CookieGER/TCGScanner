@@ -1,6 +1,8 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.34.1', date: '2026-12-30', title: 'Leere Ordner', news: [
+    'Ein leerer Ordner zeigt jetzt drei blasse Kartenumrisse statt einer leeren Fläche.'] },
   { version: '1.34', date: '2026-12-30', title: 'Cover frei gestalten', news: [
     'Auf dem Cover eines Set-Binders verschiebst du jetzt auch Karte und Emoji mit dem Finger. Zwei Finger oder der Regler vergrößern sie.',
     '„Zurücksetzen“ bringt das Motiv an seinen ursprünglichen Platz.'] },

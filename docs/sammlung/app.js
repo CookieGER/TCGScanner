@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=15';
 import { initTrend } from './verlauf.js?v=7';
-import { initOrder } from './ordnung.js?v=16';
+import { initOrder } from './ordnung.js?v=17';
 import { initBackup } from './sicherung.js?v=13';
 import { initFriends } from './freunde.js?v=11';
 import { initDeal } from './tausch.js?v=7';
@@ -11,7 +11,7 @@ import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=34';
+import { initVersions } from './versionen.js?v=35';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
