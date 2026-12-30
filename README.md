@@ -9,6 +9,10 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche P
 - Konten legt man in Supabase unter Authentication an. „Allow new users to sign up“ muss ausgeschaltet sein.
 - Der Wert einer Karte ist der Cardmarket-Trend. Weicht er mehr als das Zehnfache vom 30-Tage-Schnitt ab, zählt der Schnitt.
 
+### Scannen
+
+`docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 40 MB. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
+
 ## Scanner-Test
 
 `docs/` enthält eine Testseite (`docs/index.html`) ohne Build-Schritt. Sie erkennt Karten direkt im Browser:

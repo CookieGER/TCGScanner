@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main id="login" hidden>
@@ -49,8 +49,9 @@
     <div id="binder"></div>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
-      <p>Suche eine Karte nach Name, Nummer oder Set und lege sie in deine Sammlung.</p>
-      <button id="empty-add" class="primary">Karte suchen</button>
+      <p>Scanne eine Karte mit der Kamera oder suche sie nach Name, Nummer oder Set.</p>
+      <button id="empty-scan" class="primary">Karte scannen</button>
+      <button id="empty-add">Karte suchen</button>
     </div>
   </main>
 
@@ -65,13 +66,34 @@
 
   <nav id="tabs">
     <button data-tab="collection" aria-current="page">Sammlung</button>
-    <button data-tab="search">Karten suchen</button>
+    <button id="scan-open">Scannen</button>
+    <button data-tab="search">Suchen</button>
   </nav>
 </div>
+
+<dialog id="scan" aria-label="Karte scannen">
+  <video id="scan-video" playsinline muted autoplay></video>
+  <div id="scan-frame" aria-hidden="true"></div>
+  <p id="scan-hint" role="status"></p>
+  <span id="scan-count" role="status"></span>
+  <div id="scan-bar">
+    <button type="button" data-close>Fertig</button>
+    <button type="button" id="scan-shot" aria-label="Karte scannen"></button>
+    <label id="scan-photo">Foto<input id="scan-file" type="file" accept="image/*"></label>
+  </div>
+</dialog>
+
+<dialog id="hits" aria-labelledby="hits-title">
+  <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" data-close>Neu scannen</button></header>
+  <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Glurak 4/102" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+  <p id="hits-note" class="quiet" role="status"></p>
+  <div id="hits-list" class="page"></div>
+</dialog>
 
 <dialog id="card" aria-labelledby="card-name">
   <form id="card-form" method="dialog">
     <header class="top"><h2 id="card-name"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <button id="card-other" type="button" hidden>Das ist eine andere Karte</button>
     <div id="card-head"><div id="card-image"></div>
       <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
     </div>
@@ -110,6 +132,6 @@
 
 <p id="toast" role="status"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
