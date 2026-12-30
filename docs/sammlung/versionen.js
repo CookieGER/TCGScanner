@@ -8,6 +8,8 @@ export const VERSIONS = [
     'Erkennt der Scanner eine Karte nicht sicher, kannst du direkt das Spiel wechseln.',
     'Neue Binder zeigen nur noch die Sets eines Spiels. Karten für ein Deck zu suchen, verstellt Suche und Scanner nicht mehr.',
     'Behoben: Im Tauschrechner ließ sich nicht in allen Karten suchen.'] },
+  { version: '1.34.1', date: '2026-12-30', title: 'Leere Ordner', news: [
+    'Ein leerer Ordner zeigt jetzt drei blasse Kartenumrisse statt einer leeren Fläche.'] },
   { version: '1.34', date: '2026-12-30', title: 'Cover frei gestalten', news: [
     'Auf dem Cover eines Set-Binders verschiebst du jetzt auch Karte und Emoji mit dem Finger. Zwei Finger oder der Regler vergrößern sie.',
     '„Zurücksetzen“ bringt das Motiv an seinen ursprünglichen Platz.'] },

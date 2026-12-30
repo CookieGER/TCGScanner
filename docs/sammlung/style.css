@@ -119,6 +119,7 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 .fan{isolation:isolate;position:relative;height:112px;margin-bottom:12px}
 .fan .face{position:absolute;left:50%;top:6px;width:70px;margin-left:-35px;font-size:9px;transform-origin:50% 130%;box-shadow:0 2px 8px rgba(5,9,18,.55)}
 .fan .face:first-child{z-index:3}.fan .face:nth-child(2){z-index:2;transform:rotate(-16deg)}.fan .face:nth-child(3){z-index:1;transform:rotate(16deg)}
+.fan .blank{background:color-mix(in srgb,var(--pocket) 88%,var(--ink));border:1.5px solid #46577f;box-shadow:none}
 .choices{display:flex;flex-wrap:wrap;gap:6px}.choices .chip{padding-inline:12px;font-size:15px}#set-hits{display:flex;flex-wrap:wrap;gap:8px}#set-hits:empty{display:none}
 .chip{flex:none;min-height:44px;padding:8px 16px;border-radius:22px;background:var(--pocket);font-size:16px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
