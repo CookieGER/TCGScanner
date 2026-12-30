@@ -1,6 +1,8 @@
 // Liest Kartenlisten aus anderen Apps (CSV) und ordnet jede Zeile einer Karte im Katalog zu.
 // Kennt weder Seite noch Datenbank, der Katalog kommt über loadCards herein.
 
+import { FINISHES, gameId } from './spiele.js?v=1';
+
 // --- Tabelle lesen -----------------------------------------------------------
 
 export function decode(buffer) {
@@ -102,12 +104,13 @@ export function readRows({ rows }, columns) {
     const condition = words(r.condition).replace(/\b(1st edition|unlimited|reverse|holofoil|holo|foil)\b/g, '').trim();
     e.condition = american && condition === 'lp' ? 'EX' : CONDITIONS[condition] || 'NM';
     const language = words(r.lang);
+    e.game = /lorcana/i.test(r.game + ' ' + r.set) ? 'lorcana' : 'pokemon';
     e.lang = LANGS[language] || (/japan/i.test(r.game + ' ' + r.set) ? 'ja' : '');
     const grade = /^(|ungraded|raw|none|no|false|n a|0)$/.test(words(r.grade)) ? '' : `Bewertung: ${r.grade}`;
     e.note = [grade, r.note].filter(Boolean).join('. ') || null;
     e.price = toCents(r.price); e.bought = toDay(r.bought); e.added = toDay(r.added);
     e.wish = yes(r.watch) && !(e.quantity > 0);
-    if (r.game && /magic|yu-?gi|one piece|lorcana|digimon|dragon ?ball|flesh|weiss|star wars|riftbound|sports?|union arena|gundam/i.test(r.game)) e.problem = 'Anderes Spiel';
+    if (r.game && /magic|yu-?gi|one piece|digimon|dragon ?ball|flesh|weiss|star wars|riftbound|sports?|union arena|gundam/i.test(r.game)) e.problem = 'Anderes Spiel';
     else if (language && !LANGS[language]) e.problem = `Sprache ${r.lang} gibt es hier nicht`;
     else if (!(e.quantity > 0) && !e.wish) e.problem = 'Anzahl ist 0';
     else if (e.quantity > 99999) e.problem = 'Anzahl ist zu groß';
@@ -143,7 +146,7 @@ export function setFinder(sets) {
   // Teilsets wie "swsh9tg" gehören zum Hauptset "swsh9".
   const family = id => [id, ...sets.filter(s => s.id.startsWith(id) && /^[a-z]{2}$/.test(s.id.slice(id.length))).map(s => s.id)];
   function find(e, lang) {
-    const local = list => [...(list || [])].filter(id => ids.has(id) && (id.startsWith('ja:') === (lang === 'ja')));
+    const local = list => [...(list || [])].filter(id => ids.has(id) && gameId(id) === (e.game || 'pokemon') && (id.startsWith('ja:') === (lang === 'ja')));
     const [, prefix = '', rest = ''] = e.set.match(/^([a-z]{1,5}[\d.]*[a-z]{0,2})\s*(?::|\s-)\s*(.+)$/i) || [];
     const tries = [
       () => ALIAS[setKey(e.set)], () => byName.get(setKey(e.set)), () => byName.get(setKey(e.set.replace(/^ex /i, ''))),
@@ -157,7 +160,7 @@ export function setFinder(sets) {
     for (const t of tries) { const hit = local(t() || []); if (hit.length) return [...new Set(hit.flatMap(family))]; }
     return [];
   }
-  return { find, sized: (n, lang) => sets.filter(s => s.official_count === n && s.id.startsWith('ja:') === (lang === 'ja')).map(s => s.id) };
+  return { find, sized: (n, lang, game = 'pokemon') => sets.filter(s => s.official_count === n && gameId(s.id) === game && s.id.startsWith('ja:') === (lang === 'ja')).map(s => s.id) };
 }
 
 // --- Karte finden ------------------------------------------------------------
@@ -196,7 +199,7 @@ export async function matchCards(entries, sets, loadCards, lang, extraNames = ne
   }
   const rest = open.filter(o => !(o.sets.length && pick(o, o.sets, false) && !o.unsure));
   // Ohne passendes Set hilft die Gesamtzahl: "11/108" und der Name genügen meist.
-  for (const o of rest) { const n = totalOf(o.e.number); o.more = n ? finder.sized(n, o.want) : []; }
+  for (const o of rest) { const n = totalOf(o.e.number); o.more = n ? finder.sized(n, o.want, o.e.game) : []; }
   await need(rest.flatMap(o => o.more));
   for (const o of rest) {
     const before = [o.card, o.unsure];
@@ -220,13 +223,13 @@ export async function matchCards(entries, sets, loadCards, lang, extraNames = ne
 export function chooseVariant(e, variants, variantName) {
   const exact = e.finish && variants.find(v => plain(variantName(v)) === plain(e.finish)); if (exact) return { variant: exact, unsure: false };
   const t = plain(`${e.finish} ${(e.name.match(/\([^)]*\)/g) || []).join(' ')}`), set = plain(e.set);
-  const finish = /reverse/.test(t) ? 'reverse' : /non.?holo|normal|regular/.test(t) ? 'normal' : /holo|foil/.test(t) || yes(e.finish) ? 'holo' : null;
+  const finish = /reverse/.test(t) ? 'reverse' : /non.?holo|normal|regular/.test(t) ? 'normal' : /holo|foil/.test(t) || yes(e.finish) ? variants.some(v => v.finish === 'foil') ? 'foil' : 'holo' : null;
   const first = /1st|first ed|1\. ?(auflage|edition)/.test(t + ' ' + set), shadowless = /shadowless|schattenlos/.test(t + ' ' + set);
   const foil = /master ?ball|meisterball/.test(t) ? /master|meister/ : /pok[e]? ?ball/.test(t) ? /pok[e]? ?ball/ : /cosmos|kosmos/.test(t) ? /cosmos|kosmos/ : null;
   const isFirst = v => v.stamps.includes('1. Auflage'), isShadowless = v => plain(v.subtype) === 'schattenlos';
   const misses = v => [finish && v.finish !== finish, isFirst(v) !== first, !first && isShadowless(v) !== shadowless, foil && !foil.test(plain(v.foil))];
   const score = v => misses(v).reduce((n, m, i) => n + (m ? [1000, 500, 300, 400][i] : 0), 0) + (v.subtype && v.subtype !== 'unbegrenzt' ? 10 : 0) + v.stamps.length
-    + (v.foil && !foil ? 1 : 0) + (v.size && v.size !== 'Standard' ? 1 : 0) + ['normal', 'holo', 'reverse'].indexOf(v.finish) / 10;
+    + (v.foil && !foil ? 1 : 0) + (v.size && v.size !== 'Standard' ? 1 : 0) + FINISHES.indexOf(v.finish) / 10;
   const variant = [...variants].sort((a, b) => score(a) - score(b))[0]; if (!variant) return { variant: null, unsure: true };
   const missed = misses(variant), choice = new Set(variants.map(v => v.finish)).size > 1;
   return { variant, unsure: !!(missed[0] && choice || first && missed[1] || missed[3]) };

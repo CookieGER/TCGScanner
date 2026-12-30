@@ -139,7 +139,9 @@ details .pair{margin-bottom:12px}
 #scan{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;background:#000;overflow:hidden}
 #scan-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #scan-frame{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(78vw,calc(66vh*63/88));aspect-ratio:63/88;border:3px solid var(--accent);border-radius:14px;box-shadow:0 0 0 100vmax rgba(5,9,18,.5)}
-#scan .langs{position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));left:16px;right:16px;max-width:420px;margin:auto;background:rgba(15,24,44,.8)}
+#scan .langs,#scan .games{position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));left:16px;right:16px;max-width:420px;margin:auto;background:rgba(15,24,44,.8)}
+#scan .games:not([hidden])+.langs{top:calc(max(10px,env(safe-area-inset-top)) + 58px)}#scan .games:not([hidden])~#scan-hint{top:calc(max(10px,env(safe-area-inset-top)) + 118px)}
+.games:has(+.langs[hidden]),#deck-pick .games{display:none}
 #scan-hint{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 60px);left:16px;right:16px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
 #scan-count{position:absolute;left:0;right:0;bottom:calc(104px + env(safe-area-inset-bottom));text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
 #scan-bar{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;justify-items:center}
@@ -149,6 +151,7 @@ details .pair{margin-bottom:12px}
 /* Binderseite scannen */
 #scan-mode{position:absolute;z-index:1;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));background:rgba(15,24,44,.8)}
 #scan-count{bottom:calc(168px + env(safe-area-inset-bottom))}
+#scan:not(.whole):has(.games:not([hidden])) #scan-frame{top:calc(50% - 22px);width:min(78vw,calc((100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*63/88))}
 #scan.whole #scan-frame{top:calc(50% - 24px);width:min(94vw,calc((100dvh - 330px)*.74));aspect-ratio:.74;border-radius:10px}
 #scan-review{position:absolute;z-index:1;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--accent);color:var(--on-accent);font-weight:600;white-space:nowrap}
 #scan:has(#scan-review:not([hidden])) #scan-count{display:none}
@@ -169,7 +172,7 @@ details .pair{margin-bottom:12px}
   #binder{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));align-items:start}#binder section.wide{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px 18px;align-items:start}#binder section h2{grid-column:1/-1}
   #results,#hits-list{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
   #sets section{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 28px}#sets h2{grid-column:1/-1}
-  #value-open{flex:0 1 420px}.top{justify-content:space-between}#scopes,.langs,#set-mode,#query,.notice{max-width:560px}#tools{max-width:560px}
+  #value-open{flex:0 1 420px}.top{justify-content:space-between}#scopes,.langs,.games,#set-mode,#query,.notice{max-width:560px}#tools{max-width:560px}
   #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
   #tabs{grid-template-columns:150px auto 150px;justify-content:center}
 }

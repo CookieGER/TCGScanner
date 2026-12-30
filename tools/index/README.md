@@ -14,3 +14,13 @@ Danach kommen Englisch und Japanisch dazu:
 7. `python3 languages.py build` ergänzt `docs/data`. Danach `DATA` in `docs/scanner.js` hochzählen.
 
 Für neue Karten in diesen beiden Sprachen reichen die Schritte 5 bis 7. `languages.py` braucht `numpy` und `tools/data/requirements.txt`.
+
+# Lorcana
+
+Lorcana hat ein eigenes Verzeichnis in `docs/data/lorcana`. Mit leeren Arbeitsordnern und denselben Voraussetzungen wie oben:
+
+1. `python3 lorcana.py load`
+2. `ART=.05,.04,.9,.46 node index.mjs`
+3. `python3 lorcana.py build`, danach bei `lorcana` in `docs/scanner.js` die Nummer der Daten hochzählen.
+
+Neue Lorcana-Karten erscheinen von selbst in der Suche. Der Scanner kennt sie erst nach diesen Schritten.

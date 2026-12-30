@@ -2,6 +2,7 @@
 
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
+  python sync.py lorcana   Lorcana-Karten samt Deckregeln von LorcanaJSON übernehmen
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
   python sync.py products  Produktnamen von Cardmarket für Wants-Listen auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
@@ -27,14 +28,17 @@ from pathlib import Path
 import psycopg
 import psycopg.rows
 
+import lorcana as lorcana_data
+
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
 ASSETS = 'https://assets.tcgdex.net'
-PRICE_FILE = os.environ.get(
-    'PRICE_FILE_URL',
-    'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json')
+PRICE_FILES = os.environ.get('PRICE_FILE_URL', 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_{}.json')
+# Nummer bei Cardmarket und wie viele Produkte die Datei mindestens haben muss.
+PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500)}
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
-    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json')
+    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_{}.json')
+LORCANA = os.environ.get('LORCANA_URL', 'https://lorcanajson.org/files/current/{}/allCards.json')
 MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
 JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
 JA = 'ja:'               # Präfix, weil sich japanische Set-IDs mit internationalen überschneiden (neo1)
@@ -288,7 +292,7 @@ def catalog(conn):
         # Namen vor den japanischen Karten, deren deutsche Bezeichnung daraus entsteht.
         todo.sort(key=lambda i: jobs[i][0] == 'ja')
         english = {c['id']: c for c in get_json(f'{API}/en/cards') if c['id'] in jobs}
-        products = {p['idProduct']: re.sub(r'\s*[\[(].*$', '', p['name']) for p in get_json(PRODUCT_FILE)['products']}
+        products = {p['idProduct']: re.sub(r'\s*[\[(].*$', '', p['name']) for p in get_json(PRODUCT_FILE.format(PRICE_GAMES['pokemon'][0]))['products']}
         failed, names = [], None
         for lang_ja in (False, True):
             part = [i for i in todo if (jobs[i][0] == 'ja') == lang_ja]
@@ -408,6 +412,41 @@ def store_cards(conn, cards, english, products, names):
                 'cardmarket_product_id', 'price_column', 'single_finish'], variants)
 
 
+# --- Lorcana ----------------------------------------------------------------
+
+def lorcana(conn):
+    """Zwei Dateien enthalten alles, deshalb wird jeden Tag der ganze Katalog aufgefrischt."""
+    german, english = (get_json(LORCANA.format(lang)) for lang in ('de', 'en'))
+    if len(german['cards']) < 3000 or len(english['cards']) < 3000:
+        sys.exit(f"Lorcana wirkt unvollständig ({len(german['cards'])} deutsche Karten), Abbruch.")
+    sets, set_texts, cards, texts, variants, rule_rows, skipped = lorcana_data.rows(german, english)
+    with conn.transaction(), conn.cursor() as cur:
+        upsert_changed(cur, 'sets', ['id'], ['id', 'game_id', 'series_id', 'abbreviation', 'release_date', 'official_count', 'total_count'], sets)
+        upsert_changed(cur, 'set_texts', ['set_id', 'lang'], ['set_id', 'lang', 'name', 'series_name', 'logo_url', 'other_names'], set_texts)
+        new = upsert_changed(cur, 'cards', ['id'], ['id', 'set_id', 'number', 'sort_number', 'dex_ids', 'hp', 'illustrator'], cards)
+        upsert_changed(cur, 'card_texts', ['card_id', 'lang'],
+                       ['card_id', 'lang', 'name', 'category', 'rarity', 'types', 'image_url', 'other_names'], texts)
+        upsert_changed(cur, 'card_variants', ['card_id', 'variant_key'],
+                       ['card_id', 'variant_key', 'finish', 'subtype', 'stamps', 'foil', 'size',
+                        'cardmarket_product_id', 'price_column', 'single_finish'], variants)
+        upsert_changed(cur, 'card_rules', ['card_id'], ['card_id', 'play_key', 'rule_name', 'kind', 'traits', 'formats'], rule_rows)
+    print(f'Lorcana: {len(sets)} Sets, {len(cards)} Karten, {new} neu oder geändert' + (f". Übersprungen: {', '.join(skipped)}" if skipped else ''))
+
+
+def upsert_changed(cur, table, keys, columns, rows):
+    """Wie upsert, schreibt aber nur Zeilen, die sich unterscheiden. Das hält die Datenbank klein."""
+    names = ', '.join(columns)
+    cur.execute(f'create temp table neu_{table} on commit drop as select {names} from public.{table} limit 0')
+    with cur.copy(f'copy neu_{table} ({names}) from stdin') as copy:
+        for row in rows:
+            copy.write_row(row)
+    rest = [c for c in columns if c not in keys]
+    cur.execute(f'''insert into public.{table} as t ({names}) select {names} from neu_{table}
+                    on conflict ({', '.join(keys)}) do update set {', '.join(f'{c} = excluded.{c}' for c in rest)}
+                    where ({', '.join('t.' + c for c in rest)}) is distinct from ({', '.join('excluded.' + c for c in rest)})''')
+    return cur.rowcount
+
+
 # --- Namen bei Cardmarket -----------------------------------------------------
 
 # Cardmarket nennt in der Produktliste keine Namen der Erweiterungen. Meist sind es die englischen Setnamen.
@@ -419,9 +458,12 @@ def product_names(conn):
 
     Cardmarket zählt Versionen (V.1, V.2) je Erweiterung über Karten mit gleichem Namen und gleichen Attacken,
     in der Reihenfolge der Produktnummern."""
-    listed = get_json(PRODUCT_FILE)['products']
-    if len(listed) < 50000:
-        sys.exit(f'Produktliste wirkt unvollständig ({len(listed)} Produkte), Abbruch.')
+    listed = []
+    for game, (number, least) in PRICE_GAMES.items():
+        part = get_json(PRODUCT_FILE.format(number))['products']
+        if len(part) < least:
+            sys.exit(f'Produktliste für {game} wirkt unvollständig ({len(part)} Produkte), Abbruch.')
+        listed += part
     same, meanings = {}, {}
     for p in sorted(listed, key=lambda p: p['idProduct']):
         p['bare'] = re.sub(r'\s*\[.*$', '', p['name'])
@@ -450,7 +492,8 @@ def product_names(conn):
         expansion = EXPANSIONS.get(set_id, set_name)
         # Namen mit „&“ erkennt das Einfügefeld nicht als Erweiterung, Namen wie „Boss's Orders - Ghetsis“ lehnt es
         # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist.
-        exact = expansion and '&' not in expansion and ' - ' not in p['bare'] \
+        # Für Lorcana ist keine Schreibweise mit Erweiterung belegt, dort bleibt es beim Namen.
+        exact = expansion and not set_id.startswith('lor:') and '&' not in expansion and ' - ' not in p['bare'] \
             and len(meanings[p['idExpansion'], p['bare']]) == 1 and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
         rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
                          prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)
@@ -570,11 +613,25 @@ def cents(v):
 
 
 def prices(conn):
-    guide = get_json(PRICE_FILE)
-    source_time = dt.datetime.strptime(guide['createdAt'], '%Y-%m-%dT%H:%M:%S%z')
-    day = source_time.date()
-    if len(guide['priceGuides']) < 50000:
-        sys.exit(f"Preisdatei wirkt unvollständig ({len(guide['priceGuides'])} Produkte), Abbruch.")
+    # Produktnummern sind bei Cardmarket über alle Spiele hinweg eindeutig, die Dateien lassen sich zusammenlegen.
+    # Ohne Pokémon bricht der Lauf ab. Fehlt ein anderes Spiel, kommen dessen Preise am nächsten Tag.
+    entries, day = [], None
+    for game, (number, least) in PRICE_GAMES.items():
+        try:
+            guide = get_json(PRICE_FILES.format(number))
+            created = dt.datetime.strptime(guide['createdAt'], '%Y-%m-%dT%H:%M:%S%z')
+            if len(guide['priceGuides']) < least:
+                raise RuntimeError(f"Preisdatei wirkt unvollständig ({len(guide['priceGuides'])} Produkte)")
+            if day and created.date() != day:
+                raise RuntimeError(f'Preisdatei ist vom {created.date()} statt vom {day}')
+        except (RuntimeError, KeyError, ValueError) as e:
+            if game == 'pokemon':
+                sys.exit(f'{e}, Abbruch.')
+            print(f'::warning::Preise für {game} fehlen heute: {e}')
+            continue
+        if game == 'pokemon':
+            source_time, day = created, created.date()
+        entries += guide['priceGuides']
     if dt.datetime.now(dt.timezone.utc) - source_time > dt.timedelta(days=4):
         sys.exit(f'Preisdatei ist veraltet (Stand {day}), Abbruch.')
     latest = conn.execute('select max(day) from public.price_imports').fetchone()[0]
@@ -589,13 +646,13 @@ def prices(conn):
         cur.execute(f"create temp table neu (product_id int primary key, {', '.join(c + ' int' for c in COLUMNS)}) on commit drop")
         found = 0
         with cur.copy(f"copy neu (product_id, {', '.join(COLUMNS)}) from stdin") as copy:
-            for p in guide['priceGuides']:
+            for p in entries:
                 if p['idProduct'] in wanted:
-                    copy.write_row([p['idProduct'], *(cents(p.get(f)) for f in FIELDS)])
+                    copy.write_row([p['idProduct'], *(cents(p.get(f, p.get(f.replace('-holo', '-foil')))) for f in FIELDS)])
                     found += 1
         # Verglichen wird mit dem letzten Stand vor diesem Tag. So bleibt ein zweiter
         # Lauf am selben Tag folgenlos.
-        cur.execute('delete from public.price_history where day = %s', [day])
+        cur.execute('delete from public.price_history where day = %s and product_id in (select product_id from neu)', [day])
         cur.execute('''
             insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil, price, price_foil)
             select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil
@@ -740,7 +797,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

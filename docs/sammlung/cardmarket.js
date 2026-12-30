@@ -1,3 +1,5 @@
+import { gameId, GAMES } from './spiele.js?v=1';
+
 // Zeilen für Wants-Listen bei Cardmarket. Dort gibt es je Liste ein Feld „Deckliste hinzufügen“, eine Karte je Zeile.
 //
 // Dokumentiert ist für Pokémon „2x Umbreon EX Moon Mirage Onyx“, also Name und Attacken. Das trifft jeden Druck der Karte.
@@ -5,7 +7,7 @@
 // klappt auch bei Pokémon, verträgt sich aber nicht mit Attacken. Kartennummern und Reverse kennt das Feld nicht.
 export const LIMIT = 150;   // Einträge je Wants-Liste
 
-const PLAIN = ['normal', 'holo', 'reverse'];
+const PLAIN = ['normal', 'holo', 'reverse', 'foil'];
 
 // Holt die Namen zu Karten { card_id, variant_key? }. Ohne Ausführung zählt die schlichteste.
 export async function loadLines(db, check, cards) {
@@ -20,18 +22,19 @@ export async function loadLines(db, check, cards) {
 // exact: genau dieser Druck, soweit er sich angeben lässt. Sonst jeder Druck mit gleichem Namen und gleichen Attacken.
 // Normal und Reverse sind bei Cardmarket dasselbe Produkt und stehen deshalb zusammen mit 2x da.
 export function writeLines(found, exact) {
-  const lines = new Map(), loose = new Set(), reverse = new Set(), unknown = [];
+  const lines = new Map(), loose = new Set(), reverse = new Set(), foil = new Set(), unknown = [];
   for (const { card, product: p } of found) {
     if (!p) { unknown.push(card); continue; }
     const pinned = exact && p.expansion;
-    const text = pinned ? `${p.name}${p.version ? ` (V.${p.version})` : ''} (${p.expansion})` : `${p.name.replace(' - ', ' ')}${p.attacks ? ' ' + p.attacks : ''}`;
+    const text = pinned ? `${p.name}${p.version ? ` (V.${p.version})` : ''} (${p.expansion})` : `${gameId(p.card_id) === 'pokemon' ? p.name.replace(' - ', ' ') : p.name}${p.attacks ? ' ' + p.attacks : ''}`;
     lines.set(text, (lines.get(text) || 0) + 1);
     if (exact && !pinned) loose.add(text);
     if (card.variant_key && p.finish === 'reverse') reverse.add(card);
+    if (card.variant_key && p.finish === 'foil') foil.add(card);
   }
   const all = [...lines].map(([text, n]) => `${n}x ${text}`), parts = [];
   for (let n = 0; n < all.length; n += LIMIT) parts.push(all.slice(n, n + LIMIT).join('\n'));
-  return { parts, count: all.length, loose: loose.size, reverse: reverse.size, unknown };
+  return { parts, count: all.length, loose: loose.size, reverse: reverse.size, foil: foil.size, unknown };
 }
 
 const $ = id => document.getElementById(id);
@@ -42,7 +45,7 @@ export function initWants(app) {
   const { check, money, cards } = app;
   // choices: [{ label, cards }] mit Karten { card_id, lang, variant_key oder null, price }. wishable: Es sind Lücken, keine Wünsche.
   let choices = [], at = 0, wishable = false, exact = true, found = null, run = 0;
-  const chosen = () => choices[at].cards;
+  const chosen = () => choices[at].cards, game = () => gameId(chosen()[0]?.card_id || '');
   const same = (w, c) => w.card_id === c.card_id && w.lang === c.lang, covers = (w, c) => same(w, c) && (!w.variant_key || w.variant_key === c.variant_key);
   // Nur Wünsche ohne eigene Angaben lassen sich gesammelt wieder streichen.
   const bare = () => app.wishes().filter(w => w.max_price == null && !w.note && chosen().some(c => same(w, c) && (w.variant_key || null) === c.variant_key));
@@ -66,11 +69,11 @@ export function initWants(app) {
     $('wants-wish').hidden = !wishable || !list.length; $('wants-wish').disabled = !open.length;
     $('wants-wish').textContent = !open.length ? 'Steht alles auf der Wunschliste' : open.length < list.length ? `Restliche ${open.length} auf die Wunschliste` : 'Auf die Wunschliste';
     $('wants-unwish').hidden = !wishable || !bare().length; $('wants-unwish').textContent = `${cards(bare().length)} von der Wunschliste nehmen`;
-    $('wants-market').hidden = !list.length;
+    $('wants-market').hidden = !list.length; $('wants-print').hidden = game() !== 'pokemon'; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
     for (const b of $('wants-print').children) b.setAttribute('aria-pressed', String((b.dataset.print === 'exact') === exact));
     $('wants-copies').replaceChildren(); $('wants-notes').replaceChildren(); $('wants-preview').hidden = true; $('wants-text').textContent = found ? '' : 'Namen bei Cardmarket werden geladen …';
     if (!found) return;
-    const { parts, count, loose, reverse, unknown } = writeLines(found, exact), notes = [];
+    const named = game() !== 'pokemon', { parts, count, loose, reverse, foil, unknown } = writeLines(found, exact && !named), notes = [];
     $('wants-copies').replaceChildren(...parts.map((text, n) => {
       const b = app.el('button', 'primary', parts.length > 1 ? `Teil ${n + 1} von ${parts.length} kopieren` : 'Liste kopieren'); b.type = 'button';
       b.onclick = async () => {
@@ -80,9 +83,11 @@ export function initWants(app) {
       return b;
     }));
     $('wants-preview').hidden = !count; $('wants-lines').value = parts.join('\n\n');
-    if (!exact) notes.push('Cardmarket nimmt dann jeden Druck mit gleichem Namen und gleichen Attacken, auch aus anderen Sets.');
+    if (named) notes.push(`Bei ${GAMES[game()].name} steht nur der Name in der Liste. Cardmarket nimmt dann jeden Druck, auch aus anderen Sets.`);
+    else if (!exact) notes.push('Cardmarket nimmt dann jeden Druck mit gleichem Namen und gleichen Attacken, auch aus anderen Sets.');
     if (loose) notes.push(`${loose === 1 ? 'Eine Zeile lässt' : `${loose} Zeilen lassen`} sich nicht auf den Druck festlegen, weil Name oder Set bei Cardmarket nicht eindeutig sind. Dort gilt jeder Druck.`);
     if (reverse) notes.push(`${reverse} Reverse-${reverse === 1 ? 'Karte steht' : 'Karten stehen'} als normale Karte in der Liste. „Reverse Holo“ stellst du bei Cardmarket am Eintrag ein.`);
+    if (foil) notes.push(`${cards(foil)} in Foil ${foil === 1 ? 'steht' : 'stehen'} ohne diesen Zusatz in der Liste. „Foil“ stellst du bei Cardmarket am Eintrag ein.`);
     if (parts.length > 1) notes.push(`Eine Wants-Liste fasst ${LIMIT} Einträge, deshalb sind es ${parts.length} Teile für ${parts.length} Listen.`);
     if (unknown.length) notes.push(`${cards(unknown.length)} ohne Zuordnung zu Cardmarket ${unknown.length === 1 ? 'fehlt' : 'fehlen'} in der Liste: ${unknown.slice(0, 8).map(app.label).join(', ')}${unknown.length > 8 ? ` und ${unknown.length - 8} weitere` : ''}`);
     $('wants-notes').replaceChildren(...notes.map(t => app.el('li', '', t)));

@@ -55,13 +55,13 @@ export function initOrder(app) {
   function fits(rules) {
     const wanted = app.words(rules.text || '');
     return i => (!rules.set_id || i.set_id === rules.set_id) && (!rules.rarity || i.rarity === rules.rarity) && (!rules.finish || i.finish === rules.finish)
-      && (!rules.lang || i.lang === rules.lang) && (rules.min == null || i.price != null && i.price >= rules.min) && (rules.max == null || i.price != null && i.price <= rules.max)
+      && (!rules.game || app.gameId(i.card_id) === rules.game) && (!rules.lang || i.lang === rules.lang) && (rules.min == null || i.price != null && i.price >= rules.min) && (rules.max == null || i.price != null && i.price <= rules.max)
       && (!rules.double || app.copiesOf(i) > 1) && (!wanted.length || app.search(i, wanted));
   }
   const contents = f => app.items().filter(f?.rules ? fits(f.rules) : i => i.folders.has(f?.id));
   const setLabel = id => { const s = app.sets().find(s => s.id === id); return s ? app.setName({ ...s, set_id: s.id, set_name: s.name, lang: id.startsWith('ja:') ? 'ja' : 'de' }) : id; };
   function describe(r) {
-    return [r.text && `„${r.text}“`, r.set_id && setLabel(r.set_id), r.rarity, r.finish && app.finishes[r.finish], r.lang && app.langs[r.lang],
+    return [r.text && `„${r.text}“`, r.set_id && setLabel(r.set_id), r.rarity, r.finish && app.finishes[r.finish], r.game && app.games[r.game]?.name, r.lang && app.langs[r.lang],
       r.min != null && `ab ${money(r.min)}`, r.max != null && `bis ${money(r.max)}`, r.double && 'doppelt'].filter(Boolean).join(', ');
   }
 
@@ -118,6 +118,7 @@ export function initOrder(app) {
     choice('rule-set', 'Alle Sets', app.items().map(i => [i.set_id, app.setName(i)]), r.set_id);
     choice('rule-rarity', 'Jede Seltenheit', app.items().filter(i => i.rarity).map(i => [i.rarity, i.rarity]), r.rarity);
     choice('rule-finish', 'Jede Ausführung', Object.entries(app.finishes), r.finish);
+    choice('rule-game', 'Alle Spiele', app.playable().map(g => [g, app.games[g].name]), r.game); $('rule-game').parentElement.hidden = $('rule-game').options.length < 3;
     choice('rule-lang', 'Alle Sprachen', Object.entries(app.langs), r.lang);
   }
   function readRules() {
@@ -125,7 +126,7 @@ export function initOrder(app) {
     if (Number.isNaN(min) || Number.isNaN(max)) return { problem: 'Schreibe Preise so: 12,50' };
     if (min != null && max != null && min > max) return { problem: '„Preis ab“ ist höher als „Preis bis“.' };
     if ($('rule-text').value.trim()) r.text = $('rule-text').value.trim();
-    for (const [key, id] of [['set_id', 'rule-set'], ['rarity', 'rule-rarity'], ['finish', 'rule-finish'], ['lang', 'rule-lang']]) if ($(id).value) r[key] = $(id).value;
+    for (const [key, id] of [['set_id', 'rule-set'], ['rarity', 'rule-rarity'], ['finish', 'rule-finish'], ['game', 'rule-game'], ['lang', 'rule-lang']]) if ($(id).value) r[key] = $(id).value;
     if (min != null) r.min = min; if (max != null) r.max = max; if ($('rule-double').checked) r.double = true;
     return Object.keys(r).length ? { rules: r } : { problem: 'Lege mindestens eine Regel fest.' };
   }

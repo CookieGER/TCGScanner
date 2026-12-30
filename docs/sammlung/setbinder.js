@@ -1,6 +1,7 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt. Den Inhalt berechnet die App aus Katalog und Sammlung.
-import { initWants } from './cardmarket.js?v=1';
+import { gameId, GAMES } from './spiele.js?v=1';
+import { initWants } from './cardmarket.js?v=2';
 
 const $ = id => document.getElementById(id);
 const NOT_READY = ['PGRST205', 'PGRST202', '42P01'];
@@ -210,6 +211,10 @@ export function initSetBinders(app) {
     get ready() { return ready; },
     // Aus der Set-Ansicht: vorhandenen Binder aufschlagen oder einen anlegen.
     openFor(set_id, lang, master) { const b = binders.find(b => b.set_id === set_id && b.lang === lang && b.master === master); b ? show(b.id) : create(set_id, lang, master); },
-    exportWishes(list) { wants.open('Für Cardmarket', [{ label: '', cards: list }], false); },
+    exportWishes(list) {
+      // Eine Wants-Liste gilt bei Cardmarket für ein Spiel.
+      const by = Object.keys(GAMES).map(g => ({ label: GAMES[g].name, cards: list.filter(w => gameId(w.card_id) === g) })).filter(c => c.cards.length);
+      wants.open('Für Cardmarket', by.length ? by : [{ label: '', cards: [] }], false);
+    },
   };
 }
