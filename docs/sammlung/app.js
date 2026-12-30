@@ -634,7 +634,7 @@ const alarm = initAlarm({
   get db() { return db; }, items: () => items, userId: () => user?.id, el, check, message, money, toast, face, openCard, variantName, numberOf, title, foreign,
 });
 const scan = initScan({
-  openCard, pocket, el, ownedCount, numberOf, language: () => lang, cards, message, variantName, lookup, addMany,
+  openCard, pocket, el, ownedCount, numberOf, language: () => lang, userId: () => user?.id, cards, message, variantName, lookup, addMany,
   folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
 });
 const calendar = initCalendar({

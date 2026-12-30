@@ -17,9 +17,10 @@ export const VERSIONS = [
   { version: '1.10', date: '2026-12-30', title: 'Statistik und Tauschrechner', news: [
     'Statistik hinter der Wert-Kachel: Gewinn seit dem Kauf, wertvollste Karten, Verteilung nach Set und Seltenheit.',
     'Tauschrechner unter „Tausch“: beide Seiten zusammenstellen und sehen, ob der Tausch fair ist. Mit einem Freund oder jeder anderen Person.'] },
-  { version: '1.9', date: '2026-12-30', title: 'Ganze Binderseiten', news: [
+  { version: '1.9', date: '2026-12-30', title: 'Viele Karten auf einmal', news: [
     'Im Scanner auf „Binderseite“ wechseln und alle Karten einer Seite auf einmal erfassen, auch in Toploadern und mit leeren Fächern.',
-    'Sichere Treffer sind sofort bereit, unsichere bestätigst du mit einem Tipp. Zustand und Ordner gelten für die ganze Seite.'] },
+    'Mit „Serie“ fotografierst du Karte für Karte ohne Pause und prüfst alles am Ende. Die Liste bleibt auf dem Gerät, bis du sie übernimmst.',
+    'Sichere Treffer sind sofort bereit, unsichere bestätigst du mit einem Tipp. Zustand und Ordner gelten für alle zusammen.'] },
   { version: '1.8', date: '2026-12-30', title: 'Freunde', news: [
     'Freunde hinzufügen (im Kontofenster) und die eigene Sammlung für sie freigeben, jederzeit widerrufbar.',
     'Beim Ansehen einer Karte und in jedem Set siehst du, ob ein Freund sie hat.',
