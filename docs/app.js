@@ -1,6 +1,6 @@
-import { Scanner, CARD_W, CARD_H, MARGIN } from './scanner.js';
+import { Scanner, CARD_W, CARD_H, MARGIN } from './scanner.js?v=3';
 
-const $ = id => document.getElementById(id), KEY = 'scanner-test-v1';
+const $ = id => document.getElementById(id), KEY = 'scanner-test-v2';
 const scanner = new Scanner();
 let log = []; try { log = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* leer beginnen */ }
 let current = null;
@@ -54,15 +54,19 @@ async function fromFile(file) {                                                /
 }
 
 async function scan(get) {
-  $('shot').disabled = true; $('hint').textContent = 'Karte wird erkannt …';
+  $('shot').disabled = true; $('hint').textContent = 'Kurz stillhalten …';
   try {
-    const src = await get(); await new Promise(r => setTimeout(r, 30));
-    current = await scanner.identify(src); show();
+    const frames = await get(); $('hint').textContent = 'Karte wird erkannt …'; await new Promise(r => setTimeout(r, 30));
+    current = await scanner.identify(frames); show();
   } catch (e) { console.error(e); $('hint').textContent = 'Das hat nicht geklappt. Bitte noch einmal.'; $('shot').disabled = !$('video').srcObject; return; }
   $('hint').textContent = 'Karte in den Rahmen legen'; $('shot').disabled = !$('video').srcObject;
 }
-$('shot').onclick = () => scan(async () => fromVideo());
-$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scan(() => fromFile(f)); };
+$('shot').onclick = () => scan(async () => {
+  const frames = [];
+  for (let i = 0; i < 3; i++) { if (i) await new Promise(r => setTimeout(r, 180)); frames.push(fromVideo()); }
+  return frames;
+});
+$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scan(async () => [await fromFile(f)]); };
 
 function show() {
   const { results, numbers, ms } = current;

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex">
 <title>Scanner-Test</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main id="start">
@@ -16,11 +16,11 @@
   <p>Scanne etwa 100 deutsche Pokémon-Karten und tippe jedes Mal auf den richtigen Treffer. So sehen wir, ob die Erkennung im Browser gut genug ist.</p>
   <ul>
     <li>Karte ohne Hülle auf einen einfarbigen Untergrund legen</li>
-    <li>Den Rahmen möglichst genau mit der Karte füllen</li>
-    <li>Spiegelungen vermeiden, besonders bei Holo-Karten</li>
+    <li>Die Karte an den Rahmen anlegen, kleine Abweichungen gleicht die App aus</li>
+    <li>Nach dem Auslösen kurz stillhalten, es werden drei Bilder aufgenommen</li>
   </ul>
   <button id="go" class="primary" disabled>Wird geladen</button>
-  <p id="status" role="status">Beim ersten Öffnen werden etwa 35 MB geladen.</p>
+  <p id="status" role="status">Beim ersten Öffnen werden etwa 40 MB geladen.</p>
   <p class="quiet">Deine Fotos bleiben auf dem Gerät. Nur die Vorschaubilder der Treffer kommen von TCGdex.</p>
 </main>
 
@@ -55,6 +55,6 @@
   <button id="copy" class="primary">Ergebnis kopieren</button>
   <button id="reset">Test neu beginnen</button>
 </section>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

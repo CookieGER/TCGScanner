@@ -6,9 +6,12 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche P
 
 `docs/` enthält eine Testseite ohne Build-Schritt. Sie erkennt Karten direkt im Browser:
 
-1. MobileNet V3 berechnet einen Bildvektor, der mit `docs/data/index.bin` verglichen wird.
-2. Tesseract liest die Kartennummer, zum Beispiel 006/165.
-3. Nennen beide dieselbe Karte, wird der Treffer hervorgehoben.
+1. `docs/rectify.js` findet die Kartenkanten und entzerrt die Karte.
+2. MobileNet V3 berechnet je einen Bildvektor für die ganze Karte und das Motiv, beide in Graustufen. So stört der Glanz von Holo-Karten weniger. Verglichen wird mit `docs/data/index.bin`.
+3. Tesseract liest Kartenname und Kartennummer, zum Beispiel 006/165.
+4. Passt die Nummer und zusätzlich Bild oder Name, wird der Treffer hervorgehoben.
+
+Pro Scan wertet die Seite drei kurz nacheinander aufgenommene Bilder aus.
 
 Lokal starten: `python3 -m http.server -d docs 8000`, dann `http://localhost:8000` öffnen. Auf dem iPhone braucht die Kamera eine Adresse mit HTTPS.
 

@@ -1,10 +1,10 @@
 <script type=module>
 import {ImageEmbedder} from '/app/vendor/mediapipe/vision_bundle.mjs';
-const fs={wasmLoaderPath:'/app/vendor/mediapipe/vision_wasm_internal.js',wasmBinaryPath:'/app/vendor/mediapipe/vision_wasm_internal.wasm'};
-const mk=m=>ImageEmbedder.createFromOptions(fs,{baseOptions:{modelAssetPath:(m.includes('small')?'/models/':'/app/vendor/mediapipe/')+m,delegate:'CPU'},runningMode:'IMAGE',l2Normalize:true});
-const S=await mk('mobilenet_v3_small.tflite'),L=await mk('mobilenet_v3_large.tflite');
+const model=await ImageEmbedder.createFromOptions({wasmLoaderPath:'/app/vendor/mediapipe/vision_wasm_internal.js',wasmBinaryPath:'/app/vendor/mediapipe/vision_wasm_internal.wasm'},{baseOptions:{modelAssetPath:'/app/vendor/mediapipe/mobilenet_v3_large.tflite',delegate:'CPU'},runningMode:'IMAGE',l2Normalize:true});
+const VIEWS=[[0,0,1,1],[.06,.1,.88,.42]]; // ganze Karte und Motiv, wie in tools/build_index.py
 const c=document.createElement('canvas');c.width=c.height=224;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';
-window.run=async(ids)=>{for(const i of ids){try{const r=await fetch('/img/'+i+'.webp');if(!r.ok)continue;const b=await createImageBitmap(await r.blob());x.drawImage(b,0,0,224,224);
- const a=S.embed(c).embeddings[0].floatEmbedding,d=L.embed(c).embeddings[0].floatEmbedding;const o=new Float32Array(a.length+d.length);o.set(a);o.set(d,a.length);await fetch('/put/'+i,{method:'POST',body:o});}catch(e){console.log(i,e.message)}}return S.embed(c).embeddings[0].floatEmbedding.length};
+const view=(b,[l,t,w,h])=>{x.drawImage(b,l*b.width,t*b.height,w*b.width,h*b.height,0,0,224,224);const i=x.getImageData(0,0,224,224),d=i.data;for(let j=0;j<d.length;j+=4)d[j]=d[j+1]=d[j+2]=.3*d[j]+.59*d[j+1]+.11*d[j+2];x.putImageData(i,0,0);return model.embed(c).embeddings[0].floatEmbedding};
+window.run=async ids=>{for(const i of ids){try{const b=await createImageBitmap(await(await fetch('/img/'+i+'.webp')).blob()),o=new Float32Array(1280*VIEWS.length);
+ VIEWS.forEach((v,k)=>o.set(view(b,v),k*1280));await fetch('/put/'+i,{method:'POST',body:o})}catch(e){console.log(i,e.message)}}return ids.length};
 window.ready=1;
 </script>

@@ -1,10 +1,12 @@
-// Kartenerkennung im Browser: Bildvergleich (MobileNet + Projektion) und Kartennummer (Tesseract).
+// Kartenerkennung im Browser: Bildvergleich (MobileNet) von ganzer Karte und Motiv, dazu Name und Nummer (Tesseract).
 import { ImageEmbedder } from './vendor/mediapipe/vision_bundle.mjs';
+import { findCard, warp } from './rectify.js?v=3';
 import Tesseract from './vendor/tesseract/tesseract.esm.min.js';
 
 const url = p => new URL(p, import.meta.url).href;
+const DATA = '?v=3';                    // hochzählen, wenn sich docs/data ändert
 export const CARD_W = 630, CARD_H = 880; // Kartenformat 63 x 88 mm
-export const MARGIN = 0.08;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite
+export const MARGIN = 0.12;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite
 
 const load = async (p, type) => {
   const r = await fetch(url(p));
@@ -25,16 +27,30 @@ function evenOut(g, W, H, R = 45) {
   g.putImageData(img, 0, 0);
 }
 
+const NAME = 0.3, NUMBER = 0.35;         // Gewicht von Name und Nummer gegenüber dem Bild
+const WARP_W = 945, WARP_H = 1320;       // Größe der entzerrten Karte
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+
+function distance(a, b) { // Levenshtein
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const q = [i];
+    for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    p = q;
+  }
+  return p[b.length];
+}
+
 export class Scanner {
   async init(onStep = () => {}) {
     onStep('Kartenverzeichnis laden');
-    const meta = await load('data/cards.json', 'json');
-    this.cards = meta.cards; this.rest = meta.rest; this.sets = meta.sets; this.dim = meta.dim; this.inDim = meta.inDim;
-    this.index = new Int8Array(await load('data/index.bin'));
-    const proj = new Float32Array(await load('data/projection.bin'));
-    this.mean = proj.subarray(0, this.inDim);
-    this.proj = proj.subarray(this.inDim);
-    if (this.index.length !== this.cards.length * this.dim) throw new Error('Kartenverzeichnis passt nicht zusammen');
+    const meta = await load('data/cards.json' + DATA, 'json');
+    this.cards = meta.cards; this.rest = meta.rest; this.sets = meta.sets; this.dim = meta.dim; this.inDim = meta.inDim; this.views = meta.views; this.scale = meta.scale;
+    this.index = new Int8Array(await load('data/index.bin' + DATA));
+    this.proj = new Float32Array(await load('data/projection.bin' + DATA));
+    if (this.index.length !== this.cards.length * this.dim * this.views.length) throw new Error('Kartenverzeichnis passt nicht zusammen');
+    this.names = new Map(); this.cards.forEach((c, i) => { const k = plain(c.n); if (k) (this.names.get(k) || this.names.set(k, []).get(k)).push(i); });
+    this.totals = new Set(Object.values(this.sets).map(x => x.o));
     onStep('Bildmodell laden');
     this.embedder = await ImageEmbedder.createFromOptions(
       { wasmLoaderPath: url('vendor/mediapipe/vision_wasm_internal.js'), wasmBinaryPath: url('vendor/mediapipe/vision_wasm_internal.wasm') },
@@ -43,64 +59,95 @@ export class Scanner {
     this.sctx = this.small.getContext('2d', { willReadFrequently: true });
     this.sctx.imageSmoothingQuality = 'high';
     onStep('Texterkennung laden');
-    this.ocr = await Tesseract.createWorker('eng', 1, {
+    this.ocr = await Tesseract.createWorker('deu', 1, {
       workerPath: url('vendor/tesseract/worker.min.js'), corePath: url('vendor/tesseract'),
       langPath: url('vendor/tesseract'), workerBlobURL: false });
-    await this.ocr.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/' });
   }
 
-  // src enthält die Karte plus MARGIN; grow verschiebt den Ausschnitt nach innen oder außen.
-  embed(src, grow = 0) {
-    const cw = src.width / (1 + 2 * MARGIN), ch = cw * CARD_H / CARD_W;
-    const x = (src.width - cw) / 2 - grow * cw, y = (src.height - ch) / 2 - grow * ch;
-    this.sctx.drawImage(src, x, y, cw * (1 + 2 * grow), ch * (1 + 2 * grow), 0, 0, 224, 224);
-    const v = this.embedder.embed(this.small).embeddings[0].floatEmbedding;
-    const out = new Float32Array(this.dim); let n = 0;
-    for (let d = 0; d < this.dim; d++) {
-      let s = 0; const o = d * this.inDim;
-      for (let i = 0; i < this.inDim; i++) s += (v[i] - this.mean[i]) * this.proj[o + i];
-      out[d] = s; n += s * s;
-    }
-    n = Math.sqrt(n) || 1;
-    for (let d = 0; d < this.dim; d++) out[d] /= n;
+  // Schneidet die Karte auf WARP_W x WARP_H zu: an den gefundenen Kanten und, als Absicherung, am Rahmen.
+  crops(src) {
+    const cw = src.width / (1 + 2 * MARGIN), ch = cw * CARD_H / CARD_W, x = (src.width - cw) / 2, y = (src.height - ch) / 2;
+    const guide = document.createElement('canvas'); guide.width = WARP_W; guide.height = WARP_H;
+    const g = guide.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, cw, ch, 0, 0, WARP_W, WARP_H);
+    const quad = findCard(src, MARGIN, CARD_W / CARD_H);
+    return quad ? [warp(src, quad, WARP_W, WARP_H), guide] : [guide];
+  }
+
+  raw(card, [x, y, w, h]) {
+    this.sctx.drawImage(card, x * card.width, y * card.height, w * card.width, h * card.height, 0, 0, 224, 224);
+    const img = this.sctx.getImageData(0, 0, 224, 224), d = img.data;                                 // Graustufen: Regenbogenglanz stört weniger
+    for (let j = 0; j < d.length; j += 4) d[j] = d[j + 1] = d[j + 2] = 0.3 * d[j] + 0.59 * d[j + 1] + 0.11 * d[j + 2];
+    this.sctx.putImageData(img, 0, 0);
+    return this.embedder.embed(this.small).embeddings[0].floatEmbedding;
+  }
+
+  // Ähnlichkeit je Karte. Bei Reverse Holo ist das Motiv unverändert, bei Holo der Rest der Karte.
+  scores(crops) {
+    const { index, dim, inDim, cards, views } = this, V = views.length, best = views.map(() => new Float32Array(cards.length).fill(-1));
+    for (const crop of crops) views.forEach((view, k) => {
+      const v = this.raw(crop, view), base = k * inDim * (dim + 1), q = new Float32Array(dim); let n = 0;
+      for (let d = 0; d < dim; d++) {
+        let s = 0; const o = base + (d + 1) * inDim;
+        for (let i = 0; i < inDim; i++) s += (v[i] - this.proj[base + i]) * this.proj[o + i];
+        q[d] = s; n += s * s;
+      }
+      n = this.scale * (Math.sqrt(n) || 1);
+      for (let c = 0; c < cards.length; c++) {
+        let s = 0; const o = (c * V + k) * dim; for (let d = 0; d < dim; d++) s += q[d] * index[o + d];
+        s /= n; if (s > best[k][c]) best[k][c] = s;
+      }
+    });
+    const out = new Float32Array(cards.length);
+    for (let c = 0; c < out.length; c++) { let s = 0; for (const b of best) s += b[c]; out[c] = s / V; }
     return out;
   }
 
-  scores(src, grows = [-0.03, 0, 0.03]) {
-    const best = new Float32Array(this.cards.length).fill(-1);
-    for (const g of grows) {
-      const q = this.embed(src, g), { index, dim } = this;
-      for (let c = 0, o = 0; c < best.length; c++, o += dim) {
-        let s = 0; for (let d = 0; d < dim; d++) s += q[d] * index[o + d];
-        s /= 127; if (s > best[c]) best[c] = s;
-      }
-    }
-    return best;
+  async text(card, [x, y, w, h], width, params) {
+    const c = document.createElement('canvas'); c.width = width; c.height = Math.round(h * card.height * width / (w * card.width));
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+    g.drawImage(card, x * card.width, y * card.height, w * card.width, h * card.height, 0, 0, c.width, c.height);
+    evenOut(g, c.width, c.height);
+    await this.ocr.setParameters(params);
+    return (await this.ocr.recognize(c)).data.text;
   }
 
   // Liest Angaben wie 006/165 unten links und unten rechts auf der Karte.
-  async readNumber(src) {
-    const cw = src.width / (1 + 2 * MARGIN), ch = cw * CARD_H / CARD_W, x = (src.width - cw) / 2, y = (src.height - ch) / 2;
-    const w = 0.43 * cw, h = 0.085 * ch, found = [];
-    for (const left of [0.02, 0.55]) {
-      const c = document.createElement('canvas'); c.width = 1300; c.height = Math.round(h * 1300 / w);
-      const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
-      g.drawImage(src, x + left * cw, y + 0.905 * ch, w, h, 0, 0, c.width, c.height);
-      evenOut(g, c.width, c.height);
-      const { data } = await this.ocr.recognize(c);
-      for (const m of data.text.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) found.push({ n: +m[1], of: +m[2] });
+  async readNumber(card) {
+    const found = [], add = (n, of) => { if (this.totals.has(of) && !found.some(z => z.n === n && z.of === of)) found.push({ n, of }); };
+    for (const x of [0.02, 0.55]) {
+      const t = await this.text(card, [x, 0.915, 0.43, 0.075], 1300, { tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/' });
+      for (const m of t.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) add(+m[1], +m[2]);
+      for (const m of t.matchAll(/(?<!\d)(\d{3})[17](\d{3})(?!\d)/g)) add(+m[1], +m[2]);      // Schrägstrich als Ziffer gelesen
     }
     return found;
   }
 
-  // Liefert Treffer, sicherster zuerst. sure = Bild und Nummer nennen unabhängig dieselbe Karte.
-  rank(scores, numbers, top = 8) {
+  async readName(card) {
+    return this.text(card, [0.13, 0.025, 0.62, 0.085], 900, { tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
+  }
+
+  // Vergleicht den gelesenen Text unscharf mit allen Kartennamen. Liefert je Karte 0 bis 1.
+  nameMatch(text) {
+    const out = new Float32Array(this.cards.length), parts = new Set();
+    for (const line of text.split('\n')) {
+      const w = line.split(/[\s]+/).map(plain).filter(Boolean);
+      for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= Math.min(w.length, i + 4); j++) { const p = w.slice(i, j).join(''); if (p.length > 2) parts.add(p); }
+    }
+    for (const [name, ids] of this.names) {
+      let s = 0;
+      for (const p of parts) { const L = Math.max(p.length, name.length); if (Math.abs(p.length - name.length) < 0.35 * L) s = Math.max(s, 1 - distance(p, name) / L); }
+      if (s >= 0.65) for (const i of ids) out[i] = s;
+    }
+    return out;
+  }
+
+  // Liefert Treffer, sicherster zuerst. sure = Nummer und zusätzlich Bild oder Name nennen dieselbe Karte.
+  rank(scores, names, numbers, top = 8) {
     const hit = this.cards.map(c => numbers.some(z => z.of === this.sets[c.s].o && z.n === parseInt(c.l, 10)));
-    const order = [...scores.keys()].sort((a, b) => scores[b] - scores[a]);
-    const max = scores[order[0]];
-    const val = i => scores[i] + (hit[i] && scores[i] > max - 0.15 ? 0.15 : 0);
-    const res = order.slice(0, 400).sort((a, b) => val(b) - val(a)).slice(0, top);
-    return res.map((i, r) => ({ card: this.cards[i], set: this.sets[this.cards[i].s], score: scores[i], number: hit[i], sure: r === 0 && hit[i] && i === order[0] }));
+    let first = 0; for (let i = 1; i < scores.length; i++) if (scores[i] > scores[first]) first = i;
+    const val = scores.map((s, i) => s + NAME * names[i] + (hit[i] ? NUMBER : 0));
+    const order = [...val.keys()].sort((a, b) => val[b] - val[a]).slice(0, top);
+    return order.map((i, r) => ({ card: this.cards[i], set: this.sets[this.cards[i].s], score: scores[i], number: hit[i], name: names[i], sure: r === 0 && hit[i] && (i === first || names[i] >= 0.8) }));
   }
 
   // Sucht nach Name, Nummer oder Setname, auch in Karten ohne Vergleichsbild.
@@ -118,9 +165,20 @@ export class Scanner {
     return out;
   }
 
-  async identify(src) {
-    const t0 = performance.now(), scores = this.scores(src), t1 = performance.now();
-    let numbers = []; try { numbers = await this.readNumber(src); } catch (e) { console.warn('OCR', e); }
-    return { results: this.rank(scores, numbers), numbers, ms: { image: Math.round(t1 - t0), number: Math.round(performance.now() - t1) } };
+  // frames: mehrere kurz nacheinander aufgenommene Bilder derselben Karte. Glanz wandert, die Karte bleibt.
+  async identify(frames) {
+    const t0 = performance.now(), sum = new Float32Array(this.cards.length), name = new Float32Array(this.cards.length), numbers = []; let read = '';
+    const crops = frames.map(f => this.crops(f));
+    for (const c of crops) this.scores(c).forEach((s, i) => { sum[i] += s / frames.length; });
+    const t1 = performance.now();
+    for (const [card] of crops) {
+      try {
+        const t = await this.readName(card); read += t; this.nameMatch(t).forEach((s, i) => { if (s > name[i]) name[i] = s; });
+        for (const z of await this.readNumber(card)) if (!numbers.some(q => q.n === z.n && q.of === z.of)) numbers.push(z);
+      } catch (e) { console.warn('Texterkennung', e); }
+      const [a, b] = this.rank(sum, name, numbers, 2);
+      if (a.sure || a.score - b.score > 0.15) break;                                              // reicht schon
+    }
+    return { results: this.rank(sum, name, numbers), numbers, read, ms: { image: Math.round(t1 - t0), number: Math.round(performance.now() - t1) } };
   }
 }
