@@ -1,0 +1,33 @@
+name: Freundschaftsanfragen
+
+# Schaut tagsüber alle halbe Stunde nach neuen Anfragen und schickt eine Mitteilung. Nachts bleibt es still.
+on:
+  schedule:
+    - cron: '13,43 6-20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Eigene Gruppe: In der Gruppe daten würde ein wartender Lauf einen anderen verdrängen.
+concurrency: anfragen
+
+jobs:
+  requests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EINGERICHTET: ${{ secrets.DATABASE_URL != '' }}
+    steps:
+      - uses: actions/checkout@v5
+        if: env.EINGERICHTET == 'true'
+      - if: env.EINGERICHTET == 'true'
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r tools/data/requirements.txt
+      - name: Neue Anfragen melden
+        if: env.EINGERICHTET == 'true'
+        run: /tmp/venv/bin/python tools/data/sync.py requests
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+          APP_URL: https://cookieger.github.io/TCGScanner/sammlung/

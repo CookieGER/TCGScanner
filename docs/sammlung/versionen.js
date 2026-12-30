@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.29', date: '2026-12-30', title: 'Freundschaftsanfragen fallen auf', news: [
+    'Wartet eine Freundschaftsanfrage auf dich, steht unten am Punkt „Profil“ und dort bei „Freunde“ eine gelbe Markierung.',
+    'Hast du Mitteilungen eingeschaltet, meldet sich auch dein Gerät. Das kann tagsüber bis zu einer Stunde dauern, nachts bleibt es still.'] },
   { version: '1.28', date: '2026-12-30', title: 'Schönere Kartenansicht und Cardmarket-Seite', news: [
     'In der geöffneten Karte stehen Preisverlauf, Kaufpreis und Notiz sowie Ordner und Tausch jetzt kompakt untereinander, jeweils mit Symbol. Zugeklappt siehst du darunter, was schon eingetragen ist.',
     '„Für Cardmarket“ führt dich jetzt in drei Schritten: Druck wählen, Liste kopieren, bei Cardmarket einfügen.',
