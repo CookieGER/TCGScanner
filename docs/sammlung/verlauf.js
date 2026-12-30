@@ -1,4 +1,4 @@
-// Preisentwicklung: Kurve für die ganze Sammlung, Kurve je Karte, größte Veränderungen.
+// Preisentwicklung: Kurve für die ganze Sammlung, Kurve je Karte, größte Veränderungen und die kleine Kurve im Kopf der Sammlung.
 const $ = id => document.getElementById(id);
 const DAY = 86400000, H = 132, TOP = 12, BOTTOM = 24, GUTTER = 70;
 const RANGES = [['7 T', 7, '7 Tage'], ['30 T', 30, '30 Tage'], ['3 M', 91, '3 Monate'], ['1 J', 365, '1 Jahr'], ['Alles', null, 'Gesamter Zeitraum']];
@@ -84,7 +84,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     new ResizeObserver(() => { if (plot.clientWidth !== width) render(); }).observe(plot);
 
     return {
-      drawn: () => points.length > 1,
+      drawn: () => points.length > 1, points: () => points,
       busy: on => box.classList.toggle('busy', on),
       hide: () => { box.hidden = true; box.classList.remove('busy'); points = []; plot.replaceChildren(); },
       note: text => { box.hidden = false; box.classList.remove('busy'); points = []; plot.replaceChildren(); plot.hidden = chips.hidden = true; readout.textContent = text; },
@@ -126,16 +126,16 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   }
 
   function movers() {
-    $('trend-toggle').hidden = !total.drawn();
+    drawSpark();
     const before = new Map(current?.item_ids.map((id, n) => [id, current.prices_before[n]]));
     // Gleiche Karten in verschiedenen Einträgen nur einmal zeigen.
     const seen = new Map();
     for (const i of items) if (before.has(i.id) && i.price != null && i.price !== before.get(i.id)) seen.set(`${i.card_id} ${i.variant_key}`, { i, from: before.get(i.id), d: i.price - before.get(i.id) });
     const list = [...seen.values()], bought = items.filter(i => i.purchase_price != null && i.price != null);
-    $('movers-open').hidden = !list.length && !bought.length;
+    $('movers').hidden = !total.drawn();
     const row = ({ i, from }) => {
       const b = el('button', 'mover', face(i), el('span', 'name', title(i)), el('span', 'sub', `${numberOf(i)}${foreign(i)}, ${variantName(i)}`), el('span', 'price', money(i.price)), change(from, i.price));
-      b.type = 'button'; b.onclick = () => { $('movers').close(); openCard(i, i); }; return b;
+      b.type = 'button'; b.onclick = () => openCard(i, i); return b;
     };
     const group = (title, part) => part.length ? [el('section', '', el('h3', '', title), ...part.slice(0, 10).map(row))] : [];
     const paid = bought.reduce((n, i) => n + i.purchase_price * i.quantity, 0), now = bought.reduce((n, i) => n + i.price * i.quantity, 0);
@@ -143,27 +143,30 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     $('movers-since').textContent = !list.length ? 'In diesem Zeitraum hat sich kein Preis geändert.' : `Preis je Karte seit ${date(ms(current.days[0]))}`;
     $('movers-list').replaceChildren(...group('Gestiegen', list.filter(m => m.d > 0).sort((a, b) => b.d - a.d)), ...group('Gefallen', list.filter(m => m.d < 0).sort((a, b) => a.d - b.d)));
   }
-  // Zugeklappt bleibt nur die Zeile mit der Veränderung stehen. Das merkt sich das Gerät.
-  let folded = localStorage.getItem('kurve') === 'zu';
-  function fold() {
-    $('trend').classList.toggle('folded', folded); $('trend-toggle').textContent = folded ? 'Kurve zeigen' : 'Kurve ausblenden';
-    $('trend-toggle').setAttribute('aria-expanded', String(!folded));
+  // Kleine Kurve ohne Achsen im Kopf der Sammlung, im selben Zeitraum wie das Fenster „Wert der Sammlung“.
+  function drawSpark() {
+    const points = total.points(), W = 76, S = 44, vs = points.map(p => p.v), max = Math.max(...vs), min = Math.min(...vs);
+    if (points.length < 2) { $('spark').replaceChildren(); $('worth-change').replaceChildren(); return; }
+    $('worth-change').replaceChildren(change(vs[0], vs.at(-1)), el('span', 'quiet', ` seit ${date(points[0].t, { day: 'numeric', month: 'numeric' })}`));
+    const pad = Math.max(0, max * 0.04 - (max - min)) / 2, span = max - min + 2 * pad || 1;
+    const at = (v, i) => `${(3 + i / (vs.length - 1) * (W - 8)).toFixed(1)} ${(4 + (1 - (v - min + pad) / span) * (S - 8)).toFixed(1)}`;
+    const [cx, cy] = at(vs.at(-1), vs.length - 1).split(' ');
+    $('spark').replaceChildren(svg('svg', { viewBox: `0 0 ${W} ${S}`, width: W, height: S }, svg('path', { class: 'line', d: 'M' + vs.map(at).join('L') }), svg('circle', { class: 'dot', cx, cy, r: 3.5 })));
   }
-  $('trend-toggle').onclick = () => { folded = !folded; localStorage.setItem('kurve', folded ? 'zu' : 'auf'); fold(); };
-  fold();
-  $('movers-open').onclick = () => { $('movers').showModal(); $('movers').scrollTop = 0; };
+  $('value-open').onclick = () => { $('value').showModal(); $('value').scrollTop = 0; };
 
   // --- Einzelne Karte ---
 
   async function card(c, variant) {
     const mine = ++cardRun; shownCard = null;
-    if (variant?.price?.price == null) return single.hide();
+    $('card-history').hidden = variant?.price?.price == null;
+    if ($('card-history').hidden) return single.hide();
     single.busy(true);
     try {
       const data = (await rpc('variant_price_history', { p_card_id: c.card_id, p_variant_key: variant.variant_key }))[0];
       if (mine !== cardRun) return;
       // Vor dem Datenbank-Update liefert die alte Funktion noch einzelne Zeilen.
-      if (!data?.days?.length) return single.hide();
+      if (!data?.days?.length) { $('card-history').hidden = true; return single.hide(); }
       shownCard = { ...data, last: ms(variant.price.day) }; drawCard();
     } catch (e) { if (mine === cardRun) single.note(message(e)); }
   }
@@ -172,6 +175,6 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   return {
     load(list) { items = list; cache = new Map(); drawTotal(); },
     card,
-    clearCard() { cardRun++; shownCard = null; single.hide(); },
+    clearCard() { cardRun++; shownCard = null; $('card-history').hidden = true; single.hide(); },
   };
 }

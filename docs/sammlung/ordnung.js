@@ -1,10 +1,12 @@
 // Ordnung in der Sammlung: Ordner, Wunschliste, Tauschliste und Mehrfachauswahl.
 const $ = id => document.getElementById(id);
+const FIXED = ['all', 'folders', 'wish', 'trade'];
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, el, check, message, money, cents, cards, toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, openCard, items()
+// app: db, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), items()
 export function initOrder(app) {
   const { el, check, message, money } = app;
+  // scope: all, folders (Übersicht der Ordner), wish, trade oder die ID des offenen Ordners
   let folders = [], wishes = [], ready = false, scope = 'all', picking = false, picked = new Set();
   const folder = () => folders.find(f => f.id === scope);
 
@@ -37,35 +39,43 @@ export function initOrder(app) {
     for (const i of items) { i.folders = inFolder.get(i.id) || new Set(); i.trade_quantity = tradesOf.get(i.id) || 0; }
     return () => {
       ready = ok; folders = next[0].sort((a, b) => byName.compare(a.name, b.name)); wishes = next[1].map(w => ({ ...w, quantity: 1, wish: true }));
-      if (!['all', 'trade', 'wish'].includes(scope) && !folder()) scope = 'all';
+      if (!FIXED.includes(scope) && !folder()) scope = 'folders';
       picked = new Set([...picked].filter(id => items.some(i => i.id === id)));
     };
   }
-  function reset() { folders = []; wishes = []; ready = false; scope = 'all'; stopPicking(); $('scopes').replaceChildren(); }
+  function reset() { folders = []; wishes = []; ready = false; scope = 'all'; stopPicking(); $('folders').replaceChildren(); }
 
   // --- Auswahl der Ansicht ---
   const source = () => scope === 'wish' ? wishes : scope === 'trade' ? app.items().filter(i => i.trade_quantity)
-    : scope === 'all' ? app.items() : app.items().filter(i => i.folders.has(scope));
+    : scope === 'folders' ? [] : scope === 'all' ? app.items() : app.items().filter(i => i.folders.has(scope));
   const units = i => scope === 'trade' ? i.trade_quantity : i.quantity;
 
-  function setScope(next) { scope = next; stopPicking(); app.redraw(); }
+  function setScope(next) { scope = next; stopPicking(); app.rescope(); }
+  $('scopes').onclick = e => { const next = e.target.closest('[data-scope]')?.dataset.scope; if (next) setScope(next); };
+  $('folder-back').onclick = () => setScope('folders');
   function drawScopes() {
+    const here = folder();
     $('scopes').hidden = !ready || !(app.items().length || wishes.length || folders.length);
-    const chip = (id, name) => {
-      const b = el('button', 'chip', name); b.type = 'button'; b.setAttribute('aria-pressed', String(scope === id));
-      b.onclick = () => setScope(id); return b;
-    };
-    const add = el('button', 'chip add', '+ Ordner'); add.type = 'button'; add.onclick = () => editFolder(null);
-    const left = $('scopes').scrollLeft;
-    $('scopes').replaceChildren(chip('all', 'Alle'), chip('wish', 'Wunschliste'), chip('trade', 'Tauschliste'), ...folders.map(f => chip(f.id, f.name)), add);
-    $('scopes').scrollLeft = left;
-    $('scope-edit').hidden = !folder(); $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length;
-    $('pick').hidden = !ready || scope === 'wish' || !source().length; $('pick').textContent = picking ? 'Auswahl beenden' : 'Auswählen';
-    $('scope-actions').hidden = [...$('scope-actions').children].every(b => b.hidden);
-    $('scope-empty').hidden = scope === 'all' || !!source().length;
-    $('scope-empty').textContent = scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Auf die Wunschliste“.'
-      : scope === 'trade' ? 'Noch nichts zum Tauschen. Öffne unter „Alle“ die Auswahl, um zum Beispiel alle doppelten Karten vorzumerken.'
-        : 'Dieser Ordner ist leer. Öffne unter „Alle“ die Auswahl und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
+    for (const b of $('scopes').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope || b.dataset.scope === 'folders' && !!here));
+    $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || '';
+    $('folders').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
+    $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
+    $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
+    $('scope-empty').hidden = scope === 'all' || scope === 'folders' || !!source().length;
+    $('scope-empty').textContent = scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
+      : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe unter „Karten“ auf „Auswählen“, um zum Beispiel alle doppelten Karten vorzumerken.'
+        : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
+  }
+
+  // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer.
+  function drawFolders() {
+    const add = el('button', 'folder add', '+ Neuer Ordner'); add.type = 'button'; add.onclick = () => editFolder(null);
+    $('folders').replaceChildren(...folders.map(f => {
+      const list = app.items().filter(i => i.folders.has(f.id)), total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
+      const fan = el('span', 'fan', ...list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)));
+      const b = el('button', 'folder', fan, el('span', 'name', f.name), el('span', 'sub', list.length ? `${app.cards(list.reduce((n, i) => n + i.quantity, 0))}, ${money(total)}` : 'Leer'));
+      b.type = 'button'; b.onclick = () => setScope(f.id); return b;
+    }), add);
   }
 
   // --- Ordner anlegen, umbenennen, löschen ---
@@ -106,9 +116,9 @@ export function initOrder(app) {
   function stopPicking() { picking = false; picked.clear(); drawPicking(); }
   function drawPicking() {
     $('pick-bar').hidden = !picking; $('tabs').hidden = picking;
-    $('pick-count').textContent = `${picked.size} ausgewählt`; $('pick-sort').disabled = !picked.size;
+    $('pick-count').textContent = `${picked.size} gewählt`; $('pick-sort').disabled = !picked.size;
   }
-  $('pick').onclick = () => { picking = !picking; picked.clear(); drawPicking(); app.redraw(); };
+  $('pick').onclick = () => { picking = true; picked.clear(); drawPicking(); app.redraw(); };
   $('pick-done').onclick = () => { stopPicking(); app.redraw(); };
   let shown = [];
   $('pick-all').onclick = () => { shown.every(i => picked.has(i.id)) ? picked.clear() : shown.forEach(i => picked.add(i.id)); drawPicking(); app.redraw(); };
@@ -186,7 +196,7 @@ export function initOrder(app) {
   let wish = null, wishCard = null;
   function openWish(c, variants, existing) {
     wishCard = c; wish = existing || null;
-    $('wish-title').textContent = wish ? 'Wunsch bearbeiten' : 'Auf die Wunschliste'; $('wish-name').textContent = `${app.title(c)}, ${app.setName(c)} ${app.numberOf(c)}${app.foreign(c)}`;
+    $('wish-title').textContent = wish ? 'Wunsch ändern' : 'Auf die Wunschliste'; $('wish-name').textContent = `${app.title(c)}, ${app.setName(c)} ${app.numberOf(c)}${app.foreign(c)}`;
     $('wish-variant').replaceChildren(new Option('Egal', ''), ...variants.map(v => new Option(`${app.variantName(v)} (${money(v.price?.price)})`, v.variant_key)));
     $('wish-variant').value = wish?.variant_key || '';
     $('wish-price').value = wish?.max_price != null ? (wish.max_price / 100).toFixed(2).replace('.', ',') : ''; $('wish-note').value = wish?.note || '';
@@ -216,6 +226,7 @@ export function initOrder(app) {
     const done = wishesFor(c).filter(w => !w.variant_key || w.variant_key === variantKey);
     if (!done.length) return false;
     check(await app.db.from('wishlist_items').delete().in('id', done.map(w => w.id)));
+    wishes = wishes.filter(w => !done.includes(w));
     return true;
   }
 
@@ -235,10 +246,10 @@ export function initOrder(app) {
   };
 
   return {
-    load, reset, source, units, drawScopes, fillCard, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
+    load, reset, home: () => setScope('all'), source, units, drawScopes, fillCard, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
     folderNames: i => folders.filter(f => i.folders.has(f.id)).map(f => f.name),
-    get wishing() { return scope === 'wish'; }, get picking() { return picking; },
+    get wishing() { return scope === 'wish'; }, get scope() { return scope; }, cardFolders, get picking() { return picking; },
     get ready() { return ready; }, isPicked: i => picked.has(i.id), setShown(list) { shown = list; },
   };
 }
