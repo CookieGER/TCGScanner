@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.8', date: '2026-12-30', title: 'Freunde', news: [
+    'Freunde hinzufügen (im Kontofenster) und die eigene Sammlung für sie freigeben, jederzeit widerrufbar.',
+    'Beim Ansehen einer Karte und in jedem Set siehst du, ob ein Freund sie hat.',
+    'Tauschabgleich: Was der andere sucht und du hast, und umgekehrt.'] },
   { version: '1.7', date: '2026-12-30', title: 'Sofort da, auch ohne Netz', news: [
     'Die App startet sofort mit deinem letzten Stand und lässt sich ohne Internet ansehen.',
     'Scanner und Kartenbilder bleiben auf dem Gerät und werden nicht jedes Mal neu geladen.',

@@ -1,11 +1,12 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=3';
 import { initTrend } from './verlauf.js?v=4';
-import { initOrder } from './ordnung.js?v=5';
+import { initOrder } from './ordnung.js?v=6';
 import { initBackup } from './sicherung.js?v=3';
+import { initFriends } from './freunde.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=1';
+import { initVersions } from './versionen.js?v=2';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -75,7 +76,7 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) clearStand();
-  user = next; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset();
+  user = next; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -150,7 +151,7 @@ async function refresh() {
     const before = fresh || standTime ? print() : '';
     items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
-    keepStand();
+    keepStand(); friends.load();
   } catch (e) {
     if (owner !== user?.id || run !== refreshRun) return;
     loadError = message(e); drawOffline();
@@ -190,7 +191,7 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(items, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !count;
   $('value-note').textContent = `${cards(count)}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes();
+  order.drawScopes(); friends.draw(order.scope);
   const source = order.source(), wishing = order.wishing;
   $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('show-filter').hidden = wishing;
 
@@ -235,6 +236,7 @@ function binderPocket(i) {
   const n = order.units(i), b = pocket(i, n > 1 ? n : 0, ['Normal', ''].includes(variantName(i)) ? numberOf(i) : variantName(i), i.price,
     () => order.picking ? order.toggle(i, b) : i.wish ? openCard(i, null, i) : openCard(i, i));
   if (order.picking) b.setAttribute('aria-pressed', String(order.isPicked(i)));
+  if (i.wish) friends.mark(b, i);
   if (i.wish && i.max_price != null) b.append(el('span', order.met(i) ? 'target met' : 'target', `${order.met(i) ? 'Erreicht: ' : 'bis '}${money(i.max_price)}`));
   return b;
 }
@@ -324,7 +326,7 @@ async function search(more = false) {
     const part = check(await db.rpc('search_cards', { p_query: q, p_lang: lang, p_limit: PAGE + 1, p_offset: more ? found.length : 0 }));
     if (run !== searchRun) return;
     const fresh = part.slice(0, PAGE); found = more ? [...found, ...fresh] : fresh;
-    const nodes = fresh.map(c => pocket(c, ownedCount(c.card_id, c.lang), `${numberOf(c)} ${setName(c)}`, c.price, () => openCard(c)));
+    const nodes = fresh.map(c => pocket(c, ownedCount(c.card_id, c.lang), `${numberOf(c)} ${setName(c)}`, c.price, () => openCard(c))); nodes.forEach((b, n) => friends.mark(b, fresh[n]));
     more ? $('results').append(...nodes) : $('results').replaceChildren(...nodes);
     $('more').hidden = part.length <= PAGE;
     $('search-note').textContent = found.length ? '' : 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.';
@@ -344,14 +346,18 @@ async function searchSet(q, run) {
 }
 function drawSet() {
   const owned = new Set(items.filter(i => i.lang === lang).map(i => i.card_id)), have = found.filter(c => owned.has(c.card_id)), missing = found.filter(c => !owned.has(c.card_id));
-  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : found;
+  const friend = friends.sharing().find(p => p.friend_id === haveFilter), theirs = friend ? found.filter(c => friends.has(friend, c)) : [];
+  if (!friend && !['', 'have', 'missing'].includes(haveFilter)) haveFilter = '';
+  $('have').querySelectorAll('.of-friend').forEach(b => b.remove());
+  $('have').append(...friends.sharing().map(p => { const b = el('button', 'chip of-friend', `Hat ${p.name}`); b.type = 'button'; b.dataset.have = p.friend_id; return b; }));
+  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : found;
   for (const b of $('have').children) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
     const b = pocket(c, ownedCount(c.card_id, c.lang), numberOf(c), c.price, () => openCard(c));
-    b.classList.toggle('missing', !owned.has(c.card_id)); return b;
+    b.classList.toggle('missing', !owned.has(c.card_id)); friends.mark(b, c); return b;
   }));
   $('search-note').textContent = !found.length ? 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.'
-    : `${have.length} von ${found.length} gesammelt${missing.length ? `. Die fehlenden kosten zusammen etwa ${eur.format(sum(missing, c => c.price || 0) / 100)}` : ''}`;
+    : friend ? `${friend.name} hat ${theirs.length} von ${found.length}, davon fehlen dir ${theirs.filter(c => !owned.has(c.card_id)).length}` : `${have.length} von ${found.length} gesammelt${missing.length ? `. Die fehlenden kosten zusammen etwa ${eur.format(sum(missing, c => c.price || 0) / 100)}` : ''}`;
 }
 $('have').onclick = e => { const b = e.target.closest('[data-have]'); if (b) { haveFilter = b.dataset.have; if (found.length) drawSet(); } };
 
@@ -381,7 +387,7 @@ function drawSetHits(q) {
 }
 function markOwned() {
   if (openSet) { if (found.length) drawSet(); return; }
-  for (const b of $('results').children) { b.querySelector('.count')?.remove(); const n = ownedCount(b.dataset.card, b.dataset.cardLang); if (n) b.append(badge(n)); }
+  for (const b of $('results').children) { b.querySelector('.count')?.remove(); const n = ownedCount(b.dataset.card, b.dataset.cardLang); if (n) b.append(badge(n)); friends.mark(b, { card_id: b.dataset.card, lang: b.dataset.cardLang }); }
 }
 
 // --- Karte hinzufügen oder ändern --------------------------------------------
@@ -393,6 +399,7 @@ async function openCard(c, existing = null, wish = null) {
   c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true;
   const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
   $('card-owned').textContent = others.length ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
+  $('card-friends').replaceChildren(...friends.describe(c));
   $('quantity').value = existing?.quantity ?? 1; $('condition').value = existing?.condition ?? 'NM';
   $('purchase-price').value = existing?.purchase_price != null ? (existing.purchase_price / 100).toFixed(2).replace('.', ',') : '';
   $('purchase-date').value = existing?.purchase_date ?? ''; $('note').value = existing?.note ?? '';
@@ -408,7 +415,7 @@ async function openCard(c, existing = null, wish = null) {
     const [vs, ps, ts, st] = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id),
       db.from('card_texts').select('lang,name,rarity,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
     if (card !== c) return;
-    const finishes = ['normal', 'holo', 'reverse'], preset = existing?.variant_key ?? wish?.variant_key, simple = v => (v.price?.price == null ? 100 : 0) + ((v.subtype || 'unbegrenzt') !== 'unbegrenzt' ? 10 : 0) + v.stamps.length + (v.foil ? 1 : 0) + (v.size && v.size !== 'Standard' ? 1 : 0);
+    const finishes = ['normal', 'holo', 'reverse'], preset = existing?.variant_key ?? wish?.variant_key ?? c.variant_key, simple = v => (v.price?.price == null ? 100 : 0) + ((v.subtype || 'unbegrenzt') !== 'unbegrenzt' ? 10 : 0) + v.stamps.length + (v.foil ? 1 : 0) + (v.size && v.size !== 'Standard' ? 1 : 0);
     variants = vs.map(v => ({ ...v, price: ps.find(p => p.variant_key === v.variant_key) }))
       .sort((a, b) => simple(a) - simple(b) || finishes.indexOf(a.finish) - finishes.indexOf(b.finish) || collator.compare(variantName(a), variantName(b)));
     if (!variants.length) throw new Error('Zu dieser Karte fehlt die Ausführung in der Datenbank.');
@@ -516,6 +523,11 @@ const order = initOrder({
 });
 initBackup({
   get db() { return db; }, items: () => items, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
+});
+// Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
+const friends = initFriends({
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
+  changed: () => { drawCollection(); markOwned(); },
 });
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf, language: () => lang });
 setLang(lang);
