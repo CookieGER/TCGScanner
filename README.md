@@ -49,6 +49,12 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
 - Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
 
+- Automatische Ordner haben Regeln (`folders.rules`) statt fester Karten. Ihren Inhalt berechnet die App, in `folder_items` steht dazu nichts.
+
+### Master-Sets
+
+In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
+
 ### Freunde und Tauschabgleich
 
 `docs/sammlung/freunde.js` enthält Anfragen, Freigabe, den Bestand der Freunde und den Tauschabgleich.

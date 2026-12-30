@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <main id="login" hidden>
@@ -43,7 +43,7 @@
     <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
       <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
-    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button></div>
+    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
     <div id="tools">
       <input id="filter" type="search" placeholder="Name, Set, Nummer" aria-label="In der Sammlung suchen" autocomplete="off" enterkeyhint="search">
       <button id="filter-open" type="button" aria-haspopup="dialog" aria-label="Sortieren und filtern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10m6 0h2M3 17h2m6 0h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="filter-count" class="count" hidden></span></button>
@@ -71,10 +71,12 @@
     <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
     <div class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <div id="set-mode" class="segments" role="group" aria-label="Fortschritt zählen"><button type="button" data-mode="cards">Karten</button><button type="button" data-mode="master">Master-Set</button></div>
     <div id="have" role="group" aria-label="Karten im Set" hidden>
       <button type="button" class="chip" data-have="">Alle</button>
       <button type="button" class="chip" data-have="have">Habe ich</button>
       <button type="button" class="chip" data-have="missing">Fehlt</button>
+      <button type="button" class="chip" id="have-extra" hidden>Mit Sonderdrucken</button>
     </div>
     <p id="search-note" class="quiet" role="status"></p>
     <div id="set-hits"></div>
@@ -175,6 +177,7 @@
     <label>Set<select id="set-filter"></select></label>
     <label>Seltenheit<select id="rarity-filter"></select></label>
     <label id="lang-filter-row">Sprache<select id="lang-filter"></select></label>
+    <button id="filters-folder" type="button" hidden>Als automatischen Ordner speichern</button>
     <div class="bar"><button id="filters-done" type="button" class="primary" data-close></button></div>
   </div>
 </dialog>
@@ -203,7 +206,18 @@
 <dialog id="folder" aria-labelledby="folder-title">
   <form id="folder-form" class="stack">
     <header class="top"><h2 id="folder-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="folder-kind" class="segments" role="group" aria-label="Art des Ordners"><button type="button" data-kind="manual">Selbst füllen</button><button type="button" data-kind="auto">Automatisch</button></div>
     <label>Name<input id="folder-name" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Glurak-Ordner"></label>
+    <div id="folder-rules" class="stack" hidden>
+      <p class="quiet">Alle Karten, auf die jede ausgefüllte Regel zutrifft, erscheinen von selbst im Ordner.</p>
+      <label>Suchbegriff<input id="rule-text" type="text" autocomplete="off" placeholder="z. B. Glurak"></label>
+      <div class="pair"><label>Preis ab (€)<input id="rule-min" type="text" inputmode="decimal" placeholder="egal"></label><label>Preis bis (€)<input id="rule-max" type="text" inputmode="decimal" placeholder="egal"></label></div>
+      <label>Set<select id="rule-set"></select></label>
+      <div class="pair"><label>Seltenheit<select id="rule-rarity"></select></label><label>Ausführung<select id="rule-finish"></select></label></div>
+      <label>Sprache<select id="rule-lang"></select></label>
+      <label class="variant"><input id="rule-double" type="checkbox"><span>Nur doppelte</span></label>
+      <p id="folder-fits" role="status"></p>
+    </div>
     <p class="error" id="folder-error" role="alert"></p>
     <button id="folder-save" class="primary">Speichern</button>
     <button id="folder-remove" type="button" class="danger" hidden></button>
@@ -301,6 +315,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

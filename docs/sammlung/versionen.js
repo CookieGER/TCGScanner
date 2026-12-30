@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.9', date: '2026-12-30', title: 'Master-Sets und automatische Ordner', news: [
+    'Der Set-Fortschritt zählt auf Wunsch jede Ausführung einzeln: Normal, Holo und Reverse.',
+    'Automatische Ordner füllen sich nach Regeln, zum Beispiel „alle Glurak“ oder „alles ab 20 €“.',
+    'Suche und Filter lassen sich direkt als automatischer Ordner speichern.'] },
   { version: '1.8', date: '2026-12-30', title: 'Freunde', news: [
     'Freunde hinzufügen (im Kontofenster) und die eigene Sammlung für sie freigeben, jederzeit widerrufbar.',
     'Beim Ansehen einer Karte und in jedem Set siehst du, ob ein Freund sie hat.',

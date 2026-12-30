@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const FIXED = ['all', 'folders', 'wish', 'trade'];
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), items()
+// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), items()
 export function initOrder(app) {
   const { el, check, message, money } = app;
   // scope: all, folders (Übersicht der Ordner), wish, trade oder die ID des offenen Ordners
@@ -24,7 +24,7 @@ export function initOrder(app) {
     let next = [[], [], []], ok = true;
     try {
       const [f, links, trades, w] = await Promise.all([
-        pages(() => db.from('folders').select('id,name').order('id')),
+        pages(() => db.from('folders').select('*').order('id')),
         pages(() => db.from('folder_items').select('folder_id,item_id').order('folder_id').order('item_id')),
         pages(() => db.from('collection_items').select('id,trade_quantity').gt('trade_quantity', 0).order('id')),
         pages(() => db.from('wishlist_view').select('*').order('created_at', { ascending: false }).order('id')),
@@ -47,8 +47,23 @@ export function initOrder(app) {
 
   // --- Auswahl der Ansicht ---
   const source = () => scope === 'wish' ? wishes : scope === 'trade' ? app.items().filter(i => i.trade_quantity)
-    : scope === 'folders' ? [] : scope === 'all' ? app.items() : app.items().filter(i => i.folders.has(scope));
+    : scope === 'folders' ? [] : scope === 'all' ? app.items() : contents(folder());
   const units = i => scope === 'trade' ? i.trade_quantity : i.quantity;
+
+  // --- Automatische Ordner: Regeln statt fester Karten, Preise in Cent ---
+  const manual = () => folders.filter(f => !f.rules);
+  function fits(rules) {
+    const wanted = app.words(rules.text || '');
+    return i => (!rules.set_id || i.set_id === rules.set_id) && (!rules.rarity || i.rarity === rules.rarity) && (!rules.finish || i.finish === rules.finish)
+      && (!rules.lang || i.lang === rules.lang) && (rules.min == null || i.price != null && i.price >= rules.min) && (rules.max == null || i.price != null && i.price <= rules.max)
+      && (!rules.double || app.copiesOf(i) > 1) && (!wanted.length || app.search(i, wanted));
+  }
+  const contents = f => app.items().filter(f?.rules ? fits(f.rules) : i => i.folders.has(f?.id));
+  const setLabel = id => { const s = app.sets().find(s => s.id === id); return s ? app.setName({ ...s, set_id: s.id, set_name: s.name, lang: id.startsWith('ja:') ? 'ja' : 'de' }) : id; };
+  function describe(r) {
+    return [r.text && `„${r.text}“`, r.set_id && setLabel(r.set_id), r.rarity, r.finish && app.finishes[r.finish], r.lang && app.langs[r.lang],
+      r.min != null && `ab ${money(r.min)}`, r.max != null && `bis ${money(r.max)}`, r.double && 'doppelt'].filter(Boolean).join(', ');
+  }
 
   function setScope(next) { scope = next; stopPicking(); app.rescope(); }
   $('scopes').onclick = e => { const next = e.target.closest('[data-scope]')?.dataset.scope; if (next) setScope(next); };
@@ -57,13 +72,14 @@ export function initOrder(app) {
     const here = folder();
     $('scopes').hidden = !ready || !(app.items().length || wishes.length || folders.length);
     for (const b of $('scopes').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope || b.dataset.scope === 'folders' && !!here));
-    $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || '';
+    $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || ''; $('folder-rule-shown').hidden = !here?.rules; $('folder-rule-shown').textContent = here?.rules ? `Automatisch: ${describe(here.rules)}` : '';
     $('folders').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
     $('scope-empty').hidden = scope === 'all' || scope === 'folders' || !!source().length;
     $('scope-empty').textContent = scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
       : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe unter „Karten“ auf „Auswählen“, um zum Beispiel alle doppelten Karten vorzumerken.'
+        : here?.rules ? 'Noch keine Karte passt zu den Regeln. Sobald eine dazukommt, erscheint sie hier von selbst.'
         : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
   }
 
@@ -71,29 +87,65 @@ export function initOrder(app) {
   function drawFolders() {
     const add = el('button', 'folder add', '+ Neuer Ordner'); add.type = 'button'; add.onclick = () => editFolder(null);
     $('folders').replaceChildren(...folders.map(f => {
-      const list = app.items().filter(i => i.folders.has(f.id)), total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
+      const list = contents(f), total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
       const fan = el('span', 'fan', ...list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)));
-      const b = el('button', 'folder', fan, el('span', 'name', f.name), el('span', 'sub', list.length ? `${app.cards(list.reduce((n, i) => n + i.quantity, 0))}, ${money(total)}` : 'Leer'));
+      const b = el('button', 'folder', fan, el('span', 'name', f.name), el('span', 'sub', list.length ? `${app.cards(list.reduce((n, i) => n + i.quantity, 0))}, ${money(total)}` : 'Leer'), ...(f.rules ? [el('span', 'sub', 'Automatisch')] : []));
       b.type = 'button'; b.onclick = () => setScope(f.id); return b;
     }), add);
   }
 
   // --- Ordner anlegen, umbenennen, löschen ---
-  let editing = null, afterFolder = null;
-  function editFolder(f, then = null) {
-    editing = f; afterFolder = then; $('folder-title').textContent = f ? 'Ordner bearbeiten' : 'Neuer Ordner';
+  let editing = null, afterFolder = null, auto = false;
+  // then: Ordner entsteht nebenbei beim Einsortieren und ist deshalb nie automatisch. rules: Vorbelegung.
+  function editFolder(f, then = null, rules = f?.rules) {
+    editing = f; afterFolder = then; auto = !!rules; $('folder-kind').hidden = !!f || !!then; fillRules(rules || {}); drawKind(); $('folder-title').textContent = f ? 'Ordner bearbeiten' : 'Neuer Ordner';
     $('folder-name').value = f?.name || ''; $('folder-error').textContent = ''; $('folder-remove').hidden = !f;
     $('folder-remove').textContent = 'Ordner löschen'; $('folder-remove').dataset.armed = '';
     $('folder').showModal(); $('folder-name').focus();
   }
+  $('folder-kind').onclick = e => { const kind = e.target.closest('[data-kind]')?.dataset.kind; if (kind) { auto = kind === 'auto'; drawKind(); } };
+  function drawKind() {
+    for (const b of $('folder-kind').children) b.setAttribute('aria-pressed', String((b.dataset.kind === 'auto') === auto));
+    $('folder-rules').hidden = !auto; $('folder-error').textContent = ''; if (auto) drawFits();
+  }
+  function fillRules(r) {
+    const choice = (id, all, entries, chosen) => {
+      const list = new Map(entries); if (chosen && !list.has(chosen)) list.set(chosen, id === 'rule-set' ? setLabel(chosen) : chosen);
+      $(id).replaceChildren(new Option(all, ''), ...[...list].sort((a, b) => byName.compare(a[1], b[1])).map(([v, n]) => new Option(n, v))); $(id).value = chosen || '';
+    };
+    const euro = c => c == null ? '' : (c / 100).toFixed(2).replace('.', ',');
+    $('rule-text').value = r.text || ''; $('rule-min').value = euro(r.min); $('rule-max').value = euro(r.max); $('rule-double').checked = !!r.double;
+    choice('rule-set', 'Alle Sets', app.items().map(i => [i.set_id, app.setName(i)]), r.set_id);
+    choice('rule-rarity', 'Jede Seltenheit', app.items().filter(i => i.rarity).map(i => [i.rarity, i.rarity]), r.rarity);
+    choice('rule-finish', 'Jede Ausführung', Object.entries(app.finishes), r.finish);
+    choice('rule-lang', 'Alle Sprachen', Object.entries(app.langs), r.lang);
+  }
+  function readRules() {
+    const min = app.cents($('rule-min').value), max = app.cents($('rule-max').value), r = {};
+    if (Number.isNaN(min) || Number.isNaN(max)) return { problem: 'Schreibe Preise so: 12,50' };
+    if (min != null && max != null && min > max) return { problem: '„Preis ab“ ist höher als „Preis bis“.' };
+    if ($('rule-text').value.trim()) r.text = $('rule-text').value.trim();
+    for (const [key, id] of [['set_id', 'rule-set'], ['rarity', 'rule-rarity'], ['finish', 'rule-finish'], ['lang', 'rule-lang']]) if ($(id).value) r[key] = $(id).value;
+    if (min != null) r.min = min; if (max != null) r.max = max; if ($('rule-double').checked) r.double = true;
+    return Object.keys(r).length ? { rules: r } : { problem: 'Lege mindestens eine Regel fest.' };
+  }
+  function drawFits() {
+    $('folder-error').textContent = '';
+    const { rules, problem } = readRules(), list = rules ? app.items().filter(fits(rules)) : [];
+    $('folder-fits').textContent = problem || (list.length ? `Zurzeit passen ${app.cards(list.reduce((n, i) => n + i.quantity, 0))}.` : 'Zurzeit passt keine Karte.');
+  }
+  $('folder-rules').oninput = drawFits;
+  $('filters-folder').onclick = () => { $('filters').close(); editFolder(null, null, app.currentFilter()); };
   $('scope-edit').onclick = () => editFolder(folder());
   $('folder-form').onsubmit = async e => {
     e.preventDefault(); const name = $('folder-name').value.trim(), then = afterFolder;
     if (!name) { $('folder-error').textContent = 'Gib dem Ordner einen Namen.'; return; }
+    const { rules, problem } = auto ? readRules() : {};
+    if (problem) { $('folder-error').textContent = problem; return; }
     $('folder-save').disabled = true;
     try {
-      const table = app.db.from('folders');
-      const saved = check(editing ? await table.update({ name }).eq('id', editing.id).select('id,name') : await table.insert({ name }).select('id,name'));
+      const table = app.db.from('folders'), row = auto ? { name, rules } : { name };
+      const saved = check(editing ? await table.update(row).eq('id', editing.id).select('*') : await table.insert(row).select('*'));
       if (!saved.length) throw new Error('Den Ordner gibt es nicht mehr.');
       const isNew = !editing;
       folders = [...folders.filter(f => f.id !== saved[0].id), saved[0]].sort((a, b) => byName.compare(a.name, b.name));
@@ -138,8 +190,8 @@ export function initOrder(app) {
     const trade = (keep, text) => async () => { check(await app.db.rpc('mark_for_trade', { p_items: some.map(i => i.id), p_keep: keep })); return text; };
     const fresh = el('button', 'plain', '+ Neuer Ordner'); fresh.type = 'button';
     fresh.onclick = () => editFolder(null, () => $('pick-sort').onclick());
-    const list = [el('h3', '', 'In einen Ordner'), ...folders.filter(f => f !== here).map(into), fresh];
-    if (here) list.push(action(`Aus „${here.name}“ herausnehmen`, async () => {
+    const list = [el('h3', '', 'In einen Ordner'), ...manual().filter(f => f !== here).map(into), fresh];
+    if (here && !here.rules) list.push(action(`Aus „${here.name}“ herausnehmen`, async () => {
       const ids = [...picked];
       for (let n = 0; n < ids.length; n += 100) check(await app.db.from('folder_items').delete().eq('folder_id', here.id).in('item_id', ids.slice(n, n + 100)));
       return `Aus „${here.name}“ herausgenommen`;
@@ -160,7 +212,7 @@ export function initOrder(app) {
 
   // --- Bereich „Ordner und Tausch“ im Kartenfenster ---
   function drawCardSummary() {
-    const names = folders.filter(f => cardFolders().has(f.id)).map(f => f.name), n = Number($('trade-quantity').value);
+    const names = manual().filter(f => cardFolders().has(f.id)).map(f => f.name), n = Number($('trade-quantity').value);
     if (n) names.push(`${n} zum Tauschen`);
     $('order-summary').textContent = names.length ? `Ordner und Tausch: ${names.join(', ')}` : 'Ordner und Tausch';
   }
@@ -168,12 +220,12 @@ export function initOrder(app) {
   function fillCard(existing) {
     $('order').hidden = !ready; $('order').open = false; $('wish-open').hidden = !ready || !!existing;
     $('trade-quantity').value = existing?.trade_quantity || 0;
-    drawCardFolders(existing ? existing.folders : new Set(folder() ? [scope] : []));
+    drawCardFolders(existing ? existing.folders : new Set(folder() && !folder().rules ? [scope] : []));
   }
   function drawCardFolders(chosen) {
     const add = el('button', 'plain', '+ Neuer Ordner'); add.type = 'button';
     add.onclick = () => { const keep = cardFolders(); editFolder(null, f => drawCardFolders(keep.add(f.id))); };
-    $('card-folders').replaceChildren(...folders.map(f => {
+    $('card-folders').replaceChildren(...manual().map(f => {
       const c = el('input'); c.type = 'checkbox'; c.value = f.id; c.checked = chosen.has(f.id); c.onchange = drawCardSummary;
       return el('label', 'variant', c, el('span', '', f.name));
     }), add);
@@ -198,7 +250,7 @@ export function initOrder(app) {
     wishCard = c; wish = existing || null;
     $('wish-title').textContent = wish ? 'Wunsch ändern' : 'Auf die Wunschliste'; $('wish-name').textContent = `${app.title(c)}, ${app.setName(c)} ${app.numberOf(c)}${app.foreign(c)}`;
     $('wish-variant').replaceChildren(new Option('Egal', ''), ...variants.map(v => new Option(`${app.variantName(v)} (${money(v.price?.price)})`, v.variant_key)));
-    $('wish-variant').value = wish?.variant_key || '';
+    $('wish-variant').value = (wish || c).variant_key || '';
     $('wish-price').value = wish?.max_price != null ? (wish.max_price / 100).toFixed(2).replace('.', ',') : ''; $('wish-note').value = wish?.note || '';
     $('wish-error').textContent = ''; $('wish-remove').hidden = !wish; $('wish').showModal();
   }
