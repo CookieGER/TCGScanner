@@ -1,8 +1,8 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=4';
 import { initTrend } from './verlauf.js?v=5';
-import { initOrder } from './ordnung.js?v=9';
-import { initBackup } from './sicherung.js?v=3';
+import { initOrder } from './ordnung.js?v=10';
+import { initBackup } from './sicherung.js?v=4';
 import { initFriends } from './freunde.js?v=2';
 import { initDeal } from './tausch.js?v=1';
 import { initStats } from './statistik.js?v=1';
@@ -10,8 +10,9 @@ import { initShare } from './teilen.js?v=1';
 import { initAlarm } from './alarm.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=8';
+import { initVersions } from './versionen.js?v=9';
 import { initCalendar } from './kalender.js?v=1';
+import { initDecks } from './decks.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -84,7 +85,7 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) { clearStand(); alarm.forget(); }
-  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset();
+  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -96,7 +97,7 @@ async function enter(next) {
   // Bis die Datenbank antwortet, steht der letzte Stand vom Gerät da.
   const stand = await readStand(user.id);
   if (stand && user?.id === next.id && !fresh) {
-    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order);
+    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks);
     redrawAll(stand.history); drawOffline();
     // Abfragen ohne Netz geben erst nach vielen Sekunden auf. Der Hinweis kommt früher und verschwindet bei Erfolg.
     setTimeout(() => { if (!fresh && loading && user?.id === next.id) { loadError ||= message('Load failed'); drawOffline(); } }, 4000);
@@ -137,7 +138,7 @@ function redrawAll(history) {
 let standTimer;
 function keepStand() {
   clearTimeout(standTimer); const owner = user?.id;
-  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
+  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
 }
 function drawOffline() {
   $('offline').hidden = !loadError;
@@ -159,7 +160,7 @@ async function refresh() {
     const before = fresh || standTime ? print() : '';
     items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
-    keepStand(); friends.load(); alarm.load();
+    keepStand(); friends.load(); alarm.load(); decks.load();
   } catch (e) {
     if (owner !== user?.id || run !== refreshRun) return;
     loadError = message(e); drawOffline();
@@ -205,7 +206,7 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(items, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !count;
   $('value-note').textContent = `${cards(count)}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
+  order.drawScopes(); friends.draw(order.scope); decks.draw(order.scope); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
   $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('show-filter').hidden = wishing;
 
@@ -623,6 +624,10 @@ const friends = initFriends({
 });
 const deal = initDeal({
   get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
+});
+const decks = initDecks({
+  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, language: () => lang, el, check, message, money, cards, toast, pocket, face, title, setName, numberOf, foreign, words, search: matches, openCard, refresh,
+  changed: () => { decks.draw(order.scope); keepStand(); },
 });
 const stats = initStats({
   items: () => items, el, money, cards, setName, row: trend.row, change: trend.change,

@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.15', date: '2026-12-30', title: 'Decks', news: [
+    'Decks bauen (in der Sammlung unter „Decks“) und sehen, welche Karten dir fehlen und was sie kosten. Jeder Druck einer Karte zählt.',
+    'Die App prüft die Regeln für Standard und Erweitert: 60 Karten, höchstens vier gleiche, erlaubte Karten.',
+    'Decklisten aus Pokémon TCG Live und Limitless einfügen, eigene teilen, Fehlendes auf die Wunschliste setzen.'] },
   { version: '1.14', date: '2026-12-30', title: 'Preisalarm', news: [
     'Mitteilung aufs iPhone, wenn ein Wunschpreis erreicht ist oder eine Karte aus deiner Sammlung stark steigt.',
     'Einschalten im Konto unter „Preisalarm“, auf jedem Gerät einmal. Dort stehen auch die letzten Alarme.'] },

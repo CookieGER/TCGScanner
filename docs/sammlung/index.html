@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <main id="login" hidden>
@@ -41,7 +41,7 @@
     <div id="offline" class="notice" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
     <button id="friend-ask" type="button" aria-haspopup="dialog" hidden></button>
     <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
-      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
+      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button><button type="button" data-scope="decks">Decks</button>
     </div>
     <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
     <div id="tools">
@@ -58,6 +58,7 @@
     <div id="friend-trades" class="stack" hidden></div>
     <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
     <div id="folders" hidden></div>
+    <div id="decks" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
@@ -246,6 +247,45 @@
   </form>
 </dialog>
 
+<dialog id="deck" aria-labelledby="deck-title">
+  <div class="stack">
+    <header class="top"><h2 id="deck-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div><p id="deck-count"></p><ul id="deck-rules" role="status"></ul></div>
+    <p id="deck-notes" class="error"></p>
+    <div id="deck-missing" class="friend-box"><b id="deck-missing-count"></b><span id="deck-missing-cost" class="quiet"></span><button id="deck-wish" type="button"></button></div>
+    <div id="deck-show" class="segments" role="group" aria-label="Karten im Deck"><button type="button" data-show="all">Alle</button><button type="button" data-show="missing">Fehlende</button></div>
+    <div id="deck-list" class="stack"></div>
+    <div id="deck-tools"><button id="deck-change" type="button" class="plain">Deck bearbeiten</button><button id="deck-share" type="button" class="plain">Liste teilen</button></div>
+    <div class="bar"><p class="error" id="deck-error" role="alert"></p><button id="deck-add" type="button" class="primary">Karten hinzufügen</button></div>
+  </div>
+</dialog>
+
+<dialog id="deck-pick" aria-labelledby="deck-pick-title">
+  <div class="stack">
+    <header class="top"><h2 id="deck-pick-title">Karten hinzufügen</h2></header>
+    <div id="deck-from" class="segments" role="group" aria-label="Woher"><button type="button" data-from="own">Meine Karten</button><button type="button" data-from="all">Alle Karten</button></div>
+    <div id="deck-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <input id="deck-query" type="search" placeholder="Name, Set, Nummer" aria-label="Karten für das Deck suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <p id="deck-pick-note" class="quiet" role="status"></p>
+    <div id="deck-cards"></div>
+    <div class="bar"><p class="error" id="deck-pick-error" role="alert"></p><span id="deck-picked" role="status"></span><button type="button" class="primary" data-close>Fertig</button></div>
+  </div>
+</dialog>
+
+<dialog id="deck-edit" aria-labelledby="deck-edit-title">
+  <form id="deck-form" class="stack">
+    <header class="top"><h2 id="deck-edit-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <label>Name<input id="deck-name" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Glurak-Deck"></label>
+    <label>Format<select id="deck-format"></select></label>
+    <details id="deck-paste-box"><summary>Deckliste einfügen</summary>
+      <label>Kopierte Liste, z. B. aus Pokémon TCG Live oder Limitless<textarea id="deck-paste" rows="7" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="4 Charizard ex OBF 125"></textarea></label>
+    </details>
+    <p class="error" id="deck-edit-error" role="alert"></p>
+    <button id="deck-save" class="primary"></button>
+    <button id="deck-remove" type="button" class="danger" hidden></button>
+  </form>
+</dialog>
+
 <dialog id="account-dialog" aria-labelledby="account-title">
   <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <p>Angemeldet als <b id="who"></b></p>
@@ -376,7 +416,7 @@
   <div class="stack">
     <header class="top"><h2 id="backup-title">Sicherung und Import</h2><button type="button" class="plain" data-close>Schließen</button></header>
     <h3>Sichern</h3>
-    <p>Die Datei enthält Karten, Ordner, Wunsch- und Tauschliste. Bewahre sie außerhalb der App auf, zum Beispiel in iCloud.</p>
+    <p>Die Datei enthält Karten, Ordner, Decks, Wunsch- und Tauschliste. Bewahre sie außerhalb der App auf, zum Beispiel in iCloud.</p>
     <button id="backup-save" class="primary">Sicherung speichern</button>
     <button id="backup-table">Als Tabelle für Excel speichern</button>
     <h3>Einlesen</h3>
@@ -414,6 +454,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

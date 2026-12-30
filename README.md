@@ -81,6 +81,16 @@ In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Aus
 - Das Schlüsselpaar für den Versand legt `sync.py migrate` an. Es liegt im Schema `sync`, das von außen nicht erreichbar ist. Wird es ersetzt, melden sich die Geräte beim nächsten Öffnen der App neu an.
 - Auf dem iPhone braucht es iOS 16.4 und die App auf dem Home-Bildschirm.
 
+### Decks
+
+`docs/sammlung/decks.js` ist die Oberfläche, `docs/sammlung/deckregeln.js` enthält die Regeln und das Lesen und Schreiben von Decklisten.
+
+- Ob eine Karte fehlt, entscheidet der Spielschlüssel (`card_rules.play_key`). Er ist bei allen Drucken gleich, die im Spiel dieselbe Karte sind. Bei Pokémon gehören Name, KP, Attacken und Fähigkeiten dazu, bei Trainer- und Energiekarten nur der Name. Japanische Karten zählen getrennt.
+- `sync.py rules` erneuert diese Angaben täglich. Ist ein Druck in einem Format erlaubt, gelten es auch ältere Drucke derselben Karte. Verbotene Karten kennt TCGdex.
+- Jedes Deck rechnet mit der ganzen Sammlung. Liegt eine Karte auch in einem anderen Deck, steht das an der Zeile.
+- Der Preis für Fehlendes nimmt den günstigsten Druck. Basis-Energien stehen getrennt und kosten nichts.
+- Ein weiteres Spiel braucht einen Eintrag in `GAMES` (Deckgröße, Formate, Abschnitte, Prüfung) und eigene Zeilen in `card_rules`. Extra- und Side-Deck passen in `deck_cards.zone`, die Oberfläche dafür fehlt noch.
+
 ### Freunde und Tauschabgleich
 
 `docs/sammlung/freunde.js` enthält Anfragen, Freigabe, den Bestand der Freunde und den Tauschabgleich.
@@ -112,7 +122,7 @@ In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Aus
 
 `docs/sammlung/sicherung.js` ist das Fenster dazu, `docs/sammlung/import.js` liest fremde CSV-Dateien und ordnet die Zeilen dem Katalog zu.
 
-- Die Sicherungsdatei (JSON) enthält Karten, Ordner, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
+- Die Sicherungsdatei (JSON) enthält Karten, Ordner, Decks, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
 - Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht. Dafür ist die Datei da.
 - Wiederherstellen und Import laufen über `collection_load`, ganz oder gar nicht. Vorher entsteht immer eine Sicherung.
 - Die Spalten von Collectr und TCGplayer sind bekannt. Bei anderen Apps werden sie am Namen erkannt oder von Hand zugeordnet. Abweichende Setnamen stehen in `ALIAS`.
