@@ -50,6 +50,15 @@ export function initFriends(app) {
     node.querySelector('.friend')?.remove(); const has = who(c).filter(n); if (!has.length) return;
     node.append(el('span', 'friend', has.map(p => `${p.name}: ${n(p)}`).join(', ')));
   }
+  // Was ein Freund abgeben kann: vorgemerkt zum Tauschen oder in derselben Ausführung und Sprache mindestens doppelt.
+  const spares = new WeakMap();
+  function spare(p) {
+    if (!spares.has(p.items)) {
+      const same = i => `${key(i)} ${i.variant_key}`, n = new Map(); for (const i of p.items) n.set(same(i), (n.get(same(i)) || 0) + i.quantity);
+      spares.set(p.items, p.items.filter(i => i.trade_quantity || n.get(same(i)) > 1));
+    }
+    return spares.get(p.items);
+  }
   function describe(c) {
     return sharing().map(p => {
       const has = p.items.filter(i => i.card_id === c.card_id), wants = p.wishes.some(w => w.card_id === c.card_id && w.lang === c.lang);
@@ -181,7 +190,7 @@ export function initFriends(app) {
     try { await app.profile.save({ name }); return true; }
     catch (e) { $('friends-error').textContent = app.message(e); return false; }
   }
-  $('friend-name').onchange = async () => { if ($('friend-name').value.trim() && $('friend-name').value.trim() !== myName && await saveName()) app.toast('Name gespeichert'); };
+  $('friend-name').onchange = async () => { if ($('friend-name').value.trim() && $('friend-name').value.trim() !== app.profile.name && await saveName()) app.toast('Name gespeichert'); };
   async function accept(id, share) { if (await saveName() && await act(() => app.db.rpc('friend_accept', { p_friend: id, p_share: share }), 'Ihr seid jetzt befreundet')) $('friends').querySelector('details').open = false; }
   // Die Eingabetaste schickt nichts ab: Ob die Sammlung freigegeben wird, entscheidet nur der angetippte Knopf.
   $('friend-form').onsubmit = e => { e.preventDefault(); document.activeElement?.blur(); };
@@ -204,5 +213,5 @@ export function initFriends(app) {
     $('friend-ask').textContent = asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;
     drawTrades(scope); drawFriend();
   }
-  return { load, reset, draw, drawList, mark, describe, sharing, cards: full, has: (p, c) => p.have.has(key(c)) };
+  return { load, reset, draw, drawList, mark, describe, sharing, spare, cards: full, has: (p, c) => p.have.has(key(c)) };
 }

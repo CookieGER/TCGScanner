@@ -1,9 +1,9 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
-import { initOrder } from './ordnung.js?v=14';
-import { initBackup } from './sicherung.js?v=11';
-import { initFriends } from './freunde.js?v=7';
+import { initOrder } from './ordnung.js?v=15';
+import { initBackup } from './sicherung.js?v=12';
+import { initFriends } from './freunde.js?v=8';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
@@ -11,14 +11,15 @@ import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=25';
+import { initVersions } from './versionen.js?v=28';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
+import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=4';
-import { initSetBinders } from './setbinder.js?v=8';
+import { initSetBinders } from './setbinder.js?v=9';
 import { initSealed } from './versiegelt.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -36,9 +37,17 @@ class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehle
 let toastTimer;
 // Als Popover liegt der Hinweis auch über offenen Fenstern.
 function toast(t) {
-  const box = $('toast'); box.hidePopover?.(); box.textContent = t; box.showPopover?.();
+  const box = $('toast'); box.hidePopover?.(); box.textContent = t; box.showPopover?.(); placeToast();
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidePopover?.(); box.textContent = ''; }, 3000);
 }
+// Der Hinweis steht über den Knöpfen am unteren Rand, auch wenn darunter gerade ein Fenster auf- oder zugeht.
+function placeToast() {
+  if (!$('toast').textContent) return;
+  const controls = [$('tabs'), ...document.querySelectorAll('dialog[open] .bar, #binder-open[open] #binder-nav')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top < innerHeight).sort((a, b) => b.bottom - a.bottom);
+  let edge = innerHeight; for (const r of controls) if (r.bottom > edge - 60) edge = Math.min(edge, r.top);
+  $('toast').style.bottom = edge < innerHeight ? `${innerHeight - edge + 10}px` : '';
+}
+for (const type of ['close', 'transitionend']) document.addEventListener(type, e => { if (e.target.matches?.('dialog')) placeToast(); }, true);
 
 // Bei japanischen Karten steht der deutsche oder englische Name dabei.
 const translation = c => c.lang === 'ja' && c.other_names?.[0] || '';
@@ -332,7 +341,7 @@ function variantName(v) {
   const parts = [FINISH[v.finish] || v.finish];
   if (v.foil) parts.push(v.foil + '-Folie');
   if (v.subtype) parts.push(v.subtype);
-  parts.push(...(v.stamps || []));
+  parts.push(...(v.stamps || []).map(stampName));
   if (v.size && v.size !== 'Standard') parts.push(v.size);
   return parts.join(', ');
 }
@@ -459,7 +468,7 @@ function drawSet() {
     $('set-tile').hidden = false; $('set-count').replaceChildren(el('b', '', String(n)), ` von ${set.length}`); $('set-bar').max = set.length || 1; $('set-bar').value = n;
     $('set-cost').textContent = set.length && n === set.length ? 'Vollständig' : cost ? `Es fehlen etwa ${eur.format(cost / 100)}` : each ? 'Ausführungen gesammelt' : 'Karten gesammelt';
   }
-  const friend = friends.sharing().find(p => p.friend_id === haveFilter), theirs = !friend ? [] : all.filter(c => each ? friend.items.some(i => i.lang === lang && id(i) === id(c)) : friend.items.some(i => samePart(c, i)));
+  const friend = friends.sharing().find(p => p.friend_id === haveFilter), fits = (c, i) => each ? i.lang === lang && id(i) === id(c) : samePart(c, i), theirs = !friend ? [] : all.filter(c => friend.items.some(i => fits(c, i)));
   if (!friend && !['', 'have', 'missing'].includes(haveFilter)) haveFilter = '';
   $('have').querySelectorAll('.of-friend').forEach(b => b.remove());
   // Ein Freund steht mit Bild und Namen in der Leiste, mehrere nur mit Bild. Der volle Name erscheint nach dem Antippen darunter.
@@ -468,14 +477,19 @@ function drawSet() {
     const b = el('button', 'of-friend', portrait(p), ...(sharing.length === 1 ? [el('span', '', p.name)] : [])); b.type = 'button'; b.dataset.have = p.friend_id;
     b.setAttribute('aria-label', `Hat ${p.name}`); b.title = p.name; return b;
   }));
-  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : all;
+  // Tauschbar: Mir fehlt die Karte und der Freund kann eine abgeben. Beim Filter auf einen Freund stehen diese Karten vorn.
+  const swap = new Map(missing.map(c => [c, (friend ? [friend] : sharing).filter(p => friends.spare(p).some(i => fits(c, i)))]).filter(([, who]) => who.length));
+  const swaps = theirs.filter(c => swap.has(c));
+  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? [...swaps, ...theirs.filter(c => !swap.has(c))] : all;
   for (const b of $('have').querySelectorAll('[data-have]')) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
     const b = pocket(c, count(c), each ? `${gameId(c.card_id) === 'yugioh' ? numberOf(c) : c.number} ${variantName(c)}` : partName(c) + numberOf(c), c.price, () => openCard(c));
-    b.classList.toggle('missing', !count(c)); if (!each) markPart(b, c); return b;
+    b.classList.toggle('missing', !count(c)); if (!each) markPart(b, c);
+    if (swap.has(c)) { b.classList.add('swap'); b.append(el('span', 'target met', friend ? 'Tauschbar' : `Tauschbar: ${swap.get(c).map(p => p.name).join(', ')}`)); }
+    return b;
   }));
   $('search-note').textContent = !found.length ? `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`
-    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !count(c)).length}` : list.length ? '' : haveFilter === 'have' ? 'Davon hast du noch keine Karte.' : haveFilter === 'missing' ? 'Hier fehlt dir nichts mehr.' : '';
+    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !count(c)).length}${swaps.length ? `. Tauschbar: ${swaps.length}` : ''}` : list.length ? '' : haveFilter === 'have' ? 'Davon hast du noch keine Karte.' : haveFilter === 'missing' ? 'Hier fehlt dir nichts mehr.' : '';
 }
 $('set-binder').onclick = () => setBinders.openFor(openSet.id, lang, master);
 $('have-extra').onclick = () => { extras = !extras; drawSet(); };
@@ -573,6 +587,7 @@ async function openCard(c, existing = null, wish = null) {
   $('purchase-price').value = existing?.purchase_price != null ? (existing.purchase_price / 100).toFixed(2).replace('.', ',') : '';
   $('purchase-date').value = existing?.purchase_date ?? ''; $('note').value = existing?.note ?? '';
   $('extra').open = !!(existing && (existing.purchase_price != null || existing.purchase_date || existing.note));
+  drawExtra();
   $('save').textContent = existing ? 'Speichern' : 'Hinzufügen'; $('save').disabled = true;
   $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen'; $('remove').dataset.armed = '';
   order.fillCard(existing); $('card-history').open = !!existing;
@@ -623,6 +638,13 @@ function drawPrices() {
   $('card-prices').replaceChildren(...rows.flatMap(([a, b, cls]) => [el('dt', '', a), el('dd', cls || '', b)]));
   trend.card(card, chosenVariant());
 }
+
+// Zugeklappt nennt die Zeile „Kaufpreis und Notiz“, was schon eingetragen ist.
+function drawExtra() {
+  const price = cents($('purchase-price').value);
+  $('extra-state').textContent = [price > 0 && money(price), $('note').value.trim() && 'Notiz'].filter(Boolean).join(', ');
+}
+$('purchase-price').oninput = $('note').oninput = drawExtra;
 
 const step = d => { $('quantity').value = Math.max(1, (parseInt($('quantity').value, 10) || 0) + d); };
 $('minus').onclick = () => step(-1); $('plus').onclick = () => step(1);

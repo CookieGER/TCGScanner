@@ -2,6 +2,7 @@
 // Lädt die App absichtlich nicht mit: Die Seite kennt nur, was shared_collection herausgibt, auch wenn der Besucher selbst angemeldet ist.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { FINISH, numberOf, pictureUrl } from './spiele.js?v=6';
+import { stampName } from './stempel.js?v=1';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 
@@ -17,7 +18,7 @@ function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls)
 
 const translation = c => c.lang === 'ja' && c.other_names?.[0] || '', title = c => translation(c) || c.name;
 const setName = c => (c.lang === 'ja' && c.abbreviation ? c.abbreviation + ' ' : '') + (c.set_name || c.set_id);
-const variantName = v => !v.finish ? '' : [FINISH[v.finish] || v.finish, v.foil && v.foil + '-Folie', v.subtype, ...(v.stamps || []), v.size !== 'Standard' && v.size].filter(Boolean).join(', ');
+const variantName = v => !v.finish ? '' : [FINISH[v.finish] || v.finish, v.foil && v.foil + '-Folie', v.subtype, ...(v.stamps || []).map(stampName), v.size !== 'Standard' && v.size].filter(Boolean).join(', ');
 
 let data = null, scope = 'all', run = 0;
 const units = i => scope === 'wish' ? 1 : scope === 'trade' ? i.trade_quantity : i.quantity;
