@@ -96,10 +96,23 @@ def kind_of(card):
     return kind or (('extra' if card['frameType'].startswith(EXTRA) else 'monster'), 'Monster')
 
 
-def rows(cards, german, set_list, products, guide):
+def german_names(cards, german, others):
+    """Deutsche Namen je Karte: zuerst die von YGOPRODeck, dem sie seit Herbst 2022 meist fehlen, sonst die von yaml-yugi."""
+    names, by_id, by_password, by_name = {c['id']: c['name'] for c in german}, {}, {}, {}
+    for o in others:
+        if name := (o.get('name') or {}).get('de'):
+            by_id[o.get('konami_id')] = by_password[o.get('password')] = by_name[o['name'].get('en')] = name
+    by_id.pop(None, None)
+    for c in cards:
+        konami = (c.get('misc_info') or [{}])[0].get('konami_id')
+        if c['id'] not in names and (name := by_id.get(konami) or by_password.get(c['id']) or by_name.get(c['name'])):
+            names[c['id']] = name
+    return names
+
+
+def rows(cards, names_de, set_list, products, guide):
     """Liefert sets, set_texts, cards, card_texts, card_variants und card_rules."""
     pairs = products_of(cards, products, guide)
-    names_de = {c['id']: c['name'] for c in german}
     dates = {s['set_name']: s.get('tcg_date') for s in set_list}
     prints, titles, by_id = {}, collections.defaultdict(collections.Counter), {}
     for c in cards:
@@ -139,10 +152,10 @@ def rows(cards, german, set_list, products, guide):
             rarity = ' / '.join(r[1] for r in sorted(r for r in editions if r)) or None
             types = [ATTRIBUTES[c['attribute']]] if c.get('attribute') in ATTRIBUTES else []
             image = f"ygo:{c['card_images'][0]['id']}"
-            de = names_de.get(cid)
-            texts.append((card_id, 'en', c['name'], category, rarity, types, image, [de] if de and de != c['name'] else []))
-            if de:
-                texts.append((card_id, 'de', de, category, rarity, types, image, [c['name']] if de != c['name'] else []))
+            # Ohne bekannten deutschen Namen steht hier der englische, sonst fehlte die Karte in der deutschen Übersicht.
+            de = names_de.get(cid) or c['name']
+            texts.append((card_id, 'en', c['name'], category, rarity, types, image, [de] if de != c['name'] else []))
+            texts.append((card_id, 'de', de, category, rarity, types, image, [c['name']] if de != c['name'] else []))
             info, ban = (c.get('misc_info') or [{}])[0], (c.get('banlist_info') or {}).get('ban_tcg')
             if kind not in ('token', 'skill'):
                 traits = ['extra'] if kind == 'extra' else []

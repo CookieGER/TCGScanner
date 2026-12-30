@@ -35,7 +35,7 @@ export function initScan(tools) {
   // Etwa 40 MB beim ersten Mal, deshalb erst laden, wenn jemand scannen will.
   function load(which = game()) {
     return (loading[which] ||= (async () => {
-      const { Scanner } = await import('../scanner.js?v=8'), s = new Scanner();
+      const { Scanner } = await import('../scanner.js?v=9'), s = new Scanner();
       await s.init(t => hint(`${t} …`), which); scanners[which] = s;
     })().catch(e => { delete loading[which]; throw e; })).then(() => { scanner = scanners[game()]; return scanners[which]; });
   }
@@ -48,7 +48,7 @@ export function initScan(tools) {
   }
 
   async function camera() {
-    const mine = run; capture ||= await import('../capture.js?v=6');
+    const mine = run; capture ||= await import('../capture.js?v=7');
     if (mine !== run) return;
     try { await capture.startCamera(video, () => mine === run, mode === 'page'); return ''; } catch (e) {
       if (mine !== run) return;
@@ -80,7 +80,7 @@ export function initScan(tools) {
     if (!scanner) load().then(() => { if (mine === run) { hint(problem || ready()); controls(); } }).catch(() => { if (mine === run) hint(FAILED); });
   };
   // Die Prüfliste lädt erst, wenn sie gebraucht wird.
-  const list = async () => page ||= (await import('./seite.js?v=4')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
+  const list = async () => page ||= (await import('./seite.js?v=5')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
   async function seriesReady() { await (await list()).restore(); controls(); }
   // Aufnehmen und sofort weiter, erkannt wird nebenher.
   async function shootSeries(get) {

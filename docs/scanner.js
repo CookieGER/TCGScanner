@@ -18,7 +18,7 @@ const GAMES = {
     codes: [0.03, 0.915, 0.42, 0.065], both: true, pictures: 'en', top: 12, compare: true },
   // Alle Drucke einer Karte teilen sich ein Motiv, den Druck nennt die Nummer unter dem Bild: LOB-DE005. Auf Pendelkarten steht
   // sie unten links. Die Vergleichsbilder liegen geschützt, laden kann sie nur die App (seite.js).
-  yugioh: { path: 'data/yugioh/', data: '?v=1', stored: 'ygo:', name: [0.05, 0.04, 0.76, 0.075], codes: [[0.6, 0.69, 0.36, 0.07], [0.02, 0.895, 0.36, 0.07]], dashed: true, both: true, pictures: 'en', top: 12, compare: true },
+  yugioh: { path: 'data/yugioh/', data: '?v=2', stored: 'ygo:', name: [0.05, 0.04, 0.76, 0.075], codes: [[0.6, 0.69, 0.36, 0.07], [0.02, 0.895, 0.36, 0.07]], dashed: true, both: true, pictures: 'en', top: 12, compare: true },
 };
 export const CARD_W = 630, CARD_H = 880; // Kartenformat 63 x 88 mm
 export const MARGIN = 0.12;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite

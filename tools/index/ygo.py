@@ -31,7 +31,7 @@ def load():
     for d in ('/tmp/img', '/tmp/emb', '/tmp/data'):
         Path(d).mkdir(exist_ok=True)
     cards = sync.get_json(f'{sync.YGO}/cardinfo.php?misc=yes')['data']
-    german = sync.get_json(f'{sync.YGO}/cardinfo.php?language=de')['data']
+    german = ygo_data.german_names(cards, sync.get_json(f'{sync.YGO}/cardinfo.php?language=de')['data'], sync.get_json(sync.YGO_NAMES))
     sets, set_texts, prints, texts, *_ = ygo_data.rows(cards, german, sync.get_json(f'{sync.YGO}/cardsets.php'), [], [])
     names, dates, titles = {}, {s[0]: s[4] or '' for s in sets}, {t[0]: t[2] for t in set_texts}
     for card_id, lang, name, _, _, _, image, _ in texts:
