@@ -1,4 +1,6 @@
 // Legt das Vergleichsbild einer Karte genau auf ihr Foto und sagt, wie gut beide übereinstimmen.
+import { warp } from './rectify.js?v=5';
+
 export const GW = 63, GH = 88;           // Raster des Vergleichsbilds, ein Punkt je Millimeter
 
 function blur(src, w, h, r) { // zweimal gleitendes Mittel, waagerecht und senkrecht
@@ -39,6 +41,32 @@ export function titleFit(photo, card) {
     best = Math.max(best, (ab - sa * sb / n) / Math.sqrt((aa - sa * sa / n) * (bb - sb * sb / n) + 1e-6));
   }
   return best;
+}
+
+// Die ganze Karte ohne Helligkeit. Damit lassen sich Deutsch und Englisch auch dann trennen, wenn der Name gleich ist.
+const MOVE = 3, RIM = 14;
+function wording(image) {
+  const all = grey(image, NW, NH), out = new Float32Array(NW * NH), R = 6;
+  for (let y = R; y < NH - R; y++) for (let x = R; x < NW - R; x++) { let s = 0, c = 0; for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) { s += all[(y + j) * NW + x + i]; c++; } out[y * NW + x] = Math.max(-60, Math.min(60, all[y * NW + x] - s / c)); }
+  return out;
+}
+// Welchem von zwei Drucken derselben Karte gleicht das Foto mehr? Es zählen nur Stellen, an denen sie sich unterscheiden, also die Schrift.
+// Über 0 spricht für a, unter 0 für b, je weiter weg, desto klarer.
+export function wordingFit(card, first, second) {
+  // Jeder Druck ist etwas anders beschnitten, deshalb liegen beide erst genau auf dem Foto.
+  const base = prepareCard(card), w = 4 * GW, h = 4 * GH, photo = wording(card);
+  const [a, b] = [first, second].map(image => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }).drawImage(image, 0, 0, w, h);
+    const lie = align(prepare(grey(c, w, h), w, h, 4), base, [[0, 0], [w, 0], [w, h], [0, h]]), laid = lie?.score > 0.5 ? warp(c, lie.quad, NW, NH) : c, out = wording(laid); c.width = laid.width = 0; return out;
+  });
+  const spots = []; for (let y = RIM; y < NH - RIM; y++) for (let x = RIM; x < NW - RIM; x++) { const i = y * NW + x; if (Math.abs(a[i] - b[i]) > 18) spots.push(i); }
+  if (spots.length < 300) return 0;
+  const fit = print => {
+    let best = -1;
+    for (let dy = -MOVE; dy <= MOVE; dy++) for (let dx = -MOVE; dx <= MOVE; dx++) { let pp = 1, qq = 1, pq = 0; const o = dy * NW + dx; for (const i of spots) { const p = photo[i + o], q = print[i]; pp += p * p; qq += q * q; pq += p * q; } best = Math.max(best, pq / Math.sqrt(pp * qq)); }
+    return best;
+  };
+  return fit(a) - fit(b);
 }
 
 function solve(A, n) {

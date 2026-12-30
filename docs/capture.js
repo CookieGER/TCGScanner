@@ -1,5 +1,5 @@
 // Kamerabilder und Fotos auf den Ausschnitt zuschneiden, den der Scanner erwartet: Karte plus Rand.
-import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=9';
+import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=10';
 export { MARGIN };
 
 // Startet die Rückkamera im Video-Element. alive() sagt, ob das Bild noch gebraucht wird, wenn die Kamera bereit ist.
@@ -17,13 +17,18 @@ function blank() {
   const c = document.createElement('canvas'); c.width = Math.round(CARD_W * (1 + 2 * MARGIN) * 1.5); c.height = Math.round((CARD_H + 2 * MARGIN * CARD_W) * 1.5);
   const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g];
 }
-export function fromVideo(v, frame) {
+export function fromVideo(v, frame, [c, g] = blank()) {
   const f = frame.getBoundingClientRect(), b = v.getBoundingClientRect();
   const k = Math.max(b.width / v.videoWidth, b.height / v.videoHeight);        // object-fit: cover
   const m = f.width * MARGIN, ox = (b.width - v.videoWidth * k) / 2, oy = (b.height - v.videoHeight * k) / 2;
-  const [c, g] = blank();
   g.drawImage(v, (f.left - m - b.left - ox) / k, (f.top - m - b.top - oy) / k, (f.width + 2 * m) / k, (f.height + 2 * m) / k, 0, 0, c.width, c.height);
   return c;
+}
+// Kleines Bild desselben Ausschnitts für den laufenden Blick auf die Kamera (auto.js). Immer dieselbe Fläche, das spart Speicher.
+let small;
+export function glance(video, frame) {
+  if (!small) { const c = document.createElement('canvas'); c.width = 260; c.height = Math.round(260 * (CARD_H + 2 * MARGIN * CARD_W) / (CARD_W * (1 + 2 * MARGIN))); small = [c, c.getContext('2d', { willReadFrequently: true })]; small[1].imageSmoothingQuality = 'high'; }
+  return fromVideo(video, frame, small);
 }
 // Alles, was im Rahmen zu sehen ist, dazu etwas Rand, in voller Auflösung.
 export function pageFromVideo(v, frame) {

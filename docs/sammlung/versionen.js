@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.21', date: '2026-12-30', title: 'Automatisches Foto und Spracherkennung', news: [
+    'Der Scanner fotografiert von selbst, sobald eine Karte ruhig im Rahmen liegt, bei einzelnen Karten und in der Serie. Der Auslöser bleibt, „Auto“ oben links schaltet es ab.',
+    'Liegt dieselbe Karte noch einmal da, löst die App nicht von selbst aus. So zählt nichts versehentlich doppelt.',
+    'Auch beim Scannen einzelner Karten erkennt die App jetzt Deutsch, Englisch und Japanisch selbst. Der Knopf für Spiel und Sprache bleibt für unsichere Fälle.',
+    'Karten, die es nur auf Englisch gibt, findet der Scanner nun auch, wenn Deutsch eingestellt ist.'] },
   { version: '1.20.3', date: '2026-12-30', title: 'Yu-Gi-Oh! vollständig auf Deutsch', news: [
     'Unter „Deutsch“ fehlten bei Yu-Gi-Oh! rund 3.900 Drucke, vor allem aus Sets seit Herbst 2022 wie Magnificent Maestros oder Supreme Darkness. Jetzt sind alle da, fast alle mit deutschem Namen.',
     'Der Scanner kennt die deutschen Namen dieser Karten ebenfalls.'] },

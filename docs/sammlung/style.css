@@ -157,7 +157,7 @@ details .pair{margin-bottom:12px}
 #scan{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;background:#000;overflow:hidden}
 #scan-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #scan-view{position:relative;display:flex;flex-direction:column;gap:8px;height:100%;padding:max(12px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
-#scan-view>:not(#scan-room){z-index:1}#scan-view header{position:relative;display:flex;justify-content:center}#scan .pool-open{background:var(--page)}
+#scan-view>:not(#scan-room){z-index:1}#scan-view header{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);gap:6px;min-height:48px}#scan .pool-open{grid-column:2;grid-row:1;background:var(--page)}
 /* Der Rahmen nimmt den Platz, der zwischen Knopf und Hinweis bleibt. */
 #scan-room{flex:1;min-height:0;container-type:size;display:grid;place-items:center;margin-inline:-8px}
 #scan-frame{position:relative;width:min(80cqw,440px,100cqh*63/88);aspect-ratio:63/88;border-radius:16px;box-shadow:0 0 0 100vmax rgba(5,9,18,.55)}#scan.whole #scan-frame{width:min(100cqw,100cqh*.74);aspect-ratio:.74}
@@ -165,7 +165,11 @@ details .pair{margin-bottom:12px}
   -webkit-mask:var(--c) 0 0/44px 44px,var(--c) 100% 0/44px 44px,var(--c) 0 100%/44px 44px,var(--c) 100% 100%/44px 44px;mask:var(--c) 0 0/44px 44px,var(--c) 100% 0/44px 44px,var(--c) 0 100%/44px 44px,var(--c) 100% 100%/44px 44px}
 .games:has(+.langs[hidden]),#deck-pick .games{display:none}
 #scan-hint{min-height:44px;text-align:center;font-size:15px;text-shadow:0 1px 4px #000}
-#scan-count{position:absolute;right:0;top:0;line-height:44px;font-size:15px;font-weight:600;text-shadow:0 1px 4px #000}
+#scan-count{grid-column:3;grid-row:1;justify-self:end;line-height:48px;white-space:nowrap;font-size:15px;font-weight:600;text-shadow:0 1px 4px #000}
+/* Automatisches Foto: Knopf oben links, Rahmen wird grün, sobald eine Karte ruhig liegt. */
+#scan-auto{grid-column:1;grid-row:1;justify-self:start;padding:0 12px;border-radius:24px;background:var(--page);font-size:15px;font-weight:600;color:var(--quiet);text-decoration:line-through}#scan-auto[aria-pressed=true]{color:var(--accent);text-decoration:none}
+@media(max-width:374px){#scan .pool-open{padding-inline:8px;font-size:14px}#scan-auto{padding:0 8px}}
+#scan-frame::before{transition:border-color .2s}#scan.seen #scan-frame::before{border-color:var(--good)}
 #scan-bar{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;justify-items:center}
 #scan-shot{width:80px;height:80px;padding:5px;border-radius:50%;background:#fff;border:4px solid #fff;background-clip:content-box}#scan-done,#scan-photo{border-radius:24px;background:var(--page);font-size:16px;font-weight:600}#scan-photo svg{width:20px;height:20px}#scan-shot:disabled{opacity:.4}
 #scan-photo{position:relative;display:flex;align-items:center;gap:7px;min-height:48px;padding:10px 16px;color:var(--ink)}#scan-photo.off{opacity:.55}

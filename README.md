@@ -185,7 +185,16 @@ In der Set-Ansicht zählt „Master-Sets zählen“ jede Karte in jeder gewöhnl
 
 ### Scannen
 
-`docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Verglichen wird nur mit Karten der gewählten Sprache. Ob eine Karte deutsch oder englisch ist, erkennt er zusätzlich am Namen. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
+`docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Die Sprache erkennt er selbst (`resolveFrames` in `docs/binder.js`, wie bei Serie und Binderseite). Die gewählte Sprache kommt zuerst dran, die anderen nur, wenn sie besser passen. Karten, die es nur auf Englisch gibt, findet er so auch bei eingestelltem Deutsch. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
+
+#### Automatisches Foto
+
+Bei „Karte“ und „Serie“ löst die App selbst aus. `docs/auto.js` sieht dafür mehrmals je Sekunde ein kleines Kamerabild an:
+
+- Ausgelöst wird, wenn 0,6 Sekunden lang nichts wackelt und Kartenkanten am Rahmen zu sehen sind.
+- Die zuletzt aufgenommene Karte löst kein zweites Mal aus, auch wenn sie zwischendurch weg war. Für ein weiteres Exemplar drückt man den Auslöser.
+- Über einem offenen Fenster, während einer Erkennung im Einzelscan und bei sechs wartenden Karten in der Serie pausiert es.
+- „Auto“ oben links schaltet es ab, das Gerät merkt sich das.
 
 #### Ganze Binderseiten
 
