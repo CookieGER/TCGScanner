@@ -237,6 +237,7 @@ export function initOrder(app) {
   return {
     load, reset, source, units, drawScopes, fillCard, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
+    folderNames: i => folders.filter(f => i.folders.has(f.id)).map(f => f.name),
     get wishing() { return scope === 'wish'; }, get picking() { return picking; },
     get ready() { return ready; }, isPicked: i => picked.has(i.id), setShown(list) { shown = list; },
   };

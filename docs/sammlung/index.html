@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main id="login" hidden>
@@ -69,6 +69,7 @@
       <p>Scanne eine Karte mit der Kamera oder suche sie nach Name, Nummer oder Set.</p>
       <button id="empty-scan" class="primary">Karte scannen</button>
       <button id="empty-add">Karte suchen</button>
+      <button id="empty-import" class="plain">Aus anderer App oder Sicherung übernehmen</button>
     </div>
   </main>
 
@@ -191,11 +192,52 @@
     <button>Passwort ändern</button>
     <p id="password-note" role="status"></p>
   </form>
+  <button id="backup-open">Sicherung und Import</button>
   <button id="logout">Abmelden</button>
+</dialog>
+
+<dialog id="backup" aria-labelledby="backup-title">
+  <div class="stack">
+    <header class="top"><h2 id="backup-title">Sicherung und Import</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <h3>Sichern</h3>
+    <p>Die Datei enthält Karten, Ordner, Wunsch- und Tauschliste. Bewahre sie außerhalb der App auf, zum Beispiel in iCloud.</p>
+    <button id="backup-save" class="primary">Sicherung speichern</button>
+    <button id="backup-table">Als Tabelle für Excel speichern</button>
+    <h3>Einlesen</h3>
+    <p>Eine Sicherung aus dieser App oder eine CSV-Datei aus Collectr, TCGplayer, Sparkl und anderen Apps. Vor dem Speichern siehst du eine Vorschau.</p>
+    <label id="backup-pick" class="filepick">Datei auswählen<input id="backup-file" type="file"></label>
+    <p class="error" id="backup-note" role="status"></p>
+    <h3>Automatische Sicherungen</h3>
+    <p>Jede Nacht, wenn sich etwas geändert hat, und vor jedem Import. <span id="backup-auto"></span></p>
+    <details id="backup-older" hidden><summary>Früheren Stand wiederherstellen</summary><div id="backup-list"></div></details>
+  </div>
+</dialog>
+
+<dialog id="load" aria-labelledby="load-title">
+  <div class="stack">
+    <header class="top"><h2 id="load-title"></h2><button type="button" class="plain" data-close>Abbrechen</button></header>
+    <p id="load-summary" role="status"></p>
+    <div id="load-options" class="stack">
+      <label>Vorhandene Sammlung<select id="load-mode">
+        <option value="replace">Durch diesen Stand ersetzen</option>
+        <option value="add">Behalten und fehlende Karten ergänzen</option></select></label>
+      <label>Sprache der Karten, wenn die Datei keine nennt<select id="load-lang"></select></label>
+      <label><span>Karten, die du schon hast (<span id="load-known-count"></span>)</span><select id="load-known">
+        <option value="skip">Überspringen</option>
+        <option value="add">Dazuzählen</option></select></label>
+      <label class="variant"><input id="load-prices" type="checkbox" checked><span>Kaufpreise als Euro übernehmen</span></label>
+      <label class="variant"><input id="load-folders" type="checkbox" checked><span>Ordner anlegen: <span id="load-folders-names"></span></span></label>
+    </div>
+    <p class="error" id="load-error" role="alert"></p>
+    <section id="load-check" class="stack"><h3 id="load-check-title"></h3><div id="load-check-list" class="stack"></div></section>
+    <details id="load-missing"><summary id="load-missing-title"></summary><ul id="load-missing-list"></ul><button id="load-missing-save" type="button">Diese Zeilen als Datei speichern</button></details>
+    <details id="load-columns"><summary>Spalten zuordnen</summary><div id="load-fields" class="stack"></div></details>
+    <div id="load-bar"><button id="load-go" class="primary"></button></div>
+  </div>
 </dialog>
 
 <p id="toast" role="status"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>
