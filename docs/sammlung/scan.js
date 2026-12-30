@@ -1,5 +1,5 @@
 // Scannen in der Sammlung: Kamera, Treffer, dann das normale Kartenfenster zum Hinzufügen.
-import { overframeKey } from './spiele.js?v=4';
+import { overframeKey } from './spiele.js?v=5';
 const $ = id => document.getElementById(id);
 const FAILED = 'Der Scanner konnte nicht geladen werden. Prüfe dein Internet und öffne ihn noch einmal.';
 const HINTS = { card: 'Karte in den Rahmen legen', page: 'Ganze Seite in den Rahmen nehmen', series: 'Karte für Karte fotografieren, geprüft wird am Ende' };

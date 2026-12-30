@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.22.1', date: '2026-12-30', title: 'Eigene Kacheln für Overframes', news: [
+    'Yu-Gi-Oh!-Karten, die es unter einer Nummer gerahmt und als Overframe gibt, stehen in der Suche und im Set jetzt mit zwei Kacheln, jede mit eigenem Bild und Preis.',
+    'Im Fortschritt eines Sets zählt weiterhin jede Nummer einmal. Wer alle Ausführungen sammelt, schaltet auf Master-Sets um.'] },
   { version: '1.22', date: '2026-12-30', title: 'Overframes bei Yu-Gi-Oh!', news: [
     'Alle 74 bisher erschienenen Overframe-Karten haben ein eigenes Bild. Es erscheint, sobald du die passende Ausführung wählst.',
     '40 davon gibt es im selben Set auch gerahmt. Dort ist „Overframe Ultra Rare“ jetzt eine eigene Ausführung mit eigenem Cardmarket-Preis.',
