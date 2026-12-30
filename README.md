@@ -109,7 +109,7 @@ Yu-Gi-Oh!:
 
 ### Master-Sets
 
-In der Set-Ansicht zählt „Master-Sets zählen“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
+In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Master-Sets zählen“) jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
 
 ### Set-Binder und Wantliste
 
