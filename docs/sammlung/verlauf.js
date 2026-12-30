@@ -173,7 +173,9 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   function drawCard() { if (shownCard) single.draw(shownCard.days, shownCard.prices, since(shownCard.last), shownCard.last); }
 
   return {
-    load(list) { items = list; cache = new Map(); drawTotal(); },
+    // history: gespeicherte Kurven vom Gerät, solange die Datenbank noch nicht geantwortet hat.
+    load(list, history) { items = list; cache = new Map(history); drawTotal(); },
+    history: () => cache,
     card,
     clearCard() { cardRun++; shownCard = null; $('card-history').hidden = true; single.hide(); },
   };

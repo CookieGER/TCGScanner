@@ -16,6 +16,17 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-K
 - Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.
 - Nach dem Speichern einer Karte lädt die App nur diesen Eintrag neu (`refreshOne`), nicht die ganze Sammlung.
 
+### Schnellstart und Betrieb ohne Netz
+
+- `docs/sw.js` hält alle Dateien der App auf dem Gerät. Er folgt ab `sammlung/index.html` den Verweisen, neue Module müssen also nirgends eingetragen werden. Bei jedem Start fragt er im Hintergrund nach Änderungen, tauscht den ganzen Satz auf einmal aus, und die App bietet „Jetzt laden“ an.
+- Die großen Dateien des Scanners werden nur einmal geladen. Ändert sich etwas in `docs/data/` oder `docs/vendor/`, muss sich die Adresse ändern (`?v=` oder Ordnername), sonst bleibt die alte Fassung auf den Geräten.
+- `docs/sammlung/geraet.js` merkt sich den letzten Stand der Sammlung. Er steht beim Start sofort da, danach kommt der aktuelle aus der Datenbank. Beim Abmelden wird er gelöscht. Neue persönliche Daten, die auch ohne Netz sichtbar sein sollen, gehören in `keepStand`.
+- Ohne Netz lässt sich alles ansehen, aber nichts ändern.
+
+### Versionen
+
+Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.js`. Die App zeigt die Historie im Konto.
+
 ### Sprachen
 
 - Deutsche und englische Drucke sind dieselbe Karte mit derselben ID und demselben Preis, denn Cardmarket trennt sie nicht.
