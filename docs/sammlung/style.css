@@ -80,7 +80,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .lines button{margin-bottom:-1px;padding:0;background:none;color:var(--quiet);font-weight:500;border-radius:0;border-bottom:3px solid transparent}.lines [aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--accent)}
 /* Spiel und Sprache in einem Knopf, dazu das Fenster zum Ändern */
 .pool-open{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 18px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px;white-space:nowrap}.pool-open svg{width:18px;height:18px}
-@media(max-width:374px){#view-search .pool-open{padding:0 10px 0 13px;font-size:14px}#view-search h1,#view-decks h1{font-size:21px}#view-search>.top,#view-decks>.top{gap:8px}}
+@media(max-width:374px){#view-search .pool-open{padding:0 10px 0 13px;font-size:14px}#view-search h1,#view-decks h1{font-size:21px}#view-search>.top,#view-decks>.top{gap:8px}#match-open svg{display:none}}
 #view-search>.top{align-items:center;min-height:48px}
 /* Umschalter für das Spiel: gelb in der Wert-Kachel, als Überschrift bei Decks und Suchen */
 .switch{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0;background:none;text-align:left}.switch svg{flex:none;width:24px;height:24px;color:var(--accent);stroke-width:2.4}
@@ -116,7 +116,7 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 .folder .name{font:700 17px/1.25 var(--display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.folder .sub{font-size:14px;color:var(--quiet)}
 .folder.add{place-content:center;background:none;border:1.5px dashed #50628e;color:var(--accent)}
 /* Drei Karten wie auf der Hand gehalten, die wertvollste vorn */
-.fan{position:relative;height:112px;margin-bottom:12px}
+.fan{isolation:isolate;position:relative;height:112px;margin-bottom:12px}
 .fan .face{position:absolute;left:50%;top:6px;width:70px;margin-left:-35px;font-size:9px;transform-origin:50% 130%;box-shadow:0 2px 8px rgba(5,9,18,.55)}
 .fan .face:first-child{z-index:3}.fan .face:nth-child(2){z-index:2;transform:rotate(-16deg)}.fan .face:nth-child(3){z-index:1;transform:rotate(16deg)}
 .choices{display:flex;flex-wrap:wrap;gap:6px}.choices .chip{padding-inline:12px;font-size:15px}#set-hits{display:flex;flex-wrap:wrap;gap:8px}#set-hits:empty{display:none}
