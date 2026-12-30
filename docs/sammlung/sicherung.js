@@ -62,6 +62,9 @@ export function initBackup(app) {
 
   $('backup-save').onclick = () => busy($('backup-save'), async () => {
     const data = check(await app.db.rpc('collection_json', { p_user: app.userId() }));
+    // Die Fotos der Binder-Cover nennt die Datenbank nur mit Nummer, in der Datei liegen sie bei.
+    const ids = (data.binders || []).map(b => b.photo).filter(Boolean);
+    if (ids.length) data.binder_photos = check(await app.db.from('binder_photos').select('id,data').in('id', ids));
     if (await deliver(`kartensammlung-${today()}.json`, 'application/json', JSON.stringify({ ...data, saved_at: new Date().toISOString() }, null, 1))) app.toast('Sicherung erstellt');
   });
   $('backup-table').onclick = () => busy($('backup-table'), async () => {
@@ -204,7 +207,9 @@ export function initBackup(app) {
     if (replace && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich ersetzen? Der jetzige Stand wird vorher gesichert.'; return; }
     b.disabled = true; b.textContent = 'Wird gespeichert …'; $('load-error').textContent = '';
     try {
-      const { cards: loaded, skipped } = check(await app.db.rpc('collection_load', { p_data: data, p_replace: replace }));
+      const { binder_photos: photos, ...rest } = data;
+      if (photos?.length) check(await app.db.from('binder_photos').upsert(photos.map(({ id, data }) => ({ id, data })), { onConflict: 'user_id,id', ignoreDuplicates: true }));
+      const { cards: loaded, skipped } = check(await app.db.rpc('collection_load', { p_data: rest, p_replace: replace }));
       await app.refresh(); $('load').close();
       const text = replace || !table && !count ? 'Stand wiederhergestellt' : loaded ? `${cards(loaded)} importiert` : `${wishes} auf die Wunschliste gesetzt`;
       if (skipped.length) { $('backup-note').textContent = `${text}. Diese Karten kennt der Katalog nicht, sie fehlen jetzt: ${skipped.map(s => `${s.name || s.card_id} ${s.number || ''}`.trim()).join(', ')}`; listBackups(); }

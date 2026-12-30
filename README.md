@@ -137,6 +137,7 @@ Yu-Gi-Oh!:
 
 - Eine Karte kann in mehreren Ordnern liegen. Ordner gelten für den ganzen Eintrag. Wer Exemplare trennen will, legt einen zweiten Eintrag an. Beim Hinzufügen werden nur Einträge mit gleichen Angaben und gleichen Ordnern zusammengezählt.
 - Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
+- Vormerken ändert nie die Anzahl. Es geht im Eintrag selbst, nach „Auswählen“ über „Zum Tausch“ und beim Öffnen einer vorhandenen Karte aus Suche, Set oder Scanner (Bereich „Schon in deiner Sammlung“, speichert sofort).
 - Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
 
 - Automatische Ordner haben Regeln (`folders.rules`) statt fester Karten. Ihren Inhalt berechnet die App, in `folder_items` steht dazu nichts.
@@ -148,6 +149,8 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 ### Set-Binder und Wantliste
 
 `docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst.
+
+Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte des Sets, Emoji oder eigenes Foto. Fotos verkleinert die App auf 273 × 384 Punkte (höchstens 100.000 Zeichen) und legt sie in `binder_photos` ab, lesbar nur für die eigene Person. Ein neues Foto bekommt eine neue Nummer, deshalb lädt die App jedes nur einmal. Die nächtliche Sicherung merkt sich nur die Nummer, die selbst gespeicherte Datei enthält auch das Foto.
 
 `docs/sammlung/cardmarket.js` schreibt fehlende Karten als Text für das Feld „Deckliste hinzufügen“ einer Wants-Liste:
 

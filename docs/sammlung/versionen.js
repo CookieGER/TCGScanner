@@ -5,6 +5,13 @@ export const VERSIONS = [
     'Fast 970 Karten haben jetzt ein Bild, und der Scanner kennt sie: McDonald’s-Karten, die Trainer- und Galar-Galerien, Glänzendes Schicksal (SV-Karten), Majestät der Drachen und mehr.',
     'Über 500 deutsche Karten, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, vor allem die Promos zu Schwarz & Weiß und HeartGold & SoulSilver sowie Trainer Kits.',
     'Gibt es ein Motiv in mehreren Sets, etwa auch bei McDonald’s, fragt der Scanner öfter nach, welche Karte du hast.'] },
+  { version: '1.32', date: '2026-12-30', title: 'Eigene Cover für Binder', news: [
+    'Set-Binder bekommen ein eigenes Cover (Idee von Mike): eine Farbe und darauf eine Karte aus dem Set, ein eigenes Foto oder ein Emoji. Du findest es im Binder unter „Ändern“ und dort „Cover gestalten“.',
+    'Ohne Auswahl liegt wie bisher deine wertvollste Karte aus dem Set vorn.',
+    'Eigene Fotos siehst nur du. Sie stecken in der Sicherung, die du selbst als Datei speicherst, aber nicht in der nächtlichen.'] },
+  { version: '1.31', date: '2026-12-30', title: 'Leichter zum Tausch vormerken', news: [
+    'Öffnest du in Suche oder Set eine Karte, die du schon hast, merkst du sie dort direkt zum Tausch vor. Die Anzahl bleibt gleich.',
+    'Nach „Auswählen“ in der Sammlung gibt es einen eigenen Knopf „Zum Tausch“, auch für viele Karten auf einmal.'] },
   { version: '1.30.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
     'Die MEP-Promos haben jetzt Bilder, und der Scanner erkennt sie. Bisher fehlten dort alle Bilder.',
     'Rund 30 MEP-Promos, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, zum Beispiel Nidorina 101.',
