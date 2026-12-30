@@ -50,6 +50,7 @@ PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500), 'magic': (1, 90000)
 # Aktuelle Preise gibt es für alle. Sonst reicht der kostenlose Platz der Datenbank nicht.
 OWNED_HISTORY = ['magic', 'yugioh']
 YGO = os.environ.get('YGO_URL', 'https://db.ygoprodeck.com/api/v7')
+YGO_NAMES = os.environ.get('YGO_NAMES_URL', 'https://dawnbrandbots.github.io/yaml-yugi/cards.json')
 YGO_PICTURES = os.environ.get('YGO_PICTURES_URL', 'https://images.ygoprodeck.com/images/cards')
 SUPABASE = os.environ.get('SUPABASE_URL', '')
 PICTURE_MINUTES = 30
@@ -469,9 +470,9 @@ def ygo(conn):
     products = get_json(PRODUCT_FILE.format(number))['products']
     guide = get_json(PRICE_FILES.format(number))['priceGuides']
     cards = get_json(f'{YGO}/cardinfo.php?misc=yes')['data']
-    german = get_json(f'{YGO}/cardinfo.php?language=de')['data']
-    if min(len(products), len(guide)) < least or len(cards) < 14000 or len(german) < 11000:
-        sys.exit(f'Yu-Gi-Oh! wirkt unvollständig ({len(cards)} Karten, {len(german)} deutsche), Abbruch.')
+    german = ygo_data.german_names(cards, get_json(f'{YGO}/cardinfo.php?language=de')['data'], get_json(YGO_NAMES))
+    if min(len(products), len(guide)) < least or len(cards) < 14000 or len(german) < 13500:
+        sys.exit(f'Yu-Gi-Oh! wirkt unvollständig ({len(cards)} Karten, {len(german)} deutsche Namen), Abbruch.')
     parts = ygo_data.rows(cards, german, get_json(f'{YGO}/cardsets.php'), products, guide)
     print(f'Yu-Gi-Oh!: {len(parts[0])} Sets, {len(parts[2])} Karten, {sum(v[7] is not None for v in parts[4])} von '
           f'{len(parts[4])} Ausführungen mit Preis, {store_catalog(conn, *parts)} neu oder geändert')

@@ -68,6 +68,7 @@ Magic:
 Yu-Gi-Oh!:
 
 - Die Karten kommen von YGOPRODeck (`sync.py ygo`, `tools/data/ygo.py`), im Zeitplan nur montags. Eine Karte ist ein Druck (`ygo:lob-005`), auf Deutsch und Englisch derselbe. Setnamen und Bilder gibt es nur auf Englisch, die Setkürzel sind die englischen. Einzelne alte deutsche Sets heißen auf der Karte anders.
+- YGOPRODeck kennt für viele Karten seit Herbst 2022 keinen deutschen Namen. Die übrigen kommen aus [yaml-yugi](https://github.com/DawnbrandBots/yaml-yugi). Wo auch dort keiner steht, trägt die deutsche Zeile den englischen Namen, damit die Karte in der Übersicht nicht fehlt.
 - Jede Seltenheit eines Drucks ist eine Ausführung, `finish` enthält ihr Kürzel. Die Namen dazu stehen in `RARITIES` in `spiele.js`, die Reihenfolge ist dieselbe wie in `tools/data/ygo.py`.
 - Cardmarket nennt in seinen freien Dateien weder Set noch Seltenheit. `products_of` ordnet das Set über seinen Inhalt zu und die Seltenheiten über die Reihenfolge der Produktnummern, geprüft an den Preisen. Das ist erschlossen, nicht dokumentiert. Wo es nicht aufgeht, fehlt der Preis, bei rund 9 % der Ausführungen.
 - YGOPRODeck verbietet das Verlinken der Bilder. `sync.py pictures` legt verkleinerte Kopien im geschützten Bereich `karten` von Supabase Storage ab, `docs/sammlung/bilder.js` lädt sie nach der Anmeldung. Wer eine Sammlung per Link ansieht, bekommt sie nicht zu sehen.
