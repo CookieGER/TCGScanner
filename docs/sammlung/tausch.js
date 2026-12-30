@@ -1,4 +1,6 @@
 // Tauschrechner: beide Seiten zusammenstellen und den Wert vergleichen. Er ändert nichts an den Sammlungen.
+import { queryOf } from './spiele.js?v=3';
+
 const $ = id => document.getElementById(id);
 const FAIR = 0.05, FAIR_CENTS = 50;  // Bis 5 % oder 50 Cent Unterschied gilt der Tausch als fair.
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
@@ -131,7 +133,7 @@ export function initDeal(app) {
     if (!q) { hits = []; drawPick(); return; }
     $('deal-note').textContent = 'Suche läuft …';
     try {
-      const list = check(await app.db.rpc('search_cards', { p_query: q, p_lang: app.language(), ...app.gameArg(), p_limit: 60, p_offset: 0 }));
+      const list = check(await app.db.rpc('search_cards', { p_query: queryOf(q, app.game()), p_lang: app.language(), ...app.gameArg(), p_limit: 60, p_offset: 0 }));
       if (mine !== hitRun) return; hits = list; drawPick();
       if (!hits.length) $('deal-note').textContent = `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${app.example()}.`;
     } catch (e) { if (mine === hitRun) $('deal-note').textContent = app.message(e); }

@@ -1,20 +1,21 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=6';
+import { initScan } from './scan.js?v=7';
 import { initTrend } from './verlauf.js?v=6';
 import { initOrder } from './ordnung.js?v=12';
-import { initBackup } from './sicherung.js?v=6';
+import { initBackup } from './sicherung.js?v=7';
 import { initFriends } from './freunde.js?v=3';
-import { initDeal } from './tausch.js?v=3';
+import { initDeal } from './tausch.js?v=4';
 import { initStats } from './statistik.js?v=1';
 import { initShare } from './teilen.js?v=1';
 import { initAlarm } from './alarm.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=12';
-import { initCalendar } from './kalender.js?v=3';
-import { initDecks } from './decks.js?v=3';
-import { FINISH, FINISHES, gameId, GAMES, LANGS, pictureUrl } from './spiele.js?v=2';
-import { initSetBinders } from './setbinder.js?v=3';
+import { initVersions } from './versionen.js?v=13';
+import { initCalendar } from './kalender.js?v=4';
+import { initDecks } from './decks.js?v=4';
+import { FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=3';
+import { isPrivate, showLater, usePictures } from './bilder.js?v=1';
+import { initSetBinders } from './setbinder.js?v=4';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -23,7 +24,6 @@ const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' 
 const money = c => c == null ? 'kein Preis' : eur.format(c / 100);
 const plain = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u0307\u0309-\u036f]/g, '').normalize('NFC');  // Umlaute bleiben
 const cards = n => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Karte' : 'Karten'}`;
-const numberOf = c => c.number + (c.official_count ? '/' + c.official_count : '');
 
 function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 const message = e => !navigator.onLine || /fetch|network|load failed/i.test(e?.message || e || '') ? 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.' : `Das hat nicht geklappt: ${e?.message || e}`;
@@ -83,7 +83,7 @@ for (const b of document.querySelectorAll('.games [data-game]')) b.onclick = () 
 // --- Anmeldung ---------------------------------------------------------------
 
 if (SUPABASE_URL && SUPABASE_KEY) {
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); usePictures(db);
   // Innerhalb des Rückrufs darf supabase-js nicht erneut aufgerufen werden, daher setTimeout.
   db.auth.onAuthStateChange((event, session) => setTimeout(() => {
     // Ohne Netz lässt sich eine abgelaufene Anmeldung nicht erneuern. Sie gilt weiter, bis Supabase sie verwirft.
@@ -174,7 +174,7 @@ async function refresh() {
     const all = [];
     for (let from = 0; ; from += 1000) {
       const part = check(await db.from('collection_view').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999));
-      all.push(...part); if (part.length < 1000) break;
+      all.push(...part.map(ownRarity)); if (part.length < 1000) break;
     }
     const arrange = await order.load(all);
     const loaded = setsFresh ? sets : (await paged(() => db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(*)').order('release_date', { ascending: false, nullsFirst: false }).order('id')))
@@ -194,13 +194,15 @@ addEventListener('online', () => { if (user && !fresh && !loading) settled = ref
 $('offline').lastElementChild.onclick = async e => { e.target.disabled = true; await refresh(); e.target.disabled = false; };
 
 // Holt nach dem Speichern nur den einen Eintrag neu. Beim Scannen vieler Karten lüde sonst jede die ganze Sammlung.
+// Bei Yu-Gi-Oh! nennt der Katalog alle Seltenheiten eines Drucks, in der Sammlung zählt die eigene.
+function ownRarity(i) { return RARITIES[i.finish] ? { ...i, rarity: RARITIES[i.finish] } : i; }
 async function refreshOne(id, extra) {
   const owner = user?.id, run = ++refreshRun;
   try {
     const [row] = check(await db.from('collection_view').select('*').eq('id', id));
     if (owner !== user?.id) return;
     if (!row || run !== refreshRun) return refresh();
-    Object.assign(row, extra); const n = items.findIndex(i => i.id === id);
+    Object.assign(row, ownRarity(row), extra); const n = items.findIndex(i => i.id === id);
     items = n < 0 ? [row, ...items] : items.with(n, row); redrawAll(); keepStand(); setBinders.load();
   } catch { await refresh(); }
 }
@@ -309,7 +311,7 @@ function rescope() { $('filter').value = ''; clearFilters(); scrollTo(0, 0); }
 function face(c, size = 'low') {
   const f = el('div', 'face'), fallback = () => f.replaceChildren(el('span', '', c.name), ...(translation(c) ? [el('span', '', translation(c))] : []));
   if (!c.image_url) fallback();
-  else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; i.src = pictureUrl(c.image_url, size); f.append(i); }
+  else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; f.append(i); if (isPrivate(c.image_url)) showLater(i, c.image_url, fallback); else i.src = pictureUrl(c.image_url, size); }
   return f;
 }
 function pocket(c, quantity, sub, price, onclick) {
@@ -388,7 +390,7 @@ async function search(more = false) {
   if (!more) $('search-note').textContent = 'Suche läuft …';
   try {
     if (openSet) return await searchSet(q, run);
-    const part = check(await db.rpc('search_cards', { p_query: q, p_lang: lang, ...gameArg(), p_limit: PAGE + 1, p_offset: more ? found.length : 0 }));
+    const part = check(await db.rpc('search_cards', { p_query: queryOf(q, game), p_lang: lang, ...gameArg(), p_limit: PAGE + 1, p_offset: more ? found.length : 0 }));
     if (run !== searchRun) return;
     const fresh = part.slice(0, PAGE); found = more ? [...found, ...fresh] : fresh;
     const nodes = fresh.map(c => pocket(c, ownedCount(c.card_id, c.lang), `${numberOf(c)} ${setName(c)}`, c.price, () => openCard(c))); nodes.forEach((b, n) => friends.mark(b, fresh[n]));
@@ -415,7 +417,7 @@ async function searchSet(q, run) {
   }
   const all = [];
   for (;;) {
-    const part = check(await db.rpc('search_cards', { p_query: q, p_lang: lang, p_set_id: openSet.id, p_limit: 200, p_offset: all.length }));
+    const part = check(await db.rpc('search_cards', { p_query: queryOf(q, game), p_lang: lang, p_set_id: openSet.id, p_limit: 200, p_offset: all.length }));
     if (run !== searchRun) return;
     all.push(...part); if (part.length < 200) break;
   }
@@ -435,7 +437,7 @@ function drawSet() {
   const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : all;
   for (const b of $('have').querySelectorAll('[data-have]')) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
-    const b = pocket(c, owned.get(id(c)) || 0, each ? `${c.number} ${variantName(c)}` : numberOf(c), c.price, () => openCard(c));
+    const b = pocket(c, owned.get(id(c)) || 0, each ? `${gameId(c.card_id) === 'yugioh' ? numberOf(c) : c.number} ${variantName(c)}` : numberOf(c), c.price, () => openCard(c));
     b.classList.toggle('missing', !owned.has(id(c))); if (!each) friends.mark(b, c); return b;
   }));
   $('search-note').textContent = !found.length ? `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`
@@ -556,7 +558,7 @@ function drawHead() {
   $('card-name').textContent = card.name;
   const src = card.image_url || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(face(card, 'high')); }
-  $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' ? ', ' + card.rarity : ''}`;
+  $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' && !card.rarity.includes(' / ') ? ', ' + card.rarity : ''}`;
 }
 $('card-lang').onchange = () => { Object.assign(card, prints.find(t => t.lang === $('card-lang').value)); drawHead(); };
 const chosenVariant = () => variants.find(v => v.variant_key === $('card-form').elements.variant?.value) ?? variants.find(v => v.variant_key === document.querySelector('[name=variant]:checked')?.value);

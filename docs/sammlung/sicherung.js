@@ -1,5 +1,5 @@
 // Sicherung der Sammlung als Datei, Wiederherstellen und Import aus anderen Apps.
-import { FIELDS, chooseVariant, decode, guessColumns, matchCards, parseTable, readRows, toData } from './import.js?v=4';
+import { FIELDS, chooseVariant, decode, guessColumns, matchCards, parseTable, readRows, toData } from './import.js?v=5';
 
 const $ = id => document.getElementById(id);
 class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler

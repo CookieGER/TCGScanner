@@ -32,3 +32,11 @@ Magic hat ein eigenes Verzeichnis in `docs/data/magic`. Mit leeren Arbeitsordner
 1. `python3 magic.py load` lädt rund 2,5 GB Bilder.
 2. `ART=.07,.11,.86,.44 node index.mjs` braucht etwa 25 Minuten.
 3. `python3 magic.py build`, danach bei `magic` in `docs/scanner.js` die Nummer der Daten hochzählen.
+
+# Yu-Gi-Oh!
+
+Yu-Gi-Oh! hat ein eigenes Verzeichnis in `docs/data/yugioh`. Mit leeren Arbeitsordnern:
+
+1. `python3 ygo.py load` lädt rund 2 GB Bilder, höchstens zehn je Sekunde.
+2. `ART=.1,.17,.8,.55 node index.mjs`
+3. `python3 ygo.py build`, danach bei `yugioh` in `docs/scanner.js` die Nummer der Daten hochzählen.

@@ -72,6 +72,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .pocket .lang{position:absolute;top:0;left:0;padding:3px 7px;border-radius:7px 0 9px 0;background:var(--cover);font:700 12px/1.4 var(--display)}
 .segments{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--page)}
 .segments button{min-height:44px;padding:6px 4px;background:none;color:var(--quiet);font-weight:600;font-size:16px}.segments [aria-pressed=true]{background:var(--raised);color:var(--ink)}
+.games{grid-auto-columns:auto}.games button{white-space:nowrap;padding:6px 2px;font-size:min(16px,4.1vw)}
 #empty{display:grid;gap:12px;padding:28px 0;max-width:420px}
 
 #sets{display:grid;gap:22px}#sets:empty{display:none}#sets h2{font-size:18px;margin-bottom:4px}
@@ -160,7 +161,7 @@ details .pair{margin-bottom:12px}
 #page-grid{display:grid;grid-template-columns:repeat(var(--columns,3),minmax(0,1fr));gap:8px;background:var(--page);border-radius:14px;padding:8px}
 .slot{display:grid;align-content:start;gap:4px;min-width:0}.slot .pocket{width:100%}.slot .dim{opacity:.55}.slot .pocket:disabled{opacity:1}
 .slot .face img{object-fit:cover}.slot .sub,.slot .pocket .name{white-space:normal}
-.flag{position:absolute;left:5px;right:5px;top:38%;padding:4px 2px;background:var(--accent);color:var(--on-accent);font-weight:700;text-align:center}.flag.off{background:var(--raised);color:var(--ink)}
+.flag{position:absolute;left:5px;right:5px;top:0;margin-top:58%;padding:4px 2px;background:var(--accent);color:var(--on-accent);font-weight:700;text-align:center}.flag.off{background:var(--raised);color:var(--ink)}
 .finish{min-height:44px;padding:6px 22px 6px 8px;font-size:14px;background-position:right 6px center}
 #hits-slot{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px}#hits-photo canvas{width:100%;border-radius:7px;display:block}#hits-slot>div:last-child{display:grid;align-content:start;gap:12px}
 #hits .pocket[aria-pressed]{opacity:1}
@@ -261,6 +262,7 @@ details .pair{margin-bottom:12px}
 .deck-line.wrong{box-shadow:inset 0 0 0 1.5px var(--bad)}
 .deck-look{grid-row:1/5;align-self:start;min-height:0;padding:0;background:none;border-radius:5px}.deck-look .face{font-size:8px}
 .deck-line>.name,.deck-line>.sub,.deck-line>.deck-state{grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.deck-line>.name{font-weight:600}.deck-line>.sub{color:var(--quiet);font-size:14px}.deck-line>.deck-state{white-space:normal}.deck-state.lacks{color:var(--accent)}
+.deck-line>.deck-swap{grid-column:2;justify-self:start;padding:4px 0;font-size:14px}
 .deck-line>.deal-count{grid-column:3;grid-row:1/5;grid-template-columns:44px 26px 44px}
 #deck-notes{font-size:15px}
 #deck-tools{display:flex;justify-content:space-between;gap:16px}

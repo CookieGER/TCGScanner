@@ -1,6 +1,6 @@
 # TCGScanner
 
-Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch, Englisch, Japanisch), Disney Lorcana und Magic: The Gathering (jeweils Deutsch, Englisch).
+Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch, Englisch, Japanisch), Disney Lorcana, Magic: The Gathering und Yu-Gi-Oh! (jeweils Deutsch, Englisch).
 
 ## Sammlung
 
@@ -36,7 +36,7 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 
 ### Mehrere Kartenspiele
 
-`docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, `mtg:` ist Magic, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.
+`docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, `mtg:` ist Magic, `ygo:` ist Yu-Gi-Oh!, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.
 
 Ein weiteres Spiel braucht:
 
@@ -60,6 +60,14 @@ Magic:
 - Ein Preisverlauf entsteht nur für Karten in Sammlungen und Wunschlisten (`OWNED_HISTORY` in `sync.py`), aktuelle Preise gibt es für alle. Der ganze Verlauf passt nicht in die 500 MB des kostenlosen Tarifs.
 - Viele Drucke gibt es nur auf Englisch. Wie viele Karten ein Set je Sprache hat, steht in `set_texts.total_count`.
 - Commander stehen nicht gesondert im Deck. Geprüft wird, ob eine legendäre Kreatur zu allen Farben passt. Für Sideboards fehlt die Oberfläche.
+
+Yu-Gi-Oh!:
+
+- Die Karten kommen von YGOPRODeck (`sync.py ygo`, `tools/data/ygo.py`), im Zeitplan nur montags. Eine Karte ist ein Druck (`ygo:lob-005`), auf Deutsch und Englisch derselbe. Setnamen und Bilder gibt es nur auf Englisch, die Setkürzel sind die englischen. Einzelne alte deutsche Sets heißen auf der Karte anders.
+- Jede Seltenheit eines Drucks ist eine Ausführung, `finish` enthält ihr Kürzel. Die Namen dazu stehen in `RARITIES` in `spiele.js`, die Reihenfolge ist dieselbe wie in `tools/data/ygo.py`.
+- Cardmarket nennt in seinen freien Dateien weder Set noch Seltenheit. `products_of` ordnet das Set über seinen Inhalt zu und die Seltenheiten über die Reihenfolge der Produktnummern, geprüft an den Preisen. Das ist erschlossen, nicht dokumentiert. Wo es nicht aufgeht, fehlt der Preis, bei rund 9 % der Ausführungen.
+- YGOPRODeck verbietet das Verlinken der Bilder. `sync.py pictures` legt verkleinerte Kopien im geschützten Bereich `karten` von Supabase Storage ab, `docs/sammlung/bilder.js` lädt sie nach der Anmeldung. Wer eine Sammlung per Link ansieht, bekommt sie nicht zu sehen.
+- Decks: Das Side Deck steht in `deck_cards.zone`, Karten fürs Extra Deck erkennt die App an ihrer Art. Listen lassen sich als Text oder YDK einfügen. Verbotene und begrenzte Karten stehen als Merkmal `max:N` in `card_rules`.
 
 ### Kalender für neue Sets
 
@@ -108,7 +116,7 @@ In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Aus
 - „Jeder Druck“ schreibt Name und Attacken, `1x Umbreon EX Moon Mirage Onyx`. So steht es in der Anleitung von Cardmarket für Pokémon, trifft aber auch Drucke aus anderen Sets.
 - `sync.py products` bereitet die Namen täglich aus der Produktliste vor (`cardmarket_products`). Die Versionsnummer ist der Rang der Produktnummer unter gleichen Karten einer Erweiterung. Verglichen mit bekannten Adressen bei Cardmarket stimmt das, dokumentiert ist es nicht.
 - Fehlt `expansion`, lässt sich der Druck nicht eindeutig angeben, und es bleibt bei Name und Attacken. Das betrifft Setnamen mit „&“, Trainer wie „Boss's Orders - Ghetsis“, Sonderdrucke in anderen Erweiterungen und verschiedene Karten gleichen Namens in einem Set.
-- Für Lorcana ist keine Schreibweise mit Erweiterung belegt. Dort steht nur der Name, und Cardmarket nimmt jeden Druck. Wants-Listen gelten je Spiel, die Wunschliste wird danach getrennt.
+- Für Lorcana und Yu-Gi-Oh! ist keine Schreibweise mit Erweiterung belegt. Dort steht nur der Name, und Cardmarket nimmt jeden Druck. Wants-Listen gelten je Spiel, die Wunschliste wird danach getrennt.
 - Reverse, Foil und Kartennummern kennt das Feld nicht. Eine Wants-Liste fasst 150 Einträge, längere Listen teilt die App auf.
 
 ### Preisalarm
@@ -130,7 +138,7 @@ In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Aus
 - Jedes Deck rechnet mit der ganzen Sammlung. Liegt eine Karte auch in einem anderen Deck, steht das an der Zeile.
 - Der Preis für Fehlendes nimmt den günstigsten Druck. Basis-Energien stehen getrennt und kosten nichts.
 - Lorcana: mindestens 60 Karten, höchstens zwei Tintenfarben, höchstens vier gleiche. Ausnahmen stehen als Merkmal `max:N` an der Karte. Decklisten kommen im Format von Dreamborn.
-- Ein weiteres Spiel braucht einen Eintrag in `GAMES` (Deckgröße, Formate, Abschnitte, Prüfung) und eigene Zeilen in `card_rules`. Extra- und Side-Deck passen in `deck_cards.zone`, die Oberfläche dafür fehlt noch.
+- Ein weiteres Spiel braucht einen Eintrag in `GAMES` (Deckgröße, Formate, Abschnitte, Prüfung) und eigene Zeilen in `card_rules`. Ein Side Deck bekommt es mit `side`.
 
 ### Freunde und Tauschabgleich
 
@@ -182,7 +190,7 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
 4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
 
-Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis. Den Druck bestimmen Nummer und Setkürzel unten links, sonst wählt man ihn aus.
+Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis. Den Druck bestimmen Nummer und Setkürzel unten links, sonst wählt man ihn aus. Bei Yu-Gi-Oh! ist es ebenso, dort steht die Nummer unter dem Bild (`LOB-DE005`). Die Seltenheit erkennt der Scanner nicht.
 
 Bei Lorcana gibt es kein Vergleichsbild. Dort entscheiden der gelesene Name und der Abstand zum zweitbesten Treffer, es bleiben also mehr Karten zum Bestätigen.
 
@@ -219,6 +227,6 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
 - Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, für Freunde, denen sie freigegeben wurde, und über einen Link, den die Person selbst erstellt.
 
-Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.
+Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts. `SUPABASE_SECRET_KEY` ist der geheime Schlüssel für die Ablage der Yu-Gi-Oh!-Bilder, ohne ihn bleiben sie weg.
 
-Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana, [Scryfall](https://scryfall.com) für Magic. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney, Ravensburger oder Wizards of the Coast.
+Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana, [Scryfall](https://scryfall.com) für Magic, [YGOPRODeck](https://ygoprodeck.com) für Yu-Gi-Oh!. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney, Ravensburger, Wizards of the Coast oder Konami.

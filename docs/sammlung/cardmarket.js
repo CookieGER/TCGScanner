@@ -1,4 +1,4 @@
-import { gameId, GAMES } from './spiele.js?v=2';
+import { gameId, GAMES } from './spiele.js?v=3';
 
 // Zeilen für Wants-Listen bei Cardmarket. Dort gibt es je Liste ein Feld „Deckliste hinzufügen“, eine Karte je Zeile.
 //
