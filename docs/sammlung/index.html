@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <main id="login" hidden>
@@ -38,6 +38,7 @@
       <button id="account" type="button" aria-label="Konto und Sicherung"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></button>
     </header>
     <div id="offline" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
+    <button id="friend-ask" type="button" aria-haspopup="dialog" hidden></button>
     <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
       <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
@@ -53,6 +54,7 @@
       <button id="pick" type="button" class="plain" hidden>Auswählen</button>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
+    <div id="friend-trades" class="stack" hidden></div>
     <div id="folders" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
@@ -120,6 +122,7 @@
     <div id="card-head"><div id="card-image"></div>
       <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
     </div>
+    <div id="card-friends"></div>
     <label id="card-lang-row">Sprache<select id="card-lang"></select></label>
     <fieldset id="variants"><legend>Ausführung</legend><div></div></fieldset>
     <div class="pair">
@@ -209,6 +212,7 @@
 <dialog id="account-dialog" aria-labelledby="account-title">
   <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <p>Angemeldet als <b id="who"></b></p>
+  <button id="friends-open" type="button" hidden>Freunde</button>
   <button id="backup-open">Sicherung und Import</button>
   <details id="password-box"><summary>Passwort ändern</summary>
     <form id="password-form">
@@ -218,6 +222,34 @@
     </form>
   </details>
   <button id="logout" class="danger">Abmelden</button>
+</dialog>
+
+<dialog id="friends" aria-labelledby="friends-title">
+  <div class="stack">
+    <header class="top"><h2 id="friends-title">Freunde</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p class="error" id="friends-error" role="alert"></p>
+    <div id="friends-list" class="stack"></div>
+    <details><summary>Freund hinzufügen</summary>
+      <form id="friend-form" class="stack">
+        <label>Dein Name, wie ihn Freunde sehen<input id="friend-name" type="text" maxlength="40" autocomplete="given-name"></label>
+        <label>E-Mail-Adresse deines Freundes in dieser App<input id="friend-email" type="email" autocomplete="off" autocapitalize="none" required></label>
+        <button id="friend-ask-share" type="button" class="primary">Anfragen und Sammlung freigeben</button>
+        <button id="friend-ask-only" type="button">Nur anfragen</button>
+      </form>
+    </details>
+    <p class="quiet">Wem du deine Sammlung freigibst, der sieht deine Karten mit Anzahl, Zustand und Sprache, deine Tauschliste und deine Wünsche. Kaufpreise, Notizen, Ordner und Wunschpreise bleiben bei dir. Du kannst die Freigabe jederzeit zurücknehmen.</p>
+  </div>
+</dialog>
+
+<dialog id="friend" aria-labelledby="friend-title">
+  <div class="stack">
+    <header class="top"><h2 id="friend-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="friend-parts" class="segments" role="group" aria-label="Ansicht"><button type="button" data-part="trade">Tauschen</button><button type="button" data-part="cards">Alle Karten</button></div>
+    <div id="friend-tools"><input id="friend-query" type="search" placeholder="Name, Set, Nummer" aria-label="In dieser Sammlung suchen" autocomplete="off" enterkeyhint="search"><button id="friend-lacking" type="button" class="chip">Fehlen mir</button></div>
+    <p class="error" id="friend-error" role="alert"></p>
+    <p id="friend-note" class="quiet" role="status"></p>
+    <div id="friend-list" class="stack"></div>
+  </div>
 </dialog>
 
 <dialog id="backup" aria-labelledby="backup-title">
@@ -262,6 +294,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
