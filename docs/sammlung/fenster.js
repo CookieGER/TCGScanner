@@ -1,5 +1,11 @@
 // Fenster lassen sich an ihrer Kopfzeile nach unten wegwischen, wie auf dem iPhone üblich.
 export function initSheets() {
+  // Safari setzt den Fokus beim Öffnen und Schließen von Fenstern selbst und zeichnet den Rahmen auch nach einem Tipp.
+  // Deshalb merkt sich die Seite, ob zuletzt getippt oder mit der Tastatur gesteuert wurde (.tapped in style.css).
+  const tapped = on => document.documentElement.classList.toggle('tapped', on);
+  tapped(matchMedia('(pointer:coarse)').matches);
+  addEventListener('pointerdown', () => tapped(true), { capture: true, passive: true });
+  addEventListener('keydown', e => { if (/^(Tab|Escape|Arrow)/.test(e.key)) tapped(false); }, true);
   for (const d of document.querySelectorAll('dialog:not(#scan, #match)')) {
     let from = null, moved = 0, began = 0;
     const settle = () => { from = null; d.classList.remove('dragged'); d.style.translate = ''; };

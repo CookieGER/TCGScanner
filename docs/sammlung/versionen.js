@@ -1,6 +1,8 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.25.2', date: '2026-12-30', title: 'Kein gelber Rand mehr', news: [
+    'Beim Vergrößern einer Karte und nach dem Schließen von Fenstern erschien auf dem iPhone ein gelber Rand. Er ist weg.'] },
   { version: '1.25.1', date: '2026-12-30', title: 'Wantliste für Cardmarket', news: [
     'Bei Pokémon steht jetzt „Jeder Druck“ voreingestellt, mit englischem Namen und Attacken. So beschreibt es Cardmarket selbst.',
     'Jede Karte der Liste lässt sich einzeln bei Cardmarket öffnen, falls eine Zeile dort nicht erkannt wird.',

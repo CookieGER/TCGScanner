@@ -14,6 +14,8 @@ button:disabled{opacity:.55}
 .plain{background:none;color:var(--accent);padding:10px 0;min-height:44px;flex:none}
 .danger{background:none;color:var(--bad);width:100%}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Kein Rahmen um ganze Fenster und keiner nach einem Tipp (fenster.js). Textfelder behalten ihn. */
+dialog:focus-visible,.tapped :focus-visible:not(input,select,textarea){outline:none}
 label,.pair>div{display:grid;gap:6px;font-size:15px;color:var(--quiet);min-width:0}
 input,select,textarea{width:100%;min-width:0;min-height:48px;border:1px solid #50628e;border-radius:12px;background:var(--page);color:var(--ink);padding:10px 12px;font-size:17px}
 input[type=search],input[type=date]{-webkit-appearance:none;appearance:none}
