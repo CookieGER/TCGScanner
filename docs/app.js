@@ -1,5 +1,5 @@
-import { Scanner } from './scanner.js?v=12';
-import { startCamera, cameraLive, burst, fromFile } from './capture.js?v=10';
+import { Scanner } from './scanner.js?v=13';
+import { startCamera, cameraLive, burst, fromFile } from './capture.js?v=11';
 
 const $ = id => document.getElementById(id), KEY = 'scanner-test-v2';
 const scanner = new Scanner();

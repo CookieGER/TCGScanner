@@ -70,6 +70,8 @@ SEALED_LEAST = {'pokemon': 3500, 'lorcana': 120, 'magic': 2500, 'yugioh': 1800}
 LORCANA = os.environ.get('LORCANA_URL', 'https://lorcanajson.org/files/current/{}/allCards.json')
 MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
 JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
+# Von Hand geprüft: Bilder und deutsche Drucke, die TCGdex fehlen (README, „Fehlende Pokémon-Karten und Bilder“).
+GAPS = json.loads((Path(__file__).parent / 'luecken.json').read_text('utf-8'))
 JA = 'ja:'               # Präfix, weil sich japanische Set-IDs mit internationalen überschneiden (neo1)
 REFRESH_PER_RUN = 2500   # bei täglichem Lauf ist jede Karte nach etwa zwei Wochen wieder dran
 KEEP_DAILY_DAYS = 30     # danach ein Wert pro Woche, außer für Karten in einer Sammlung
@@ -231,11 +233,15 @@ def in_german(card):
                               for v in card.get('variants_detailed') or []]}
 
 
+# Scrydex antwortet auch ohne Bild mit Status 200 und schickt dann diese Kartenrückseite. Erkennbar an der Größe.
+SCRYDEX_BLANK = 275368
+
+
 def exists(url):
     for attempt in range(3):
         try:
-            urllib.request.urlopen(urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'tcg-catalog-sync'}), timeout=30)
-            return True
+            with urllib.request.urlopen(urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'tcg-catalog-sync'}), timeout=30) as r:
+                return 'scrydex' not in url or r.headers.get('Content-Length') != str(SCRYDEX_BLANK)
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
                 return False
@@ -252,6 +258,8 @@ def fetch_card(job):
         card = get_json(f"{API}/{lang}/cards/{urllib.parse.quote(card_id, safe='')}")
     except RuntimeError as e:
         return e
+    if f'{lang}:{card_id}' in GAPS['broken']:
+        card['image'] = None
     if not card.get('image'):
         # Viele Bilder, vor allem japanische und die neuer Promos, liegen bei TCGdex, ohne an der Karte zu stehen.
         def unlisted(lang):
@@ -315,6 +323,11 @@ def catalog(conn):
         store_sets(conn, de, en, ja)
 
         own = own_pictures(conn)
+        # Verzeichnete Bilder, die es bei TCGdex nicht gibt. Ohne Adresse kommt das Bild aus einer anderen Quelle.
+        broken = {lang: [i[3:] for i in GAPS['broken'] if i.startswith(lang + ':')] for lang in ('de', 'en')}
+        for lang, ids in broken.items():
+            conn.execute('update public.card_texts set image_url = null where lang = %s and card_id = any(%s) and image_url like %s',
+                         [lang, ids, f'{ASSETS}/{lang}/%'])
         checked = dict(conn.execute('select id, checked_at from public.cards').fetchall())
         stored = set(conn.execute('select card_id, lang from public.card_texts').fetchall())
         conn.commit()
@@ -322,15 +335,18 @@ def catalog(conn):
         new = [i for i, job in jobs.items() if (i, job[0]) not in stored]
         known = sorted((i for i, job in jobs.items() if (i, job[0]) in stored), key=checked.get)
         todo = new + known[:max(0, REFRESH_PER_RUN - len(new))]
-        # Karten ohne Bild jeden Tag noch einmal, bei neuen Promos kommt es oft erst nach Wochen. Japanische wären zu viele.
+        # Karten ohne Bild jeden Tag noch einmal, bei neuen Promos kommt es oft erst nach Wochen. Japanische wären zu viele,
+        # und bei älteren Reihen aus luecken.json genügt der normale Turnus.
         due = set(todo)
         todo += [r[0] for r in conn.execute('''select distinct t.card_id from public.card_texts t join public.cards c on c.id = t.card_id
-            join public.sets s on s.id = c.set_id where s.game_id = 'pokemon' and t.lang in ('de', 'en') and coalesce(t.image_url, 'pkm:') like 'pkm:%' ''')
-                 if r[0] in jobs and r[0] not in due]
+            join public.sets s on s.id = c.set_id where s.game_id = 'pokemon' and t.lang in ('de', 'en') and coalesce(t.image_url, 'pkm:') like 'pkm:%%' and t.card_id <> all(%s)''', [
+                [i for i in GAPS['pictures'] if i not in broken['de'] + broken['en']]]) if r[0] in jobs and r[0] not in due]
         conn.commit()
         # Namen vor den japanischen Karten, deren deutsche Bezeichnung daraus entsteht.
         todo.sort(key=lambda i: jobs[i][0] == 'ja')
         english = {c['id']: c for c in get_json(f'{API}/en/cards') if c['id'] in jobs}
+        for i in broken['en']:
+            english.get(i, {}).pop('image', None)
         products = {p['idProduct']: re.sub(r'\s*[\[(].*$', '', p['name']) for p in get_json(PRODUCT_FILE.format(PRICE_GAMES['pokemon'][0]))['products']}
         failed, names = [], None
         for lang_ja in (False, True):
@@ -347,7 +363,7 @@ def catalog(conn):
                 print(f"{'Japanisch: ' if lang_ja else ''}{min(start + 500, len(part))} von {len(part)} Karten", flush=True)
             if not lang_ja:
                 store_english(conn, english)
-                store_missing_german(conn, [i for i, job in jobs.items() if job[0] == 'en'])
+                store_missing_german(conn, [i for i, job in jobs.items() if job[0] == 'en'], own)
     print(f"Katalog: {len(de)} deutsche, {len(en)} englische, {len(ja)} japanische Sets. "
           f"Karten: {count['de']} deutsch, {count['en']} nur englisch, {count['ja']} japanisch, davon {len(new)} neu")
     if failed:
@@ -436,37 +452,43 @@ def store_english(conn, english):
 
 
 # TCGdex trägt die deutschen Fassungen neuer Promos oft erst Monate später nach. Bei älteren Reihen ist die Lücke
-# meist echt, dort gab es die Karte nie auf Deutsch.
+# meist echt, dort gab es die Karte nie auf Deutsch. Belegte Ausnahmen stehen in luecken.json.
 GERMAN_BEHIND = ['mep']
 # Vom Kartenbild abgelesen, wo der erschlossene Name fehlt oder falsch wäre. None: gibt es nur auf Englisch.
-GERMAN_NAMES = {'mep-120': 'Feierliche Fanfare', 'mep-028': None}
+GERMAN_NAMES = {'mep-120': 'Feierliche Fanfare', 'mep-028': None} | GAPS['german']
 
 
-def store_missing_german(conn, only_english):
+def store_missing_german(conn, only_english, own={}):
     """Deutsche Zeile für Promos, die TCGdex bisher nur englisch führt. Den Namen verraten andere Drucke, sonst
     die Pokédex-Nummer. Sobald TCGdex die deutsche Karte hat, ersetzt sie diese Zeile."""
     by_english, by_dex = german_names(conn)
-    rows = []
+    rows, sets = [], GERMAN_BEHIND + sorted({i.rsplit('-', 1)[0] for i in GAPS['german']})
     for card_id, number, dex, name, *rest in conn.execute('''
             select c.id, c.number, c.dex_ids, t.name, t.category, t.rarity, t.types, t.image_url from public.cards c
             join public.card_texts t on t.card_id = c.id and t.lang = 'en'
-            where c.set_id = any(%s) and c.id = any(%s)''', [GERMAN_BEHIND, only_english]).fetchall():
+            where (c.set_id = any(%s) or c.id = any(%s)) and c.id = any(%s)''', [GERMAN_BEHIND, list(GAPS['german']), only_english]).fetchall():
         *fixed, image = rest
-        if '/en/' in (image or '') and exists(image.replace('/en/', '/de/') + '/low.webp'):
+        if card_id in own and not own[card_id].startswith('en-'):
+            image = 'pkm:' + own[card_id]
+        elif card_id not in GAPS['pictures'] and '/en/' in (image or '') and exists(image.replace('/en/', '/de/') + '/low.webp'):
             image = image.replace('/en/', '/de/')
         german = GERMAN_NAMES[card_id] if card_id in GERMAN_NAMES else \
             by_english.get(name) or (by_dex.get(dex[0]) if len(dex) == 1 and ' ' not in name else None)
-        if number.isdigit() and german:
+        if german and (number.isdigit() or card_id in GAPS['german']):
             rows.append((card_id, 'de', german, *fixed, image, [name] if name != german else []))
     with conn.transaction(), conn.cursor() as cur:
         upsert(cur, 'card_texts', ['card_id', 'lang'], ['card_id', 'lang', 'name', 'category', 'rarity', 'types', 'image_url', 'other_names'], rows)
+        # Manche Trainer Kits fehlen TCGdex auf Deutsch ganz. Die Reihe heißt bei den vorhandenen ebenfalls „Trainer kits“.
+        cur.executemany('''insert into public.set_texts (set_id, lang, name, series_name, logo_url, other_names)
+            select set_id, 'de', %s, series_name, logo_url, array[name] from public.set_texts where set_id = %s and lang = 'en'
+            on conflict (set_id, lang) do nothing''', [(name, i) for i, name in GAPS['sets'].items()])
         # Die Gesamtzahl der Reihe muss dazu passen, sonst stimmt der Fortschritt nicht.
         cur.execute('''update public.set_texts t set total_count = n.n from (
                 select c.set_id, x.lang, count(*) as n from public.cards c join public.card_texts x on x.card_id = c.id
                 where c.set_id = any(%s) group by 1, 2) n
-            where t.set_id = n.set_id and t.lang = n.lang and t.total_count is distinct from n.n''', [GERMAN_BEHIND])
+            where t.set_id = n.set_id and t.lang = n.lang and t.total_count is distinct from n.n''', [sets])
     if rows:
-        print(f'{len(rows)} Promos führt TCGdex nur englisch, der deutsche Name ist erschlossen')
+        print(f'{len(rows)} Karten führt TCGdex nur englisch, der deutsche Name ist erschlossen')
 
 
 def store_cards(conn, cards, english, products, names, own={}):
@@ -542,7 +564,10 @@ def ygo(conn):
 def store_picture(secret, path, source, width, quality=70):
     """Holt ein Bild, verkleinert es und legt es im geschützten Bereich „karten“ ab."""
     with urllib.request.urlopen(urllib.request.Request(source, headers={'User-Agent': 'tcg-catalog-sync'}), timeout=60) as r:
-        image = Image.open(io.BytesIO(r.read()))
+        data = r.read()
+    if 'scrydex' in source and len(data) == SCRYDEX_BLANK:
+        raise urllib.error.HTTPError(source, 404, 'nur Kartenrückseite', None, None)
+    image = Image.open(io.BytesIO(data))
     if image.mode != 'RGB':   # durchsichtige Ecken würden sonst schwarz
         image = image.convert('RGBA')
         image = Image.alpha_composite(Image.new('RGBA', image.size, 'white'), image).convert('RGB')
@@ -592,17 +617,28 @@ def pictures(conn):
         print(f'::warning::{len(failed)} Bilder ließen sich nicht ablegen, zum Beispiel {failed[0]}')
 
 
-# --- Bilder für Pokémon-Promos --------------------------------------------------
+# --- Eigene Bilder für Pokémon --------------------------------------------------
 
 # Neue Promos stehen bei TCGdex oft monatelang ohne Bild. Limitless hat sie meist auch auf Deutsch, Scrydex die
 # übrigen auf Englisch.
 LIMITLESS = os.environ.get('LIMITLESS_URL', 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci')
+SCRYDEX = 'https://images.scrydex.com/pokemon'
 PROMO_SETS = {'mep': 'MEP', 'svp': 'SVP', 'swshp': 'SP', 'smp': 'SMP', 'hgssp': 'HSP'}
 
 
+def file_name(card_id):
+    """Name in der Ablage. Zwei Icognito heißen bei TCGdex „exu-!“ und „exu-%3F“."""
+    return card_id.replace('%3F', 'frage').replace('!', 'ausruf')
+
+
 def promo_sources(card_id):
-    """Mögliche Bilder einer Promokarte als (Name in der Ablage, Adresse), das deutsche zuerst. Am „en-“ im Namen erkennt
+    """Mögliche Bilder einer Karte als (Name in der Ablage, Adresse), das deutsche zuerst. Am „en-“ im Namen erkennt
     der Scanner, dass der Text auf dem Bild englisch ist."""
+    if card_id in GAPS['pictures']:   # „DE:BRS_TG1“ oder „EN:…“ bei Limitless, „scrydex:mcd11-1“ englisch bei Scrydex
+        place, name = GAPS['pictures'][card_id].split(':')
+        if place == 'scrydex':
+            return [('en-' + file_name(card_id), f'{SCRYDEX}/{name}/large')]
+        return [(('' if place == 'DE' else 'en-') + file_name(card_id), f"{LIMITLESS}/{name.split('_')[0]}/{name}_R_{place}_LG.png")]
     set_id, number = card_id.rsplit('-', 1)
     digits = re.fullmatch(r'(?:SWSH|SM|HGSS)?(\d+)', number)
     code = PROMO_SETS.get(set_id)
@@ -610,13 +646,16 @@ def promo_sources(card_id):
         return []
     plain = number if number[0].isalpha() else int(number)
     return [(prefix + card_id, f'{LIMITLESS}/{code}/{code}_{int(digits[1]):03}_R_{lang}_LG.png') for prefix, lang in (('', 'DE'), ('en-', 'EN'))] \
-        + [('en-' + card_id, f'https://images.scrydex.com/pokemon/{set_id}-{plain}/large')]
+        + [('en-' + card_id, f'{SCRYDEX}/{set_id}-{plain}/large')]
 
 
 def promo_pictures(conn, secret):
     """Ergänzt Bilder, die TCGdex fehlen. In der Datenbank steht dann „pkm:mep-116“. Sobald TCGdex ein eigenes hat, gilt dieses."""
     missing = {r[0] for r in conn.execute('''select distinct t.card_id from public.card_texts t join public.cards c on c.id = t.card_id
-        where c.set_id = any(%s) and t.lang in ('de', 'en') and t.image_url is null''', [list(PROMO_SETS)])}
+        where (c.set_id = any(%(sets)s) or c.id = any(%(gaps)s)) and t.lang in ('de', 'en') and t.image_url is null
+          or c.id = any(%(german)s) and t.lang = 'de' and t.image_url like %(en)s''', {
+        'sets': list(PROMO_SETS), 'gaps': list(GAPS['pictures']), 'en': ASSETS + '/en/%',
+        'german': [i for i, source in GAPS['pictures'].items() if source.startswith('DE:')]})}
     stored = own_pictures(conn)
     conn.commit()
     done, failed = {}, []
@@ -635,18 +674,19 @@ def promo_pictures(conn, secret):
                 failed.append(f'{card_id}: {e}')
                 break
     with conn.transaction(), conn.cursor() as cur:
-        cur.executemany("update public.card_texts set image_url = %s where card_id = %s and lang in ('de', 'en') and image_url is null",
-                        [('pkm:' + name, card_id) for card_id, name in (stored | done).items() if card_id in missing])
-    print(f'Bilder für Promos: {len(done)} neu abgelegt, {len(missing - stored.keys() - done.keys())} fehlen noch')
+        cur.executemany("update public.card_texts set image_url = %s where card_id = %s and lang in ('de', 'en') and (image_url is null or lang = 'de' and image_url like %s and %s)",
+                        [('pkm:' + name, card_id, ASSETS + '/en/%', not name.startswith('en-')) for card_id, name in (stored | done).items() if card_id in missing])
+    print(f'Eigene Bilder für Pokémon: {len(done)} neu abgelegt, {len(missing - stored.keys() - done.keys())} fehlen noch')
     if failed:
-        print(f'::warning::{len(failed)} Promo-Bilder ließen sich nicht ablegen, zum Beispiel {failed[0]}')
+        print(f'::warning::{len(failed)} Pokémon-Bilder ließen sich nicht ablegen, zum Beispiel {failed[0]}')
 
 
 def own_pictures(conn):
     """Karten, zu denen ein eigenes Bild in der Ablage liegt, mit dessen Namen."""
     if not conn.execute("select to_regclass('storage.objects')").fetchone()[0]:
         return {}
-    return {name.removeprefix('en-'): name for name in (r[0][4:-5] for r in conn.execute("select name from storage.objects where bucket_id = 'karten' and name like 'pkm/%'"))}
+    ids = {file_name(i): i for i in GAPS['pictures']}
+    return {ids.get(name.removeprefix('en-'), name.removeprefix('en-')): name for name in (r[0][4:-5] for r in conn.execute("select name from storage.objects where bucket_id = 'karten' and name like 'pkm/%'"))}
 
 
 # --- Magic, Download ----------------------------------------------------------

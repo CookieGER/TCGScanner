@@ -7,7 +7,7 @@ const url = p => new URL(p, import.meta.url).href;
 // Je Spiel ein eigenes Verzeichnis. data hochzählen, wenn sich dessen Dateien ändern. images: Anfang der Bildadressen,
 // name: Feld mit dem Kartennamen. compare: Vergleichsbilder dürfen geladen und Pixel für Pixel verglichen werden.
 const GAMES = {
-  pokemon: { path: 'data/', data: '?v=5', images: 'https://assets.tcgdex.net/', size: '/low.webp', texts: true, name: [0.13, 0.025, 0.62, 0.085], compare: true },
+  pokemon: { path: 'data/', data: '?v=6', images: 'https://assets.tcgdex.net/', size: '/low.webp', texts: true, name: [0.13, 0.025, 0.62, 0.085], compare: true },
   // Der Name steht mit seinem Zusatz in zwei Zeilen unter dem Motiv, die Nummer nennt auch Sprache und Set: 42/204 • DE • 7.
   lorcana: { path: 'data/lorcana/', data: '?v=1', images: 'https://api.lorcana.ravensburger.com/images/', size: '', name: [0.03, 0.53, 0.94, 0.1], line: [0.02, 0.936, 0.34, 0.054], light: true, compare: false,
     // Orte sind quer bedruckt.

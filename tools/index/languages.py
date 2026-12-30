@@ -65,10 +65,12 @@ def load():
                'products': {p['idProduct']: [p['name'], p['idMetacard']] for p in sync.get_json(sync.PRODUCT_FILE.format(sync.PRICE_GAMES['pokemon'][0]))['products']}}
         # Promos, deren Bild TCGdex fehlt, liegen in der App unter „pkm:“ (sync.py pictures).
         # Wie in der Datenbank gilt vorher noch das englische Bild.
-        pictures = {c['id']: c.get('image') for c in listed}
+        pictures = {c['id']: c.get('image') for c in listed if 'en:' + c['id'] not in sync.GAPS['broken']}
         for c in out['de']:
             c['image'] = c.get('image') or pictures.get(c['id']) or c.get('image_en')
-        blank = [c for c in out['de'] + out['en'] if not c.get('image')]
+        # Belegte deutsche Drucke, die TCGdex nur englisch führt, zeigt die App mit deutschem Bild.
+        scans = {i for i, source in sync.GAPS['pictures'].items() if source.startswith('DE:')}
+        blank = [c for c in out['de'] + out['en'] if not c.get('image') or c['id'] in scans]
         for c, found in zip(blank, pool.map(promo_image, blank)):
             if found:
                 c['image'], c['source'] = 'pkm:' + found[0], found[1]
@@ -121,17 +123,18 @@ def build():
         rows[card_id] = len(old) + len(vectors)
         vectors.append(new[card_id])
 
-    # Deutsche Karten, die neu sind oder erst jetzt ein Bild haben, kommen hinten ans deutsche Verzeichnis. Dazu Promos,
+    # Deutsche Karten, die neu sind oder erst jetzt ein Bild haben, kommen hinten ans deutsche Verzeichnis. Dazu Karten,
     # die TCGdex nur englisch führt, mit erschlossenem Namen wie in der Datenbank (store_missing_german).
+    # Trainer Kits (GAPS['sets']) nicht: Sie zeigen dieselben Bilder wie normale Karten, die sonst unsicher würden.
     behind = [c | {'name': sync.GERMAN_NAMES[c['id']] if c['id'] in sync.GERMAN_NAMES else
                    lookup[0].get(c['name']) or lookup[1].get((c.get('dexId') or [0])[0])} for c in src['en']
-              if c['set']['id'] in sync.GERMAN_BEHIND and c['localId'].isdigit()]
+              if c['set']['id'] in sync.GERMAN_BEHIND and c['localId'].isdigit() or c['id'] in sync.GAPS['german'] and c['set']['id'] not in sync.GAPS['sets']]
     german_sets, unseen = {s['id']: s for s in src['sets']['de']}, {c['id']: c for c in rest}
     for c in src['de'] + [c for c in behind if c['name']]:
         if c['id'] in rows:
             continue
         s = c['set']['id']
-        sets.setdefault(s, {'n': c['set']['name'], 'o': (german_sets.get(s) or english[s])['cardCount'].get('official')})
+        sets.setdefault(s, {'n': sync.GAPS['sets'].get(s) or (german_sets.get(s) or c['set'])['name'], 'o': (german_sets.get(s) or english[s])['cardCount'].get('official')})
         entry = {'id': c['id'], 'n': c['name'], 'l': c['localId'], 's': s}
         if c['id'] in new:
             unseen.pop(c['id'], None)
@@ -140,6 +143,9 @@ def build():
         else:
             unseen.setdefault(c['id'], entry)
     rest = list(unseen.values())
+    for c in cards:   # Das Bild gab es bei TCGdex, als der Vektor entstand, inzwischen fehlt es dort.
+        if 'de:' + c['id'] in sync.GAPS['broken']:
+            c['im'] = 'pkm:' + sync.promo_sources(c['id'])[0][0]
     for c in cards + rest:
         c.pop('e', None)
         if src['names'].get(c['id'], c['n']) != c['n']:

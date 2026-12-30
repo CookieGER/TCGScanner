@@ -49,6 +49,17 @@ TCGdex führt neue Promos (Reihe `mep`) früh, aber lückenhaft. `sync.py` gleic
 - Promos, die TCGdex nur englisch führt, bekommen in den Reihen aus `GERMAN_BEHIND` eine deutsche Zeile mit erschlossenem Namen (`store_missing_german`).
 - Fehlt die Cardmarket-Nummer, sucht `link_products` sie über Name und Erweiterung, aber nur, wenn genau ein Produkt passt.
 
+### Fehlende Pokémon-Karten und Bilder
+
+Auch bei älteren Reihen hat TCGdex Lücken. Von Hand geprüfte Ergänzungen stehen in `tools/data/luecken.json`:
+
+- `pictures`: Woher ein fehlendes Bild kommt. `DE:BRS_TG1` ist deutsch bei Limitless, `EN:…` englisch, `scrydex:mcd11-1` englisch bei Scrydex. Scrydex liefert für unbekannte Karten eine Kartenrückseite statt eines Fehlers, `SCRYDEX_BLANK` fängt das ab. Abgelegt werden die Bilder wie bei den Promos.
+- `german`: Deutsche Namen zu Karten, die TCGdex nur englisch führt. Nur eintragen, wenn die Karte wirklich auf Deutsch erschienen ist, am besten nach einem deutschen Kartenbild.
+- `sets`: Deutsche Namen der Trainer Kits, die TCGdex auf Deutsch nicht kennt. Der Scanner bietet diese Karten nicht als deutsche an, weil sie dieselben Bilder wie normale Karten zeigen.
+- `broken`: Bilder, die TCGdex nennt, aber nicht ausliefert (`de:bw3-19`).
+
+Ohne Bild bleiben rund 130 Karten, vor allem ältere Trainer Kits und das „My First Battle“-Set.
+
 ### Mehrere Kartenspiele
 
 `docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, `mtg:` ist Magic, `ygo:` ist Yu-Gi-Oh!, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.

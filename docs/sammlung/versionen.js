@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.33', date: '2026-12-30', title: 'Fehlende Pokémon-Karten und Bilder ergänzt', news: [
+    'Fast 970 Karten haben jetzt ein Bild, und der Scanner kennt sie: McDonald’s-Karten, die Trainer- und Galar-Galerien, Glänzendes Schicksal (SV-Karten), Majestät der Drachen und mehr.',
+    'Über 500 deutsche Karten, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, vor allem die Promos zu Schwarz & Weiß und HeartGold & SoulSilver sowie Trainer Kits.',
+    'Gibt es ein Motiv in mehreren Sets, etwa auch bei McDonald’s, fragt der Scanner öfter nach, welche Karte du hast.'] },
   { version: '1.30.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
     'Die MEP-Promos haben jetzt Bilder, und der Scanner erkennt sie. Bisher fehlten dort alle Bilder.',
     'Rund 30 MEP-Promos, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, zum Beispiel Nidorina 101.',
