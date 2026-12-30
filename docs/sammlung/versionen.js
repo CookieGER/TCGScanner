@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.27', date: '2026-12-30', title: 'Tauschbare Karten auf einen Blick', news: [
+    'Fehlt dir in einem Set eine Karte und ein Freund hat sie doppelt oder auf der Tauschliste, ist sie jetzt gelb umrandet und als „Tauschbar“ markiert.',
+    'Tippst du im Set auf einen Freund, stehen diese Karten vorn.',
+    'Dein Name lässt sich im Fenster „Freunde“ wieder ändern.'] },
   { version: '1.26.1', date: '2026-12-30', title: 'Hinweise verdecken keine Knöpfe', news: [
     'Kurze Hinweise wie „4 Karten auf die Wunschliste gesetzt“ stehen jetzt über den Knöpfen am unteren Rand.'] },
   { version: '1.26', date: '2026-12-30', title: 'Wantliste auswählen', news: [

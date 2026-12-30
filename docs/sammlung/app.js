@@ -3,7 +3,7 @@ import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
 import { initOrder } from './ordnung.js?v=14';
 import { initBackup } from './sicherung.js?v=11';
-import { initFriends } from './freunde.js?v=7';
+import { initFriends } from './freunde.js?v=8';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
@@ -11,7 +11,7 @@ import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=26';
+import { initVersions } from './versionen.js?v=27';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
@@ -467,7 +467,7 @@ function drawSet() {
     $('set-tile').hidden = false; $('set-count').replaceChildren(el('b', '', String(n)), ` von ${set.length}`); $('set-bar').max = set.length || 1; $('set-bar').value = n;
     $('set-cost').textContent = set.length && n === set.length ? 'Vollständig' : cost ? `Es fehlen etwa ${eur.format(cost / 100)}` : each ? 'Ausführungen gesammelt' : 'Karten gesammelt';
   }
-  const friend = friends.sharing().find(p => p.friend_id === haveFilter), theirs = !friend ? [] : all.filter(c => each ? friend.items.some(i => i.lang === lang && id(i) === id(c)) : friend.items.some(i => samePart(c, i)));
+  const friend = friends.sharing().find(p => p.friend_id === haveFilter), fits = (c, i) => each ? i.lang === lang && id(i) === id(c) : samePart(c, i), theirs = !friend ? [] : all.filter(c => friend.items.some(i => fits(c, i)));
   if (!friend && !['', 'have', 'missing'].includes(haveFilter)) haveFilter = '';
   $('have').querySelectorAll('.of-friend').forEach(b => b.remove());
   // Ein Freund steht mit Bild und Namen in der Leiste, mehrere nur mit Bild. Der volle Name erscheint nach dem Antippen darunter.
@@ -476,14 +476,19 @@ function drawSet() {
     const b = el('button', 'of-friend', portrait(p), ...(sharing.length === 1 ? [el('span', '', p.name)] : [])); b.type = 'button'; b.dataset.have = p.friend_id;
     b.setAttribute('aria-label', `Hat ${p.name}`); b.title = p.name; return b;
   }));
-  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : all;
+  // Tauschbar: Mir fehlt die Karte und der Freund kann eine abgeben. Beim Filter auf einen Freund stehen diese Karten vorn.
+  const swap = new Map(missing.map(c => [c, (friend ? [friend] : sharing).filter(p => friends.spare(p).some(i => fits(c, i)))]).filter(([, who]) => who.length));
+  const swaps = theirs.filter(c => swap.has(c));
+  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? [...swaps, ...theirs.filter(c => !swap.has(c))] : all;
   for (const b of $('have').querySelectorAll('[data-have]')) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
     const b = pocket(c, count(c), each ? `${gameId(c.card_id) === 'yugioh' ? numberOf(c) : c.number} ${variantName(c)}` : partName(c) + numberOf(c), c.price, () => openCard(c));
-    b.classList.toggle('missing', !count(c)); if (!each) markPart(b, c); return b;
+    b.classList.toggle('missing', !count(c)); if (!each) markPart(b, c);
+    if (swap.has(c)) { b.classList.add('swap'); b.append(el('span', 'target met', friend ? 'Tauschbar' : `Tauschbar: ${swap.get(c).map(p => p.name).join(', ')}`)); }
+    return b;
   }));
   $('search-note').textContent = !found.length ? `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`
-    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !count(c)).length}` : list.length ? '' : haveFilter === 'have' ? 'Davon hast du noch keine Karte.' : haveFilter === 'missing' ? 'Hier fehlt dir nichts mehr.' : '';
+    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !count(c)).length}${swaps.length ? `. Tauschbar: ${swaps.length}` : ''}` : list.length ? '' : haveFilter === 'have' ? 'Davon hast du noch keine Karte.' : haveFilter === 'missing' ? 'Hier fehlt dir nichts mehr.' : '';
 }
 $('set-binder').onclick = () => setBinders.openFor(openSet.id, lang, master);
 $('have-extra').onclick = () => { extras = !extras; drawSet(); };
