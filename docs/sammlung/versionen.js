@@ -4,7 +4,8 @@ export const VERSIONS = [
   { version: '1.28', date: '2026-12-30', title: 'Schönere Kartenansicht und Cardmarket-Seite', news: [
     'In der geöffneten Karte stehen Preisverlauf, Kaufpreis und Notiz sowie Ordner und Tausch jetzt kompakt untereinander, jeweils mit Symbol. Zugeklappt siehst du darunter, was schon eingetragen ist.',
     '„Für Cardmarket“ führt dich jetzt in drei Schritten: Druck wählen, Liste kopieren, bei Cardmarket einfügen.',
-    'Anzahl und Preis stehen dort groß oben. Hilfe, der Text und die einzelnen Karten lassen sich bei Bedarf aufklappen.'] },
+    'Anzahl und Preis stehen dort groß oben. Hilfe, der Text und die einzelnen Karten lassen sich bei Bedarf aufklappen.',
+    'Karten mit dem Aufdruck zum Jubiläum heißen in der Ausführung jetzt „30 Jahre“ statt „30th-anniversary“.'] },
   { version: '1.27', date: '2026-12-30', title: 'Tauschbare Karten auf einen Blick', news: [
     'Fehlt dir in einem Set eine Karte und ein Freund hat sie doppelt oder auf der Tauschliste, ist sie jetzt gelb umrandet und als „Tauschbar“ markiert.',
     'Tippst du im Set auf einen Freund, stehen diese Karten vorn.',

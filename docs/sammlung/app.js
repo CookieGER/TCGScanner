@@ -2,7 +2,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
 import { initOrder } from './ordnung.js?v=15';
-import { initBackup } from './sicherung.js?v=11';
+import { initBackup } from './sicherung.js?v=12';
 import { initFriends } from './freunde.js?v=8';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
@@ -16,6 +16,7 @@ import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
+import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=4';
 import { initSetBinders } from './setbinder.js?v=9';
@@ -340,7 +341,7 @@ function variantName(v) {
   const parts = [FINISH[v.finish] || v.finish];
   if (v.foil) parts.push(v.foil + '-Folie');
   if (v.subtype) parts.push(v.subtype);
-  parts.push(...(v.stamps || []));
+  parts.push(...(v.stamps || []).map(stampName));
   if (v.size && v.size !== 'Standard') parts.push(v.size);
   return parts.join(', ');
 }
