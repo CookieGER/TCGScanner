@@ -1,20 +1,21 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=7';
+import { initScan } from './scan.js?v=8';
 import { initTrend } from './verlauf.js?v=6';
-import { initOrder } from './ordnung.js?v=12';
+import { initOrder } from './ordnung.js?v=13';
 import { initBackup } from './sicherung.js?v=7';
-import { initFriends } from './freunde.js?v=3';
+import { initFriends } from './freunde.js?v=4';
 import { initDeal } from './tausch.js?v=4';
 import { initStats } from './statistik.js?v=1';
-import { initShare } from './teilen.js?v=1';
-import { initAlarm } from './alarm.js?v=1';
+import { initShare } from './teilen.js?v=2';
+import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=13';
+import { initVersions } from './versionen.js?v=14';
 import { initCalendar } from './kalender.js?v=4';
-import { initDecks } from './decks.js?v=4';
+import { initDecks } from './decks.js?v=5';
 import { FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=3';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=1';
+import { initProfile } from './profil.js?v=1';
 import { initSetBinders } from './setbinder.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -58,10 +59,11 @@ const gameSets = () => sets.filter(s => gameId(s.id) === game);
 // Ein Spiel steht zur Wahl, sobald der Katalog Sets davon hat.
 const playable = () => Object.keys(GAMES).filter(g => sets.some(s => gameId(s.id) === g));
 const chips = (cls, options, key) => { const d = el('div', `segments ${cls}`, ...options.map(([v, n]) => { const b = el('button', '', n); b.type = 'button'; b.dataset[key] = v; return b; })); d.setAttribute('role', 'group'); return d; };
-for (const l of document.querySelectorAll('.langs')) { const g = chips('games', Object.entries(GAMES).map(([id, x]) => [id, x.name]), 'game'); g.setAttribute('aria-label', 'Kartenspiel'); g.hidden = true; l.before(g); }
+for (const l of document.querySelectorAll('.langs')) { const g = chips('games', Object.entries(GAMES).map(([id, x]) => [id, x.name]), 'game'); g.setAttribute('aria-label', 'Kartenspiel'); g.hidden = true; if (l.id === 'pool-langs') $('pool-games').append(g); else l.before(g); }
 function setLang(next) {
   lang = GAMES[game].langs.includes(next) ? next : GAMES[game].langs[0]; try { localStorage.setItem('karten-sprache', lang); } catch { /* privater Modus */ }
   for (const b of document.querySelectorAll('.langs [data-lang]')) { b.setAttribute('aria-pressed', b.dataset.lang === lang); b.hidden = !GAMES[game].langs.includes(b.dataset.lang); }
+  for (const b of document.querySelectorAll('.pool-open')) { b.firstElementChild.textContent = `${GAMES[game].name} · ${LANGS[lang]}`; b.setAttribute('aria-label', `Spiel und Sprache ändern, jetzt ${GAMES[game].name}, ${LANGS[lang]}`); }
   $('query').placeholder = `z. B. ${GAMES[game].examples[lang]}`; $('hits-query').placeholder = `Nicht dabei? ${$('query').placeholder}`;
 }
 function setGame(next) {
@@ -74,6 +76,7 @@ function drawGames() {
   for (const g of document.querySelectorAll('.games')) g.hidden = some.length < 2;
   for (const b of document.querySelectorAll('.games [data-game]')) b.hidden = !some.includes(b.dataset.game);
 }
+for (const b of document.querySelectorAll('.pool-open')) b.onclick = () => $('pool').showModal();
 let stale = false;   // Im Scanner gewechselt, die Suche dahinter zeigt noch das andere Spiel
 $('scan').addEventListener('close', () => { if (stale) { stale = false; openSet = null; search(); } });
 const switched = () => { if ($('scan').open) { stale = true; scan.switchGame(); } else { openSet = null; search(); } if ($('calendar').open) calendar.draw(); };
@@ -103,19 +106,19 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) { clearStand(); alarm.forget(); }
-  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset();
+  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); profile.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter', 'game-filter']) $(id).replaceChildren();
   $('results').replaceChildren(); $('binder').replaceChildren(); $('sets').replaceChildren();
   $('worth').textContent = '–'; $('value-open').disabled = true; $('empty').hidden = $('scopes').hidden = $('tools').hidden = $('summary').hidden = $('folder-head').hidden = $('offline').hidden = true; trend.load([]);
   if (!user) return;
-  $('password').value = ''; $('who').textContent = user.email; tab('collection');
+  $('password').value = ''; tab('collection');
   settled = refresh();
   // Bis die Datenbank antwortet, steht der letzte Stand vom Gerät da.
   const stand = await readStand(user.id);
   if (stand && user?.id === next.id && !fresh) {
-    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks); setBinders.restore(stand.binders);
+    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks); setBinders.restore(stand.binders); if (stand.profile) profile.restore(stand.profile);
     redrawAll(stand.history); drawOffline();
     // Abfragen ohne Netz geben erst nach vielen Sekunden auf. Der Hinweis kommt früher und verschwindet bei Erfolg.
     setTimeout(() => { if (!fresh && loading && user?.id === next.id) { loadError ||= message('Load failed'); drawOffline(); } }, 4000);
@@ -131,7 +134,7 @@ $('login-form').onsubmit = async e => {
   } catch (err) { $('login-error').textContent = message(err); }
   b.disabled = false;
 };
-$('account').onclick = () => { $('password-note').textContent = ''; $('new-password').value = ''; $('password-box').open = false; $('account-dialog').showModal(); };
+$('account').onclick = () => { $('password-note').textContent = ''; $('new-password').value = ''; $('account-dialog').showModal(); };
 $('logout').onclick = async () => { $('logout').disabled = true; await alarm.forget(); await db.auth.signOut({ scope: 'local' }); $('logout').disabled = false; };
 $('password-form').onsubmit = async e => {
   e.preventDefault(); $('password-note').textContent = '';
@@ -156,7 +159,7 @@ function redrawAll(history) {
 let standTimer;
 function keepStand() {
   clearTimeout(standTimer); const owner = user?.id;
-  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), binders: setBinders.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
+  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), binders: setBinders.snapshot(), profile: profile.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
 }
 function drawOffline() {
   $('offline').hidden = !loadError;
@@ -231,7 +234,7 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(items, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !count;
   $('value-note').textContent = `${cards(count)}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope); decks.draw(order.scope); setBinders.draw(); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
+  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
   $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
 
@@ -335,9 +338,10 @@ function variantName(v) {
 
 // Master-Set: Jede Karte zählt in jeder gewöhnlichen Ausführung. Was dazugehört, entscheidet die Datenbank (master_variants).
 let master = false, extras = false, setVariants = null, progress = null; try { master = localStorage.getItem('master-set') === '1'; } catch { /* privater Modus */ }
-$('set-mode').onclick = e => {
-  const next = e.target.closest('[data-mode]')?.dataset.mode; if (!next || (next === 'master') === master) return;
-  master = next === 'master'; try { localStorage.setItem('master-set', master ? '1' : '0'); } catch { /* privater Modus */ }
+const drawMode = () => { $('set-mode').firstElementChild.textContent = master ? 'Jede Ausführung zählt' : 'Jede Karte zählt einmal'; $('set-mode').lastElementChild.textContent = master ? 'Nur Karten zählen' : 'Master-Sets zählen'; };
+drawMode();
+$('set-mode').lastElementChild.onclick = () => {
+  master = !master; drawMode(); try { localStorage.setItem('master-set', master ? '1' : '0'); } catch { /* privater Modus */ }
   search();
 };
 const missingFunction = e => ['PGRST202', '42883'].includes(e?.code) ? 'Master-Sets gibt es, sobald die Datenbank aktualisiert ist.' : message(e);
@@ -358,18 +362,19 @@ function ownedCount(id, l) {
   return counts.get(`${id} ${l}`) || 0;
 }
 
-const scrolled = {};
+const scrolled = {}, VIEWS = ['collection', 'decks', 'search', 'profile'];
 function tab(name) {
-  const before = $('view-search').hidden ? 'collection' : 'search'; scrolled[before] = scrollY;
+  const before = VIEWS.find(v => !$('view-' + v).hidden); scrolled[before] = scrollY;
   if (name !== 'collection') order.leave();
-  $('view-collection').hidden = name !== 'collection'; $('view-search').hidden = name !== 'search';
+  for (const v of VIEWS) $('view-' + v).hidden = v !== name;
+  if (name === 'decks') decks.draw(); if (name === 'profile') share.peek();
   for (const b of $('tabs').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   scrollTo(0, name === before ? 0 : scrolled[name] || 0);
 }
 $('tabs').onclick = e => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (!t) return;
   // Zurück im Tab geht es dort weiter, wo man war. Ein zweiter Tipp führt an den Anfang.
   if ($('view-' + t).hidden) { if (t === 'search' && !$('sets').firstChild && !found.length && !$('query').value) resetSearch(); }
-  else if (t === 'search') resetSearch(); else if (order.scope !== 'all' && !order.picking) order.home();
+  else if (t === 'search') resetSearch(); else if (t === 'collection' && order.scope !== 'all' && !order.picking) order.home();
   tab(t);
 };
 $('empty-add').onclick = () => { resetSearch(); tab('search'); $('query').focus(); };
@@ -382,9 +387,8 @@ $('more').onclick = () => search(true);
 
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
-  $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Karten suchen'; $('set-back').hidden = !openSet;
+  $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen'; $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
   $('have').hidden = !openSet; $('set-binder').hidden = !openSet || !setBinders.ready; $('set-mode').hidden = !openSet && !!q; drawSetHits(q);
-  for (const b of $('set-mode').children) b.setAttribute('aria-pressed', String((b.dataset.mode === 'master') === master));
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
   if (!more) $('search-note').textContent = 'Suche läuft …';
@@ -447,6 +451,16 @@ $('set-binder').onclick = () => setBinders.openFor(openSet.id, lang, master);
 $('have-extra').onclick = () => { extras = !extras; drawSet(); };
 $('have').onclick = e => { const b = e.target.closest('[data-have]'); if (b) { haveFilter = b.dataset.have; if (found.length) drawSet(); } };
 
+// Serien lassen sich auf- und zuklappen. Offen ist anfangs nur die erste, bei Pokémon also die neueste.
+let folds = {}; try { folds = JSON.parse(localStorage.getItem('serien')) || {}; } catch { /* privater Modus */ }
+function fold(name, list, first, row) {
+  const key = `${game} ${name}`, d = el('details', '', el('summary', '', el('h2', '', name), el('span', 'quiet', list.length === 1 ? '1 Set' : `${list.length} Sets`))), box = el('div', 'sets');
+  const fill = () => { if (d.open && !box.firstChild) box.append(...list.map(row)); };   // Zeilen erst bauen, wenn man sie sieht
+  d.append(box); d.open = folds[key] ?? first; fill();
+  d.ontoggle = () => { fill(); if (d.open === (folds[key] ?? first)) return; folds[key] = d.open; try { localStorage.setItem('serien', JSON.stringify(folds)); } catch { /* privater Modus */ } };
+  return d;
+}
+
 function showSet(s) { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
 function drawSets() {
   if (master && (progress?.items !== items || progress.lang !== lang)) loadProgress();
@@ -464,7 +478,7 @@ function drawSets() {
   const section = (name, list) => el('section', '', el('h2', '', name), ...list.map(row));
   const rank = name => (GAMES[game].series || []).indexOf(name);
   const started = [...series.values()].flat().filter(s => have.has(s.id));
-  $('sets').replaceChildren(...(sets.length ? [calendar.tile()] : []), ...(started.length ? [section('Angefangen', started)] : []), ...[...series].sort(([a], [b]) => rank(a) - rank(b)).map(([name, list]) => section(name, list)));
+  $('sets').replaceChildren(...(sets.length ? [calendar.tile()] : []), ...(started.length ? [section('Angefangen', started)] : []), ...[...series].sort(([a], [b]) => rank(a) - rank(b)).map(([name, list], n, all) => all.length > 1 ? fold(name, list, !n, row) : section(name, list)));
 }
 // Passt die Suche auf ganze Sets, stehen sie über den Karten.
 function drawSetHits(q) {
@@ -646,17 +660,20 @@ const order = initOrder({
 initBackup({
   get db() { return db; }, items: () => items, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
 });
+const profile = initProfile({
+  get db() { return db; }, userId: () => user.id, email: () => user?.email || '', items: () => items, check, message, toast, title, changed: () => { friends.drawList(); keepStand(); },
+});
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
-  openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); },
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, profile, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
+  openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
 });
 const deal = initDeal({
   get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, gameArg, example, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
 });
 const decks = initDecks({
   get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, language: () => lang, playable, game: () => game, showGame: g => { if (g !== game) { setGame(g); switched(); } }, el, check, message, money, cards, toast, pocket, face, title, setName, numberOf, foreign, words, search: matches, openCard, refresh,
-  changed: () => { decks.draw(order.scope); keepStand(); },
+  changed: () => { decks.draw(); keepStand(); },
 });
 const setBinders = initSetBinders({
   get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
@@ -666,9 +683,9 @@ $('wish-market').onclick = () => setBinders.exportWishes(order.wishes);
 const stats = initStats({
   items: () => items, el, money, cards, setName, row: trend.row, change: trend.change,
   // Zeigt in der Ansicht „Karten“ nur, was zu einer Zeile der Verteilung gehört.
-  filterBy(field, value) { order.home(); $(field).value = value; drawCollection(); },
+  filterBy(field, value) { tab('collection'); order.home(); $(field).value = value; drawCollection(); },
 });
-initShare({ get db() { return db; }, userId: () => user.id, check, message, toast });
+const share = initShare({ get db() { return db; }, userId: () => user.id, check, message, toast });
 const alarm = initAlarm({
   get db() { return db; }, items: () => items, userId: () => user?.id, el, check, message, money, toast, face, openCard, variantName, numberOf, title, foreign,
 });

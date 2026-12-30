@@ -1,6 +1,7 @@
 // Freunde: Anfragen, Freigabe der eigenen Sammlung, Bestand der Freunde und Tauschabgleich.
 const $ = id => document.getElementById(id);
 const SLIM = 'id,friend_id,card_id,variant_key,lang,quantity,trade_quantity,finish,subtype,stamps,foil,size';
+import { portrait } from './profil.js?v=1';
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
@@ -8,7 +9,7 @@ const key = c => `${c.card_id} ${c.lang || 'de'}`;
 export function initFriends(app) {
   const { el, check, cards, money } = app;
   // people: Zeilen aus friend_list. Bei Freunden mit Freigabe kommen items, wishes und have (Karte -> Anzahl) dazu.
-  let people = [], myName = '', ready = false, run = 0;
+  let people = [], ready = false, run = 0;
   const friends = () => people.filter(p => p.state === 'friend'), sharing = () => friends().filter(p => p.items);
   const button = (text, cls, onclick) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = onclick; return b; };
 
@@ -18,13 +19,13 @@ export function initFriends(app) {
   }
   // Bestand eines Freundes mit Namen, Bildern und Preisen
   const full = id => pages(() => app.db.rpc('friend_items', { p_friend: id }).select('*'));
-  function reset() { run++; people = []; myName = ''; ready = false; open = null; draw(); }
+  function reset() { run++; people = []; ready = false; open = null; draw(); }
 
   // Lädt im Hintergrund. Scheitert es, bleibt der letzte Stand stehen und die eigene Sammlung läuft weiter.
   async function load() {
-    const mine = ++run, { db } = app;
+    const mine = ++run, { db } = app, setProfile = app.profile.begin();
     try {
-      const [list, profile] = (await Promise.all([db.rpc('friend_list'), db.from('profiles').select('name')])).map(check);
+      const [list, profile] = (await Promise.all([db.rpc('friend_list'), db.from('profiles').select('*')])).map(check);
       const some = list.some(p => p.state === 'friend' && p.shares_with_me);
       const [items, wishes] = some ? await Promise.all([pages(() => db.rpc('friend_items').select(SLIM)), pages(() => db.rpc('friend_wishes').select('*'))]) : [[], []];
       if (mine !== run) return;
@@ -32,7 +33,7 @@ export function initFriends(app) {
         p.items = items.filter(i => i.friend_id === p.friend_id); p.wishes = wishes.filter(w => w.friend_id === p.friend_id);
         p.have = count(p.items);
       }
-      people = list; myName = profile[0]?.name || ''; ready = true; app.changed();
+      people = list; setProfile(profile[0]); ready = true; app.changed();
       if ($('friends').open) drawFriends();
       if (open) { open = sharing().find(p => p.friend_id === open.friend_id) || null; open ? await loadOpen() : $('friend').close(); }
     } catch (e) {
@@ -126,6 +127,7 @@ export function initFriends(app) {
   }
 
   // --- Fenster „Freunde“ ---
+  const drawList = () => { if ($('friends').open) drawFriends(); };
   function openFriends() {
     $('account-dialog').close(); $('friends-error').textContent = ''; $('friend-email').value = ''; $('friends').querySelector('details').open = !people.length;
     drawFriends(true); $('friends').showModal(); $('friends').scrollTop = 0; load();
@@ -133,7 +135,7 @@ export function initFriends(app) {
   $('friends-open').onclick = $('friend-ask').onclick = openFriends;
 
   function drawFriends(first = false) {
-    if (first || !$('friend-name').value) $('friend-name').value = myName;
+    if (first || !$('friend-name').value) $('friend-name').value = app.profile.name;
     $('friends-list').replaceChildren(...['incoming', 'friend', 'outgoing'].flatMap(s => people.filter(p => p.state === s)).map(p => {
       const box = el('section', 'friend-box'), id = p.friend_id;
       if (p.state === 'incoming') box.append(el('p', '', el('b', '', p.name), ` (${p.email}) möchte mit dir befreundet sein.`),
@@ -148,12 +150,16 @@ export function initFriends(app) {
           if (!gone.dataset.armed) { gone.dataset.armed = '1'; gone.textContent = 'Wirklich beenden? Danach seht ihr eure Karten nicht mehr.'; return; }
           act(() => app.db.rpc('friend_remove', { p_friend: id }), 'Freundschaft beendet');
         });
-        box.append(el('h2', '', p.name), el('p', 'quiet', p.items ? `Teilt ${cards(sum(p.items, i => i.quantity))} mit dir.` : `${p.name} hat dir die eigene Sammlung noch nicht freigegeben.`),
-          ...(p.items ? [button('Karten und Tausch ansehen', '', () => openFriend(p, 'trade'))] : []),
+        box.append(el('div', 'person', portrait(p), el('div', '', el('h2', '', p.name), el('p', 'quiet', p.items ? `Teilt ${cards(sum(p.items, i => i.quantity))} mit dir` : 'Teilt die eigene Sammlung noch nicht mit dir'))),
+          ...(p.items ? [button('Karten und Tausch ansehen', 'primary', () => openFriend(p, 'trade'))] : []),
           el('label', 'variant', c, el('span', '', `Meine Sammlung für ${p.name} freigeben`)), gone);
       }
       return box;
-    }));
+    })); drawMe();
+  }
+  function drawMe() {
+    const b = button('', 'person', () => { $('friends').close(); app.profile.open(); });
+    b.append(portrait(app.profile.self()), el('b', '', app.profile.name || 'Noch ohne Namen'), el('span', 'link', 'Ändern')); $('friends-me').replaceChildren(b);
   }
   async function act(run, done) {
     const controls = $('friends').querySelectorAll('.friend-box button, .friend-box input, #friend-form button');
@@ -169,8 +175,8 @@ export function initFriends(app) {
   async function saveName() {
     const name = $('friend-name').value.trim();
     if (!name) { $('friends-error').textContent = 'Trage zuerst deinen Namen ein, damit dein Freund dich erkennt.'; $('friends').querySelector('details').open = true; $('friend-name').focus(); return false; }
-    if (name === myName) return true;
-    try { check(await app.db.from('profiles').upsert({ user_id: app.userId(), name })); myName = name; return true; }
+    if (name === app.profile.name) return true;
+    try { await app.profile.save({ name }); return true; }
     catch (e) { $('friends-error').textContent = app.message(e); return false; }
   }
   $('friend-name').onchange = async () => { if ($('friend-name').value.trim() && $('friend-name').value.trim() !== myName && await saveName()) app.toast('Name gespeichert'); };
@@ -191,10 +197,10 @@ export function initFriends(app) {
   // Wird mit jeder Zeichnung der Sammlung aufgerufen.
   function draw(scope) {
     const asking = people.filter(p => p.state === 'incoming');
-    $('friends-open').hidden = !ready; $('friends-open').textContent = asking.length ? `Freunde (${asking.length} ${asking.length === 1 ? 'Anfrage' : 'Anfragen'})` : 'Freunde';
+    $('friends-open').hidden = !ready; $('friends-state').textContent = asking.length ? `${asking.length} ${asking.length === 1 ? 'Anfrage' : 'Anfragen'}` : friends().map(p => p.name).join(', ');
     $('friend-ask').hidden = !asking.length;
     $('friend-ask').textContent = asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;
     drawTrades(scope); drawFriend();
   }
-  return { load, reset, draw, mark, describe, sharing, cards: full, has: (p, c) => p.have.has(key(c)) };
+  return { load, reset, draw, drawList, mark, describe, sharing, cards: full, has: (p, c) => p.have.has(key(c)) };
 }

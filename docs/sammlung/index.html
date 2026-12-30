@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <main id="login" hidden>
@@ -34,14 +34,14 @@
         <span id="worth">–</span>
         <span id="worth-change"></span>
         <span id="spark" aria-hidden="true"></span>
+        <span id="value-more" class="quiet" aria-hidden="true">Verlauf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
       </button>
-      <button id="account" type="button" aria-label="Konto und Sicherung"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></button>
-    </header>
+      </header>
     <div id="update" class="notice" role="status" hidden><p>Eine neue Version der App ist da.</p><button type="button">Jetzt laden</button></div>
     <div id="offline" class="notice" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
     <button id="friend-ask" type="button" aria-haspopup="dialog" hidden></button>
-    <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
-      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button><button type="button" data-scope="decks">Decks</button>
+    <div id="scopes" class="lines" role="group" aria-label="Ansicht" hidden>
+      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
     <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
     <div id="tools">
@@ -60,7 +60,6 @@
     <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
     <div id="binders" hidden></div>
     <div id="folders" hidden></div>
-    <div id="decks" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
@@ -72,10 +71,9 @@
   </main>
 
   <main id="view-search" hidden>
-    <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
-    <div class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <header class="top"><h1 id="search-title">Suchen</h1><button type="button" class="pool-open" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button><button id="set-back" class="plain" hidden>Alle Sets</button></header>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
-    <div id="set-mode" class="segments" role="group" aria-label="Fortschritt zählen"><button type="button" data-mode="cards">Karten</button><button type="button" data-mode="master">Master-Set</button></div>
+    <div id="set-mode"><span class="quiet"></span><button type="button" class="plain"></button></div>
     <div id="have" role="group" aria-label="Karten im Set" hidden>
       <button type="button" class="chip" data-have="">Alle</button>
       <button type="button" class="chip" data-have="have">Habe ich</button>
@@ -90,10 +88,35 @@
     <div id="sets"></div>
   </main>
 
-  <nav id="tabs">
+  <main id="view-decks" hidden>
+    <header class="top"><h1>Decks</h1></header>
+    <div id="decks"></div>
+  </main>
+
+  <main id="view-profile" hidden>
+    <button id="profile-edit" type="button" aria-haspopup="dialog" aria-label="Name und Bild ändern"><span id="profile-portrait"></span><span id="profile-camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span></button>
+    <h1 id="profile-name"></h1>
+    <div class="menu">
+      <button id="friends-open" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18.2 14.4a6.5 6.5 0 0 1 3.3 5.6"/></svg><span class="name">Freunde</span><span class="sub" id="friends-state"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="share-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span class="name">Sammlung per Link zeigen</span><span class="sub" id="share-state"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="menu">
+      <button id="alarm-open" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20.5h4"/></svg><span class="name">Preisalarm</span><span class="sub" id="alarm-on"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="backup-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V15"/></svg><span class="name">Import und Backup</span><span class="sub"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="menu">
+      <button id="account" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l3 3"/></svg><span class="name">Konto und Passwort</span><span class="sub"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="versions-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="name">Was ist neu?</span><span class="sub" id="version-now"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <button id="logout" class="danger">Abmelden</button>
+  </main>
+
+  <nav id="tabs" aria-label="Hauptmenü">
     <button data-tab="collection" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3.5" width="11" height="15" rx="2"/><path d="M5 7v11.5a2 2 0 0 0 2 2h8"/></svg>Sammlung</button>
+    <button data-tab="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.8-9 4.8-9-4.8zM3 12.2l9 4.8 9-4.8M3 16.4l9 4.8 9-4.8"/></svg>Decks</button>
     <button id="scan-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>Scannen</button>
     <button data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Suchen</button>
+    <button data-tab="profile"><span id="tab-portrait"></span>Profil</button>
   </nav>
   <div id="pick-bar" role="group" aria-label="Auswahl" hidden>
     <span id="pick-count" role="status"></span>
@@ -105,16 +128,27 @@
 
 <dialog id="scan" aria-label="Karte scannen">
   <video id="scan-video" playsinline muted autoplay></video>
-  <div id="scan-frame" aria-hidden="true"></div>
-  <div class="segments langs" role="group" aria-label="Sprache der Karte"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
-  <p id="scan-hint" role="status"></p>
-  <div id="scan-mode" class="segments" role="group" aria-label="Was möchtest du scannen?"><button type="button" data-mode="card">Karte</button><button type="button" data-mode="series">Serie</button><button type="button" data-mode="page">Binderseite</button></div>
-  <button type="button" id="scan-review" hidden></button>
-  <span id="scan-count" role="status"></span>
-  <div id="scan-bar">
-    <button type="button" id="scan-done">Fertig</button>
-    <button type="button" id="scan-shot" aria-label="Karte scannen"></button>
-    <label id="scan-photo">Foto<input id="scan-file" type="file" accept="image/*"></label>
+  <div id="scan-view">
+    <header><button type="button" class="pool-open" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button><span id="scan-count" role="status"></span></header>
+    <div id="scan-room"><div id="scan-frame" aria-hidden="true"></div></div>
+    <p id="scan-hint" role="status"></p>
+    <button type="button" id="scan-review" hidden></button>
+    <div id="scan-mode" role="group" aria-label="Was möchtest du scannen?"><button type="button" data-mode="card">Karte</button><button type="button" data-mode="series">Serie</button><button type="button" data-mode="page">Binderseite</button></div>
+    <div id="scan-bar">
+      <button type="button" id="scan-done">Fertig</button>
+      <button type="button" id="scan-shot" aria-label="Karte scannen"></button>
+      <label id="scan-photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14.5" rx="2.5"/><circle cx="8.5" cy="10.5" r="1.7"/><path d="m4 18 5.5-4.5 3 2.3 3.5-3.3 5 4.5"/></svg>Foto<input id="scan-file" type="file" accept="image/*"></label>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="pool" aria-labelledby="pool-title">
+  <div class="stack">
+    <header class="top"><h2 id="pool-title">Welche Karten?</h2></header>
+    <div id="pool-games"></div>
+    <p class="quiet">Sprache der Karten</p>
+    <div id="pool-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <button type="button" data-close>Fertig</button>
   </div>
 </dialog>
 
@@ -341,21 +375,29 @@
 </dialog>
 
 <dialog id="account-dialog" aria-labelledby="account-title">
-  <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
-  <p>Angemeldet als <b id="who"></b></p>
-  <button id="alarm-open" type="button" hidden>Preisalarm</button>
-  <button id="friends-open" type="button" hidden>Freunde</button>
-  <button id="share-open" type="button">Sammlung per Link zeigen</button>
-  <button id="backup-open">Sicherung und Import</button>
-  <details id="password-box"><summary>Passwort ändern</summary>
+  <div class="stack">
+    <header class="top"><h2 id="account-title">Konto und Passwort</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p>Angemeldet als <b id="who"></b></p>
     <form id="password-form">
       <label>Neues Passwort<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
       <button>Passwort ändern</button>
       <p id="password-note" role="status"></p>
     </form>
-  </details>
-  <button id="versions-open" class="plain"></button>
-  <button id="logout" class="danger">Abmelden</button>
+  </div>
+</dialog>
+
+<dialog id="portrait" aria-labelledby="portrait-title">
+  <form id="portrait-form" class="stack">
+    <header class="top"><h2 id="portrait-title">Name und Bild</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="portrait-shown"><span id="portrait-now"></span><canvas id="portrait-canvas" width="192" height="192" role="img" aria-label="Vorschau deines Bildes" hidden></canvas></div>
+    <label id="portrait-crop" hidden>Zum Verschieben am Bild ziehen<input id="portrait-zoom" type="range" min="1" max="4" step="0.02" value="1" aria-label="Bild vergrößern"></label>
+    <label id="portrait-pick" class="filepick">Foto auswählen<input id="portrait-file" type="file" accept="image/*"></label>
+    <div id="portrait-from-cards" class="stack tight"><span class="quiet">Oder ein Motiv aus deiner Sammlung</span><div id="portrait-motifs" role="group" aria-label="Motive"></div></div>
+    <button id="portrait-clear" type="button">Nur Anfangsbuchstabe</button>
+    <label>Dein Name, wie ihn Freunde sehen<input id="portrait-name" type="text" maxlength="40" autocomplete="given-name"></label>
+    <p class="quiet">Dein Bild sehen nur du und bestätigte Freunde.</p>
+    <div class="bar"><p class="error" id="portrait-error" role="alert"></p><button id="portrait-save" class="primary">Speichern</button></div>
+  </form>
 </dialog>
 
 <dialog id="alarm" aria-labelledby="alarm-title">
@@ -387,6 +429,8 @@
         <button id="friend-ask-only" type="button">Nur anfragen</button>
       </form>
     </details>
+    <h3>So sehen dich deine Freunde</h3>
+    <div id="friends-me"></div>
     <p class="quiet">Wem du deine Sammlung freigibst, der sieht deine Karten mit Anzahl, Zustand und Sprache, deine Tauschliste und deine Wünsche. Kaufpreise, Notizen, Ordner und Wunschpreise bleiben bei dir. Du kannst die Freigabe jederzeit zurücknehmen.</p>
   </div>
 </dialog>
@@ -468,7 +512,7 @@
 
 <dialog id="backup" aria-labelledby="backup-title">
   <div class="stack">
-    <header class="top"><h2 id="backup-title">Sicherung und Import</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <header class="top"><h2 id="backup-title">Import und Backup</h2><button type="button" class="plain" data-close>Schließen</button></header>
     <h3>Sichern</h3>
     <p>Die Datei enthält Karten, Ordner, Decks, Wunsch- und Tauschliste. Bewahre sie außerhalb der App auf, zum Beispiel in iCloud.</p>
     <button id="backup-save" class="primary">Sicherung speichern</button>
@@ -508,6 +552,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

@@ -13,11 +13,11 @@ export function initScan(tools) {
   const ready = () => HINTS[mode];
   const controls = () => {
     for (const b of $('scan-mode').children) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = busy; }
-    $('scan-shot').setAttribute('aria-label', mode === 'page' ? 'Binderseite scannen' : 'Karte scannen'); dialog.classList.toggle('whole', mode === 'page'); $('scan-file').multiple = mode === 'series';
+    $('scan-shot').setAttribute('aria-label', mode === 'page' ? 'Binderseite scannen' : 'Karte scannen'); dialog.classList.toggle('whole', mode === 'page'); dialog.classList.toggle('series', mode === 'series'); $('scan-file').multiple = mode === 'series';
     const full = mode === 'series' && page?.waiting >= 6;                      // Bilder brauchen Speicher, bei Rückstand kurz warten
     $('scan-shot').disabled = busy || !scanner || !video.srcObject || full;
     $('scan-file').disabled = busy || !scanner;
-    const n = mode === 'series' && page?.series || 0; $('scan-review').hidden = !n; $('scan-review').textContent = `${tools.cards(n)} prüfen`; for (const b of dialog.querySelectorAll('.games button, .langs button')) b.disabled = busy; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
+    const n = mode === 'series' && page?.series || 0; $('scan-review').hidden = !n; $('scan-review').textContent = `${tools.cards(n)} prüfen`; for (const b of dialog.querySelectorAll('.pool-open')) b.disabled = busy; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
   };
   // Während eine Seite noch erkannt wird, darf die Auswahl die Sprache des Scanners nicht verstellen.
   const within = (scanner, lang, work) => { const before = scanner.lang; scanner.setLang(lang); try { return work(); } finally { scanner.setLang(before); } };

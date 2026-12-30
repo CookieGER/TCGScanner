@@ -9,7 +9,7 @@ export function initShare(app) {
   const fields = () => $('share').querySelectorAll('input:not([readonly]), .act');
 
   function draw() {
-    $('share-off').hidden = !!link; $('share-on').hidden = !link;
+    $('share-off').hidden = !!link; $('share-on').hidden = !link; state(link);
     if (link) { $('share-url').value = address(); $('share-view').href = address(); }
   }
   function fill() { $('share-name').value = link.name || ''; $('share-prices').checked = link.show_prices; $('share-wishes').checked = link.show_wishes; }
@@ -56,6 +56,13 @@ export function initShare(app) {
       link = null; $('share-remove').textContent = 'Link abschalten'; $('share-remove').dataset.armed = ''; draw(); app.toast('Link abgeschaltet');
     });
   };
+  // Zeigt in der Profilansicht, ob gerade ein Link aktiv ist.
+  const state = on => { $('share-state').textContent = on ? 'An' : 'Aus'; };
+  async function peek() {
+    $('share-state').textContent = '';
+    try { state(app.check(await table().select('token')).length); } catch { /* ohne Netz bleibt es leer */ }
+  }
   $('share-open').onclick = open;
   $('share').addEventListener('close', () => { run++; });
+  return { peek };
 }

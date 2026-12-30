@@ -1,6 +1,12 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.20', date: '2026-12-30', title: 'Neue Leisten, Profil und Profilbild', news: [
+    'Unten gibt es jetzt fünf Punkte: Sammlung, Decks, Scannen, Suchen und Profil. Oben in der Sammlung stehen Karten, Ordner, Wünsche und Tausch.',
+    'Unter „Profil“ liegen Freunde, Link zur Sammlung, Preisalarm, Import und Backup, Konto und diese Übersicht.',
+    'Profilbild aus einem Foto oder einem Motiv deiner Karten. Es erscheint in der Freundesliste, sichtbar nur für dich und bestätigte Freunde.',
+    'Aufgeräumter Scanner: Spiel und Sprache stecken in einem Knopf, der Hinweis liegt nicht mehr auf dem Rahmen. Denselben Knopf gibt es unter „Suchen“.',
+    'Unter „Suchen“ lassen sich die Serien auf- und zuklappen, zum Beispiel Mega-Entwicklung oder Karmesin und Purpur. Anfangs ist nur die neueste offen.'] },
   { version: '1.19', date: '2026-12-30', title: 'Yu-Gi-Oh!', news: [
     'Yu-Gi-Oh! ist da: über 36.000 Drucke auf Deutsch und Englisch. Jede Seltenheit eines Drucks zählt als eigene Ausführung, die meisten mit Cardmarket-Preis. Setnamen und Bilder gibt es nur auf Englisch.',
     'Yu-Gi-Oh!-Karten scannen: Der Scanner erkennt das Motiv und liest Name und Nummer wie LOB-DE005. Die Seltenheit wählst du selbst.',
@@ -79,13 +85,13 @@ export const VERSIONS = [
 export function initVersions({ el, toast }) {
   const $ = id => document.getElementById(id), now = VERSIONS[0].version;
   const day = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-  $('versions-open').textContent = `Version ${now}, was ist neu?`;
+  $('version-now').textContent = `Version ${now}`;
   $('versions-open').onclick = () => {
     $('versions-list').replaceChildren(...VERSIONS.map(v => el('section', '', el('h3', '', `${v.version} ${v.title}`), el('p', 'quiet', day(v.date)), el('ul', '', ...v.news.map(n => el('li', '', n))))));
     $('versions').showModal(); $('versions').scrollTop = 0;
   };
   try {
     const before = localStorage.getItem('version'); localStorage.setItem('version', now);
-    if (before && before !== now) toast(`Neue Version ${now}. Was neu ist, steht im Konto.`);
+    if (before && before !== now) toast(`Neue Version ${now}. Was neu ist, steht unter „Profil“.`);
   } catch { /* privater Modus */ }
 }

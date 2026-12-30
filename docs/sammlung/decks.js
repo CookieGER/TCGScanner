@@ -50,8 +50,8 @@ export function initDecks(app) {
   function reset() { run++; edits++; decks = []; ready = false; openId = null; pending.clear(); undo = null; $('decks').replaceChildren(); }
 
   // --- Übersicht ---
-  function draw(scope) {
-    $('decks').hidden = scope !== 'decks'; if (scope === 'decks') drawList();
+  function draw() {
+    if (!$('view-decks').hidden) drawList();
     if ($('deck').open) drawDeck(); if ($('deck-pick').open) markPicked();
   }
   function drawList() {

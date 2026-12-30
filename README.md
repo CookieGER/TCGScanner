@@ -12,7 +12,11 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch
 ### Aufbau der Oberfläche
 
 - Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und Statistik.
-- Darunter wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
+- Die Leiste unten führt zu Sammlung, Decks, Suchen und Profil (`VIEWS` in `app.js`), der Scanner öffnet sich als Fenster darüber.
+- In der Sammlung wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
+- Spiel und Sprache stecken überall in einem Knopf (`.pool-open`), das Fenster `#pool` ändert beides für Suche und Scanner.
+- Unter „Suchen“ sind die Serien zugeklappt, bis auf die neueste. Was man auf- oder zuklappt, merkt sich das Gerät.
+- `profil.js` verwaltet Name und Profilbild. Das Bild wird auf dem Gerät auf 192 × 192 Punkte verkleinert und steht als JPEG in `profiles.avatar`.
 - Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.
 - Nach dem Speichern einer Karte lädt die App nur diesen Eintrag neu (`refreshOne`), nicht die ganze Sammlung.
 
@@ -25,7 +29,7 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch
 
 ### Versionen
 
-Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.js`. Die App zeigt die Historie im Konto.
+Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.js`. Die App zeigt die Historie im Profil.
 
 ### Sprachen
 
@@ -104,7 +108,7 @@ Yu-Gi-Oh!:
 
 ### Master-Sets
 
-In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
+In der Set-Ansicht zählt „Master-Sets zählen“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
 
 ### Set-Binder und Wantliste
 
@@ -146,6 +150,7 @@ In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Aus
 
 - Man fragt über die E-Mail-Adresse des Kontos an. Jede Seite entscheidet selbst, ob sie die eigene Sammlung freigibt, und kann das jederzeit zurücknehmen.
 - Die Zugriffsregeln der Sammlung bleiben „nur eigene Einträge“. Freunde lesen nur über die Funktionen `friend_items` und `friend_wishes`. Kaufpreis, Kaufdatum, Notiz, Ordner und Wunschpreis liefern sie nicht. Wer Sammlungsdaten um Persönliches erweitert, muss dort nichts tun, solange es privat bleiben soll.
+- Das Profilbild liefert `friend_list` nur bei einer beidseitig bestätigten Freundschaft, nicht bei offenen Anfragen.
 - Wer sehen darf, entscheidet allein `friends_sharing_with_me`.
 - Der Abgleich vergleicht Wunschlisten mit dem Bestand der anderen Seite und zeigt zusätzlich Tauschkarten, die drüben fehlen. Sprache und gewünschte Ausführung müssen passen.
 - Freundschaften und Freigaben stehen nicht in der Sicherung, sonst könnte ein alter Stand eine zurückgenommene Freigabe wiederherstellen.
