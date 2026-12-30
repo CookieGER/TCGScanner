@@ -211,7 +211,7 @@ export function initSetBinders(app) {
     get ready() { return ready; },
     // Aus der Set-Ansicht: vorhandenen Binder aufschlagen oder einen anlegen.
     openFor(set_id, lang, master) { const b = binders.find(b => b.set_id === set_id && b.lang === lang && b.master === master); b ? show(b.id) : create(set_id, lang, master); },
-    exportWishes(list) { 
+    exportWishes(list) {
       // Eine Wants-Liste gilt bei Cardmarket für ein Spiel.
       const by = Object.keys(GAMES).map(g => ({ label: GAMES[g].name, cards: list.filter(w => gameId(w.card_id) === g) })).filter(c => c.cards.length);
       wants.open('Für Cardmarket', by.length ? by : [{ label: '', cards: [] }], false);
