@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
+import { initScan } from './scan.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -132,7 +133,7 @@ function face(c, size = 'low') {
   return f;
 }
 function pocket(c, quantity, sub, price, onclick) {
-  const b = el('button', 'pocket', face(c), el('span', 'name', c.name), el('span', 'sub', sub), el('span', 'price', money(price)));
+  const b = el('button', 'pocket', face(c), el('span', 'name', c.name), el('span', 'sub', sub), ...(price === undefined ? [] : [el('span', 'price', money(price))]));
   b.type = 'button'; b.dataset.card = c.card_id; if (quantity) b.append(badge(quantity)); b.onclick = onclick; return b;
 }
 function badge(n) { const s = el('span', 'count', String(n)); s.setAttribute('aria-label', `${n} in der Sammlung`); return s; }
@@ -216,7 +217,7 @@ async function openCard(c, existing = null) {
   $('extra').open = !!(existing && (existing.purchase_price != null || existing.purchase_date || existing.note));
   $('save').textContent = existing ? 'Änderungen speichern' : 'Zur Sammlung hinzufügen'; $('save').disabled = true;
   $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen'; $('remove').dataset.armed = '';
-  $('card-error').textContent = ''; $('card-prices').replaceChildren(); $('variants').lastElementChild.replaceChildren();
+  $('card-other').hidden = true; $('card-error').textContent = ''; $('card-prices').replaceChildren(); $('variants').lastElementChild.replaceChildren();
   $('card').showModal(); $('card').scrollTop = 0;
   try {
     const [vs, ps] = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id)])).map(check);
@@ -273,7 +274,9 @@ $('card-form').onsubmit = async e => {
       : same ? await table.update({ quantity: same.quantity + quantity }).eq('id', same.id).select('id')
         : await table.insert(row).select('id'));
     if (!saved.length) throw new Error('Der Eintrag ist nicht mehr vorhanden.');
-    $('card').close(); toast(item ? 'Gespeichert' : `${quantity > 1 ? quantity + '× ' : ''}${card.name} hinzugefügt`);
+    $('card').close();
+    const text = item ? 'Gespeichert' : `${quantity > 1 ? quantity + '× ' : ''}${card.name} hinzugefügt`;
+    if (!scan.saved(text, quantity)) toast(text);
   } catch (err) { $('card-error').textContent = message(err); }
   $('save').disabled = false; await refresh();
 };
@@ -284,6 +287,11 @@ $('remove').onclick = async () => {
   catch (e) { $('card-error').textContent = message(e); }
   $('remove').disabled = false; await refresh();
 };
+// --- Scannen ------------------------------------------------------------------
+
+const scan = initScan({ openCard, pocket, el, ownedCount, numberOf });
+$('scan-open').onclick = $('empty-scan').onclick = scan.open;
+
 // Nach längerer Pause neu laden, damit Preise und Änderungen vom anderen Gerät ankommen.
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {

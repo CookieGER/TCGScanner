@@ -1,4 +1,5 @@
-import { Scanner, CARD_W, CARD_H, MARGIN } from './scanner.js?v=3';
+import { Scanner } from './scanner.js?v=3';
+import { startCamera, cameraLive, burst, fromFile } from './capture.js?v=1';
 
 const $ = id => document.getElementById(id), KEY = 'scanner-test-v2';
 const scanner = new Scanner();
@@ -18,40 +19,16 @@ try {
   $('status').textContent = 'Laden fehlgeschlagen. Bitte Seite neu laden. ' + e.message; $('go').textContent = 'Nicht bereit';
 }
 
-async function camera() {
-  $('video').srcObject?.getTracks().forEach(t => t.stop());
-  $('video').srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-  await $('video').play();
-}
 $('go').onclick = async () => {
   $('start').hidden = true; $('camera').hidden = false;
-  try { await camera(); } catch (e) {
+  try { await startCamera($('video')); } catch (e) {
     $('hint').textContent = e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt. Nutze unten „Foto“.' : 'Keine Kamera gefunden. Nutze unten „Foto“.';
     $('shot').disabled = true;
   }
 };
 document.addEventListener('visibilitychange', () => {
-  const live = $('video').srcObject?.getVideoTracks()[0]?.readyState === 'live';
-  if (!document.hidden && !$('camera').hidden && $('video').srcObject && !live) camera().catch(() => { $('hint').textContent = 'Kamera unterbrochen. Seite neu laden.'; });
+  if (!document.hidden && !$('camera').hidden && $('video').srcObject && !cameraLive($('video'))) startCamera($('video')).catch(() => { $('hint').textContent = 'Kamera unterbrochen. Seite neu laden.'; });
 });
-
-function blank() {
-  const c = document.createElement('canvas'); c.width = Math.round(CARD_W * (1 + 2 * MARGIN) * 1.5); c.height = Math.round((CARD_H + 2 * MARGIN * CARD_W) * 1.5);
-  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g];
-}
-function fromVideo() {
-  const v = $('video'), f = $('frame').getBoundingClientRect(), b = v.getBoundingClientRect();
-  const k = Math.max(b.width / v.videoWidth, b.height / v.videoHeight);        // object-fit: cover
-  const m = f.width * MARGIN, ox = (b.width - v.videoWidth * k) / 2, oy = (b.height - v.videoHeight * k) / 2;
-  const [c, g] = blank();
-  g.drawImage(v, (f.left - m - b.left - ox) / k, (f.top - m - b.top - oy) / k, (f.width + 2 * m) / k, (f.height + 2 * m) / k, 0, 0, c.width, c.height);
-  return c;
-}
-async function fromFile(file) {                                                // Karte füllt das Foto mittig
-  const i = await createImageBitmap(file), [c, g] = blank(), k = Math.min(i.width / c.width, i.height / c.height);
-  g.drawImage(i, (i.width - c.width * k) / 2, (i.height - c.height * k) / 2, c.width * k, c.height * k, 0, 0, c.width, c.height);
-  return c;
-}
 
 async function scan(get) {
   $('shot').disabled = true; $('hint').textContent = 'Kurz stillhalten …';
@@ -61,11 +38,7 @@ async function scan(get) {
   } catch (e) { console.error(e); $('hint').textContent = 'Das hat nicht geklappt. Bitte noch einmal.'; $('shot').disabled = !$('video').srcObject; return; }
   $('hint').textContent = 'Karte in den Rahmen legen'; $('shot').disabled = !$('video').srcObject;
 }
-$('shot').onclick = () => scan(async () => {
-  const frames = [];
-  for (let i = 0; i < 3; i++) { if (i) await new Promise(r => setTimeout(r, 180)); frames.push(fromVideo()); }
-  return frames;
-});
+$('shot').onclick = () => scan(() => burst($('video'), $('frame')));
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scan(async () => [await fromFile(f)]); };
 
 function show() {
