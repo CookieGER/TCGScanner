@@ -1,24 +1,25 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=12';
+import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
 import { initOrder } from './ordnung.js?v=14';
 import { initBackup } from './sicherung.js?v=10';
 import { initFriends } from './freunde.js?v=6';
-import { initDeal } from './tausch.js?v=6';
+import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=2';
+import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
 import { initVersions } from './versionen.js?v=23';
-import { initCalendar } from './kalender.js?v=6';
-import { initDecks } from './decks.js?v=7';
-import { initCounter } from './zaehler.js?v=1';
+import { initCalendar } from './kalender.js?v=7';
+import { initDecks } from './decks.js?v=8';
+import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
-import { initProfile, portrait } from './profil.js?v=3';
+import { initProfile, portrait } from './profil.js?v=4';
 import { initSetBinders } from './setbinder.js?v=7';
-import { initSealed } from './versiegelt.js?v=1';
+import { initSealed } from './versiegelt.js?v=2';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -598,6 +599,7 @@ async function openCard(c, existing = null, wish = null) {
     drawPrices(); $('save').disabled = $('wish-open').disabled = false;
   } catch (e) { if (card === c) $('card-error').textContent = message(e); }
 }
+initZoom($('card-image'), () => $('card-name').textContent);
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(face(c, 'high')); }

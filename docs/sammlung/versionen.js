@@ -6,6 +6,9 @@ export const VERSIONS = [
     'Jede Karte der Liste lässt sich einzeln bei Cardmarket öffnen, falls eine Zeile dort nicht erkannt wird.',
     'Bei Yu-Gi-Oh! kannst du jetzt auch einen bestimmten Druck auswählen.',
     '„Teilen“ in Wunsch- und Tauschliste heißt jetzt „Als Text teilen“. Dieser Text ist zum Verschicken, nicht für Cardmarket.'] },
+  { version: '1.25', date: '2026-12-30', title: 'Kartenbilder vergrößern', news: [
+    'Tippe in einer geöffneten Karte auf das Bild, dann erscheint es groß. Noch einmal tippen bringt es zurück.',
+    'Das geht überall, wo sich eine Karte öffnen lässt, auch in Sammlungen, die du per Link teilst.'] },
   { version: '1.24', date: '2026-12-30', title: 'Versiegelte Produkte', news: [
     'Displays, Booster, Top-Trainer-Boxen, Tins, Decks und Blister gehören jetzt in die Sammlung, für alle vier Spiele. Du findest sie unter „Suchen“ und dort „Versiegelt“.',
     'Dein Bestand steht in der Sammlung unter „Versiegelt“ und zählt zum Gesamtwert, zur Preiskurve und zur Statistik. Auch die Sicherung enthält ihn.',

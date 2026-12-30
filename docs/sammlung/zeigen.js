@@ -3,6 +3,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { FINISH, numberOf, pictureUrl } from './spiele.js?v=6';
 import { initSheets } from './fenster.js?v=1';
+import { initZoom } from './gross.js?v=1';
 
 const $ = id => document.getElementById(id);
 const CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -105,6 +106,6 @@ $('filter').onkeydown = e => { if (e.key === 'Enter') $('filter').blur(); };
 $('sort').onchange = draw; $('again').onclick = load;
 $('card-close').onclick = () => $('card').close();
 $('card').addEventListener('click', e => { if (e.target === $('card') && e.clientY < $('card').getBoundingClientRect().top) $('card').close(); });
-initSheets();
+initSheets(); initZoom($('shown-image'), () => $('card-name').textContent);
 addEventListener('hashchange', load);
 load();
