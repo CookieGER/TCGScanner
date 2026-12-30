@@ -1,16 +1,24 @@
 // Scannen in der Sammlung: Kamera, Treffer, dann das normale Kartenfenster zum Hinzufügen.
 const $ = id => document.getElementById(id);
-const HINT = 'Karte in den Rahmen legen';
+const HINTS = { card: 'Karte in den Rahmen legen', page: 'Ganze Seite in den Rahmen nehmen' };
 
+// Entweder eine Karte nach der anderen oder eine ganze Binderseite (seite.js).
 // tools: openCard(karte), pocket(karte, anzahl, unterzeile, preis, onclick), el, ownedCount(id, sprache), numberOf(karte), language()
-export function initScan({ openCard, pocket, el, ownedCount, numberOf, language }) {
-  let capture, scanner, loading, results = [], run = 0, busy = false, added = 0;
+export function initScan(tools) {
+  const { openCard, pocket, el, ownedCount, numberOf, language } = tools;
+  let capture, scanner, loading, results = [], run = 0, busy = false, added = 0, whole = false, page, choosing = null;
   const video = $('scan-video'), dialog = $('scan'), hint = t => { $('scan-hint').textContent = t; };
+  const ready = () => HINTS[whole ? 'page' : 'card'];
   const controls = () => {
+    for (const b of $('scan-mode').children) { b.setAttribute('aria-pressed', String((b.dataset.mode === 'page') === whole)); b.disabled = busy; }
+    $('scan-shot').setAttribute('aria-label', whole ? 'Binderseite scannen' : 'Karte scannen'); dialog.classList.toggle('whole', whole);
     $('scan-shot').disabled = busy || !scanner || !video.srcObject;
     $('scan-file').disabled = busy || !scanner; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
   };
-  const toCard = (r, lang = r.lang || scanner.lang) => {
+  // Während eine Seite noch erkannt wird, darf die Auswahl die Sprache des Scanners nicht verstellen.
+  const within = (lang, work) => { const before = scanner.lang; scanner.setLang(lang); try { return work(); } finally { scanner.setLang(before); } };
+  const toCard = r => within(r.pool || scanner.lang, () => describe(r));
+  const describe = (r, lang = r.lang || scanner.lang) => {
     const card = scanner.inLang(r.card, lang) || r.card, set = scanner.pools[lang].sets[card.s];
     return {
       card_id: card.id, lang, name: card.n, other_names: card.t, number: card.l,
@@ -22,15 +30,15 @@ export function initScan({ openCard, pocket, el, ownedCount, numberOf, language 
   // Etwa 40 MB beim ersten Mal, deshalb erst laden, wenn jemand scannen will.
   function load() {
     return loading ||= (async () => {
-      const { Scanner } = await import('../scanner.js?v=4'), s = new Scanner();
+      const { Scanner } = await import('../scanner.js?v=5'), s = new Scanner();
       await s.init(t => hint(`${t} …`)); scanner = s;
     })().catch(e => { loading = null; throw e; });
   }
 
   async function camera() {
-    const mine = run; capture ||= await import('../capture.js?v=2');
+    const mine = run; capture ||= await import('../capture.js?v=3');
     if (mine !== run) return;
-    try { await capture.startCamera(video, () => mine === run); return ''; } catch (e) {
+    try { await capture.startCamera(video, () => mine === run, whole); return ''; } catch (e) {
       if (mine !== run) return;
       capture.stopCamera(video);
       return e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt. Nutze unten „Foto“.' : 'Keine Kamera gefunden. Nutze unten „Foto“.';
@@ -39,16 +47,33 @@ export function initScan({ openCard, pocket, el, ownedCount, numberOf, language 
 
   async function open() {
     const mine = ++run; busy = false; added = 0; results = []; count(); controls();
-    dialog.showModal(); hint(scanner ? HINT : 'Scanner wird geladen …');
+    dialog.showModal(); hint(scanner ? ready() : 'Scanner wird geladen …');
     try {
       const [problem] = await Promise.all([camera().finally(controls), load()]);
-      if (mine === run) hint(problem || HINT);
+      if (mine === run) hint(problem || ready());
     } catch (e) { console.error(e); if (mine === run) hint('Der Scanner konnte nicht geladen werden. Prüfe dein Internet und öffne ihn noch einmal.'); }
     if (mine === run) controls();
   }
-  dialog.addEventListener('close', () => { run++; busy = false; capture?.stopCamera(video); });
+  dialog.addEventListener('close', () => { run++; busy = false; page?.stop(); capture?.stopCamera(video); });
   const count = () => { $('scan-count').textContent = added ? `${added} neu` : ''; };
 
+  // Karte oder ganze Seite. Die Seite braucht ein feineres Kamerabild, deshalb startet die Kamera neu.
+  $('scan-mode').onclick = async e => {
+    const next = e.target.closest('[data-mode]')?.dataset.mode; if (!next || busy || whole === (next === 'page')) return;
+    whole = next === 'page'; const mine = ++run; if (scanner) hint(ready()); controls();
+    const problem = await camera(); if (mine !== run) return;
+    hint(problem || (scanner ? ready() : 'Scanner wird geladen …')); controls();
+    if (!scanner) load().then(() => { if (mine === run) { hint(problem || ready()); controls(); } }).catch(() => { if (mine === run) hint('Der Scanner konnte nicht geladen werden. Prüfe dein Internet und öffne ihn noch einmal.'); });
+  };
+  async function scanPage(get) {
+    const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
+    try {
+      page ||= (await import('./seite.js?v=1')).initPage(tools, { toCard, choose, hint, saved });
+      const found = await page.open(scanner, get, () => mine === run); if (mine !== run) return;
+      hint(found ? ready() : 'Keine Karten gefunden. Geh näher heran und achte auf Spiegelungen.');
+    } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
+    if (mine === run) { busy = false; controls(); }
+  }
   async function scan(get) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
@@ -56,23 +81,36 @@ export function initScan({ openCard, pocket, el, ownedCount, numberOf, language 
       hint('Karte wird erkannt …'); await new Promise(r => setTimeout(r, 30));
       scanner.setLang(language());
       const found = await scanner.identify(frames); if (mine !== run) return;
-      results = found.results; results[0].lang = found.lang; hint(HINT);
+      results = found.results; results[0].lang = found.lang; hint(ready());
       results[0].sure ? pick(results[0]) : showHits();
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; controls(); }
   }
-  $('scan-shot').onclick = () => scan(() => capture.burst(video, $('scan-frame')));
-  $('scan-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scan(async () => [await capture.fromFile(f)]); };
+  $('scan-shot').onclick = () => whole ? scanPage(() => capture.pageFromVideo(video, $('scan-frame'))) : scan(() => capture.burst(video, $('scan-frame')));
+  $('scan-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) whole ? scanPage(() => createImageBitmap(f)) : scan(async () => [await capture.fromFile(f)]); };
 
   const pick = r => { openCard(toCard(r)); $('card-other').hidden = false; };
-  const tile = r => { const c = toCard(r); return pocket(c, ownedCount(c.card_id, c.lang), `${numberOf(c)} ${c.set_name}`, undefined, () => pick(r)); };
+  const tile = r => {
+    const c = toCard(r), b = pocket(c, ownedCount(c.card_id, c.lang), `${numberOf(c)} ${c.set_name}`, undefined, () => { if (!choosing) return pick(r); const done = choosing.pick; $('hits').close(); done(r); });
+    if (choosing?.chosen?.card_id === c.card_id && choosing.chosen.lang === c.lang) b.setAttribute('aria-pressed', 'true');
+    return b;
+  };
+  // Auswahl für eine Karte einer Binderseite, daneben ihr Foto.
+  function choose(slot) {
+    choosing = slot; results = slot.results; const photo = $('hits-photo');
+    photo.replaceChildren(...(slot.picture ? [slot.picture] : [])); $('hits-drop').textContent = slot.off ? 'Doch übernehmen' : 'Weglassen'; showHits();
+  }
+  $('hits-drop').onclick = () => { const drop = choosing?.drop; $('hits').close(); drop?.(); };
+  $('hits').addEventListener('close', () => { choosing = null; });
   function showHits() {
+    $('hits-slot').hidden = !choosing; $('hits-close').textContent = choosing ? 'Zurück' : 'Neu scannen';
     $('hits-query').value = ''; $('hits-note').textContent = ''; $('hits-list').replaceChildren(...results.map(tile));
     if (!$('hits').open) $('hits').showModal();
     $('hits').scrollTop = 0;
   }
   $('hits-query').oninput = () => {
-    const q = $('hits-query').value.trim(), list = q ? scanner.search(q) : results;
+    const q = $('hits-query').value.trim(); const lang = language();
+    const list = q ? within(lang, () => scanner.search(q)).map(r => ({ ...r, pool: lang, lang })) : results;
     $('hits-list').replaceChildren(...list.map(tile));
     $('hits-note').textContent = list.length ? '' : 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.';
   };
@@ -85,12 +123,10 @@ export function initScan({ openCard, pocket, el, ownedCount, numberOf, language 
     const mine = run, problem = await camera(); if (mine === run) { if (problem) hint(problem); controls(); }
   });
 
-  return {
-    open,
-    // Nach dem Speichern zurück zur Kamera. Liefert false, wenn gerade nicht gescannt wird.
-    saved(text, quantity) {
-      if (!dialog.open) return false;
-      $('hits').close(); added += quantity; count(); hint(`${text}. Nächste Karte?`); return true;
-    },
-  };
+  // Nach dem Speichern zurück zur Kamera. Liefert false, wenn gerade nicht gescannt wird.
+  function saved(text, quantity) {
+    if (!dialog.open) return false;
+    $('hits').close(); added += quantity; count(); hint(`${text}. Nächste ${whole ? 'Seite' : 'Karte'}?`); return true;
+  }
+  return { open, saved };
 }
