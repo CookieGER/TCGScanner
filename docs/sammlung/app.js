@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
-import { initOrder } from './ordnung.js?v=14';
+import { initOrder } from './ordnung.js?v=15';
 import { initBackup } from './sicherung.js?v=11';
 import { initFriends } from './freunde.js?v=8';
 import { initDeal } from './tausch.js?v=7';
@@ -11,14 +11,14 @@ import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=27';
+import { initVersions } from './versionen.js?v=28';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=4';
-import { initSetBinders } from './setbinder.js?v=8';
+import { initSetBinders } from './setbinder.js?v=9';
 import { initSealed } from './versiegelt.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -586,6 +586,7 @@ async function openCard(c, existing = null, wish = null) {
   $('purchase-price').value = existing?.purchase_price != null ? (existing.purchase_price / 100).toFixed(2).replace('.', ',') : '';
   $('purchase-date').value = existing?.purchase_date ?? ''; $('note').value = existing?.note ?? '';
   $('extra').open = !!(existing && (existing.purchase_price != null || existing.purchase_date || existing.note));
+  drawExtra();
   $('save').textContent = existing ? 'Speichern' : 'Hinzufügen'; $('save').disabled = true;
   $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen'; $('remove').dataset.armed = '';
   order.fillCard(existing); $('card-history').open = !!existing;
@@ -636,6 +637,13 @@ function drawPrices() {
   $('card-prices').replaceChildren(...rows.flatMap(([a, b, cls]) => [el('dt', '', a), el('dd', cls || '', b)]));
   trend.card(card, chosenVariant());
 }
+
+// Zugeklappt nennt die Zeile „Kaufpreis und Notiz“, was schon eingetragen ist.
+function drawExtra() {
+  const price = cents($('purchase-price').value);
+  $('extra-state').textContent = [price > 0 && money(price), $('note').value.trim() && 'Notiz'].filter(Boolean).join(', ');
+}
+$('purchase-price').oninput = $('note').oninput = drawExtra;
 
 const step = d => { $('quantity').value = Math.max(1, (parseInt($('quantity').value, 10) || 0) + d); };
 $('minus').onclick = () => step(-1); $('plus').onclick = () => step(1);
