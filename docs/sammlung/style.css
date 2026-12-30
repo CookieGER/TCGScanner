@@ -48,6 +48,20 @@ select{-webkit-appearance:none;appearance:none;text-overflow:ellipsis;padding-ri
 .set progress{grid-column:1/-1;width:100%;height:4px;appearance:none;-webkit-appearance:none;border:0;background:var(--raised);border-radius:2px}
 .set progress::-webkit-progress-bar{background:var(--raised);border-radius:2px}.set progress::-webkit-progress-value{background:var(--accent);border-radius:2px}.set progress::-moz-progress-bar{background:var(--accent)}
 
+/* Ansichten, Auswahl und Ordner */
+#scopes{display:flex;gap:8px;overflow-x:auto;margin-inline:calc(var(--edge)*-1);padding:3px var(--edge);scrollbar-width:none}#scopes::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:8px 16px;border-radius:22px;background:var(--pocket);font-size:16px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}.chip.add{background:none;color:var(--accent)}
+#have{display:flex;gap:8px}#scope-actions{display:flex;flex-wrap:wrap;gap:0 24px;margin-block:-6px}
+.pocket[aria-pressed]{opacity:.6}.pocket[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px var(--accent)}
+.pocket.missing .face{opacity:.4}
+.target{color:var(--quiet)}.target.met{color:var(--accent);font-weight:600}
+.stack,#card-folders{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}#card-folders{gap:6px;margin-bottom:12px}
+h3{font:600 15px/1.3 var(--display);color:var(--quiet);margin:6px 0 0}
+.variant input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
+#pick-bar{position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;background:var(--cover);border-top:1px solid #33446c;padding:6px var(--edge) max(6px,env(safe-area-inset-bottom));font-size:15px}
+#pick-bar button{width:auto;padding-inline:12px}
+
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;gap:4px;background:var(--cover);border-top:1px solid #33446c;padding:6px var(--edge) max(6px,env(safe-area-inset-bottom))}
 #tabs button{background:none;color:var(--quiet);font-weight:600}#tabs [aria-current]{color:var(--accent)}
 #tabs #scan-open{background:var(--accent);color:var(--on-accent);padding-inline:22px}

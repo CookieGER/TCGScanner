@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main id="login" hidden>
@@ -32,6 +32,7 @@
       <div><h1 id="worth">–</h1><p id="worth-note" class="quiet"></p></div>
       <button id="account" class="plain">Konto</button>
     </header>
+    <div id="scopes" role="group" aria-label="Ansicht" hidden></div>
     <div id="tools">
       <input id="filter" type="search" placeholder="In der Sammlung suchen" aria-label="In der Sammlung suchen" autocomplete="off">
       <div class="row">
@@ -42,10 +43,26 @@
           <option value="set">Set und Nummer</option>
           <option value="dex">Pokédex-Nummer</option>
         </select>
+        <button id="filter-open" type="button" aria-expanded="false" aria-controls="filters">Filter</button>
+      </div>
+      <div id="filters" class="row" hidden>
         <select id="set-filter" aria-label="Nach Set filtern"></select>
+        <select id="rarity-filter" aria-label="Nach Seltenheit filtern"></select>
+        <select id="show-filter" aria-label="Einträge eingrenzen">
+          <option value="">Alles zeigen</option>
+          <option value="double">Nur doppelte</option>
+          <option value="loose">Ohne Ordner</option>
+          <option value="unpriced">Ohne Preis</option>
+        </select>
       </div>
     </div>
     <p id="filtered" class="quiet" role="status"></p>
+    <div id="scope-actions" hidden>
+      <button id="pick" class="plain" hidden>Auswählen</button>
+      <button id="scope-share" class="plain" hidden>Liste teilen</button>
+      <button id="scope-edit" class="plain" hidden>Ordner bearbeiten</button>
+    </div>
+    <p id="scope-empty" class="quiet" hidden></p>
     <div id="binder"></div>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
@@ -58,6 +75,11 @@
   <main id="view-search" hidden>
     <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <div id="have" role="group" aria-label="Karten im Set" hidden>
+      <button type="button" class="chip" data-have="">Alle</button>
+      <button type="button" class="chip" data-have="have">Habe ich</button>
+      <button type="button" class="chip" data-have="missing">Fehlt</button>
+    </div>
     <p id="search-note" class="quiet" role="status"></p>
     <div id="results" class="page"></div>
     <button id="more" hidden>Mehr anzeigen</button>
@@ -69,6 +91,12 @@
     <button id="scan-open">Scannen</button>
     <button data-tab="search">Suchen</button>
   </nav>
+  <div id="pick-bar" role="group" aria-label="Auswahl" hidden>
+    <span id="pick-count" role="status"></span>
+    <button id="pick-all">Alle</button>
+    <button id="pick-sort" class="primary">Einsortieren</button>
+    <button id="pick-done">Fertig</button>
+  </div>
 </div>
 
 <dialog id="scan" aria-label="Karte scannen">
@@ -112,10 +140,46 @@
       </div>
       <label>Notiz<textarea id="note" rows="2"></textarea></label>
     </details>
+    <details id="order"><summary id="order-summary">Ordner und Tausch</summary>
+      <div id="card-folders" role="group" aria-label="Ordner"></div>
+      <label>Davon zum Tauschen<input id="trade-quantity" type="text" inputmode="numeric" pattern="[0-9]*"></label>
+    </details>
     <p class="error" id="card-error" role="alert"></p>
     <button id="save" class="primary"></button>
+    <button id="wish-open" type="button" hidden></button>
     <button id="remove" type="button" class="danger" hidden></button>
     <p class="quiet">Preise von Cardmarket. Sie fassen alle Sprachen und Zustände zusammen.</p>
+  </form>
+</dialog>
+
+<dialog id="wish" aria-labelledby="wish-title">
+  <form id="wish-form" class="stack">
+    <header class="top"><h2 id="wish-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p id="wish-name"></p>
+    <label>Ausführung<select id="wish-variant"></select></label>
+    <label>Wunschpreis, höchstens (€)<input id="wish-price" type="text" inputmode="decimal" placeholder="kein Limit"></label>
+    <label>Notiz<textarea id="wish-note" rows="2"></textarea></label>
+    <p class="error" id="wish-error" role="alert"></p>
+    <button id="wish-save" class="primary">Speichern</button>
+    <button id="wish-remove" type="button" class="danger" hidden>Von der Wunschliste nehmen</button>
+  </form>
+</dialog>
+
+<dialog id="assign" aria-labelledby="assign-title">
+  <div class="stack">
+    <header class="top"><h2 id="assign-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p class="error" id="assign-error" role="alert"></p>
+    <div id="assign-list" class="stack"></div>
+  </div>
+</dialog>
+
+<dialog id="folder" aria-labelledby="folder-title">
+  <form id="folder-form" class="stack">
+    <header class="top"><h2 id="folder-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <label>Name<input id="folder-name" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Glurak-Ordner"></label>
+    <p class="error" id="folder-error" role="alert"></p>
+    <button id="folder-save" class="primary">Speichern</button>
+    <button id="folder-remove" type="button" class="danger" hidden></button>
   </form>
 </dialog>
 
@@ -132,6 +196,6 @@
 
 <p id="toast" role="status"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
