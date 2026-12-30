@@ -126,6 +126,7 @@ Yu-Gi-Oh!:
 
 - Eine Karte kann in mehreren Ordnern liegen. Ordner gelten für den ganzen Eintrag. Wer Exemplare trennen will, legt einen zweiten Eintrag an. Beim Hinzufügen werden nur Einträge mit gleichen Angaben und gleichen Ordnern zusammengezählt.
 - Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
+- Vormerken ändert nie die Anzahl. Es geht im Eintrag selbst, nach „Auswählen“ über „Zum Tausch“ und beim Öffnen einer vorhandenen Karte aus Suche, Set oder Scanner (Bereich „Schon in deiner Sammlung“, speichert sofort).
 - Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
 
 - Automatische Ordner haben Regeln (`folders.rules`) statt fester Karten. Ihren Inhalt berechnet die App, in `folder_items` steht dazu nichts.

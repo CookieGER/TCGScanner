@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.31', date: '2026-12-30', title: 'Leichter zum Tausch vormerken', news: [
+    'Öffnest du in Suche oder Set eine Karte, die du schon hast, merkst du sie dort direkt zum Tausch vor. Die Anzahl bleibt gleich.',
+    'Nach „Auswählen“ in der Sammlung gibt es einen eigenen Knopf „Zum Tausch“, auch für viele Karten auf einmal.'] },
   { version: '1.30.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
     'Die MEP-Promos haben jetzt Bilder, und der Scanner erkennt sie. Bisher fehlten dort alle Bilder.',
     'Rund 30 MEP-Promos, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, zum Beispiel Nidorina 101.',

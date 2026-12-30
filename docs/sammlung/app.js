@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=14';
 import { initTrend } from './verlauf.js?v=7';
-import { initOrder } from './ordnung.js?v=15';
+import { initOrder } from './ordnung.js?v=16';
 import { initBackup } from './sicherung.js?v=12';
 import { initFriends } from './freunde.js?v=10';
 import { initDeal } from './tausch.js?v=7';
@@ -11,7 +11,7 @@ import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=30';
+import { initVersions } from './versionen.js?v=31';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
@@ -221,6 +221,15 @@ async function refreshOne(id, extra) {
     Object.assign(row, ownRarity(row), extra); const n = items.findIndex(i => i.id === id);
     items = n < 0 ? [row, ...items] : items.with(n, row); redrawAll(); keepStand(); setBinders.load();
   } catch { await refresh(); }
+}
+
+// Ändert nur, wie viele Exemplare zum Tauschen vorgemerkt sind. „Hinzufügen“ wartet über settled auf den neuen Stand.
+async function saveTrade(id, trade_quantity) {
+  const [row] = check(await db.from('collection_items').update({ trade_quantity }).eq('id', id).select('quantity,trade_quantity'));
+  if (!row) { settled = refresh(); throw new Error('Der Eintrag ist nicht mehr vorhanden.'); }
+  const i = items.find(i => i.id === id);
+  settled = i ? refreshOne(id, { folders: i.folders, trade_quantity: row.trade_quantity }) : refresh(); await settled;
+  return row;
 }
 
 const SORT = {
@@ -582,7 +591,8 @@ async function addMany(list, folder, condition) {
 async function openCard(c, existing = null, wish = null) {
   c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true;
   const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
-  $('card-owned').textContent = others.length ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
+  const markable = !existing && order.ready; order.drawOwned(markable ? others : []);
+  $('card-owned').textContent = others.length && !markable ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
   $('card-friends').replaceChildren(...friends.describe(c));
   $('quantity').value = existing?.quantity ?? 1; $('condition').value = existing?.condition ?? 'NM';
   $('purchase-price').value = existing?.purchase_price != null ? (existing.purchase_price / 100).toFixed(2).replace('.', ',') : '';
@@ -714,7 +724,7 @@ const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, ar
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, playable, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(),
+  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, playable, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade,
 });
 initBackup({
   get db() { return db; }, items: () => items, sealed: () => sealed, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,

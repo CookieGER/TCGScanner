@@ -16,7 +16,7 @@ input,select,button{min-height:42px}
 #side-brand{display:flex;align-items:center;gap:10px;padding:0 10px 18px;font:700 17px/1.2 var(--display)}#side-brand img{width:32px;height:32px;border-radius:8px}
 #side-scopes{display:grid;gap:1px;margin:2px 0 8px 22px;padding-left:10px;border-left:1px solid #33446c}
 #tabs #side-scopes button{min-height:34px;font-weight:500;font-size:14.5px}#tabs #side-scopes [aria-pressed=true]{color:var(--accent);font-weight:600}
-#pick-bar{left:var(--side);right:var(--panel);padding-block:10px}
+#pick-bar{left:var(--side);right:var(--panel);padding-block:10px;flex-wrap:nowrap}#pick-count{flex:1 1 auto}#pick-sort,#pick-trade{flex:none}
 #toast{bottom:24px;left:calc(50% + (var(--side) - var(--panel))/2)}
 
 /* Kopf der Sammlung: Wert, Suche und Filter in einer Zeile */
