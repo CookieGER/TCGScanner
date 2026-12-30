@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.23', date: '2026-12-30', title: 'Punktezähler', news: [
+    'Unter „Decks“ öffnet „Punkte zählen“ einen Zähler zum Spielen: Preiskarten bei Pokémon, Legenden bei Lorcana, Lebenspunkte bei Magic und Yu-Gi-Oh!.',
+    'Das iPhone liegt zwischen euch, die obere Hälfte ist zum Gegenüber gedreht. Links tippen zieht ab, rechts zählt dazu.',
+    'Magic und Lorcana gehen mit bis zu vier Personen. Bei Magic zählt die App auch Giftmarken und Commander-Schaden, bei Yu-Gi-Oh! in Schritten von 50 bis 1000 oder halbiert.',
+    'Dazu Münze, Würfel und ein Knopf, der die letzte Änderung zurücknimmt. Der Zähler funktioniert auch ohne Internet.'] },
   { version: '1.22', date: '2026-12-30', title: 'Overframes bei Yu-Gi-Oh!', news: [
     'Alle 74 bisher erschienenen Overframe-Karten haben ein eigenes Bild. Es erscheint, sobald du die passende Ausführung wählst.',
     '40 davon gibt es im selben Set auch gerahmt. Dort ist „Overframe Ultra Rare“ jetzt eine eigene Ausführung mit eigenem Cardmarket-Preis.',

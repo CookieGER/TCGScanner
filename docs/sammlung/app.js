@@ -8,11 +8,12 @@ import { initDeal } from './tausch.js?v=5';
 import { initStats } from './statistik.js?v=1';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
-import { initSheets } from './fenster.js?v=1';
+import { initSheets } from './fenster.js?v=2';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=19';
+import { initVersions } from './versionen.js?v=20';
 import { initCalendar } from './kalender.js?v=5';
 import { initDecks } from './decks.js?v=6';
+import { initCounter } from './zaehler.js?v=1';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=4';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=2';
@@ -711,6 +712,7 @@ const calendar = initCalendar({
   el, sets: () => sets, language: () => lang, game: () => game, setName, openSet: showSet,
   owned: id => new Set(items.filter(i => i.set_id === id && i.lang === lang).map(i => i.card_id)).size,
 });
+initCounter({ el, game: () => game, playable });
 setGame(game);
 initSheets();
 initDevice(() => { updateReady = true; $('update').hidden = false; });

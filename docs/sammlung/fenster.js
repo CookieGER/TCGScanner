@@ -1,6 +1,6 @@
 // Fenster lassen sich an ihrer Kopfzeile nach unten wegwischen, wie auf dem iPhone üblich.
 export function initSheets() {
-  for (const d of document.querySelectorAll('dialog:not(#scan)')) {
+  for (const d of document.querySelectorAll('dialog:not(#scan, #match)')) {
     let from = null, moved = 0, began = 0;
     const settle = () => { from = null; d.classList.remove('dragged'); d.style.translate = ''; };
     d.addEventListener('touchstart', e => {
