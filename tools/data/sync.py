@@ -594,6 +594,7 @@ def product_names(conn):
         listed += part
     same, meanings = {}, {}
     for p in sorted(listed, key=lambda p: p['idProduct']):
+        p['name'] = p['name'].replace('""', '"')
         p['bare'] = re.sub(r'\s*\[.*$', '', p['name'])
         same.setdefault((p['idExpansion'], p['idMetacard']), []).append(p['idProduct'])
         meanings.setdefault((p['idExpansion'], p['bare']), set()).add(p['idMetacard'])
@@ -620,8 +621,8 @@ def product_names(conn):
         expansion = EXPANSIONS.get(set_id, set_name)
         # Namen mit „&“ erkennt das Einfügefeld nicht als Erweiterung, Namen wie „Boss's Orders - Ghetsis“ lehnt es
         # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist.
-        # Für Lorcana und Yu-Gi-Oh! ist keine Schreibweise mit Erweiterung belegt, dort bleibt es beim Namen.
-        exact = expansion and not set_id.startswith(('lor:', 'ygo:')) and '&' not in expansion and ' - ' not in p['bare'] \
+        # Bei Lorcana erwartet Cardmarket Kürzel statt Setnamen, die Produktliste nennt sie nicht. Dort bleibt es beim Namen.
+        exact = expansion and not set_id.startswith('lor:') and '&' not in expansion and ' - ' not in p['bare'] \
             and len(meanings[p['idExpansion'], p['bare']]) == 1 and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
         rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
                          prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)

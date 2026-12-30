@@ -1,5 +1,5 @@
 // Tauschrechner: beide Seiten zusammenstellen und den Wert vergleichen. Er ändert nichts an den Sammlungen.
-import { queryOf } from './spiele.js?v=5';
+import { queryOf } from './spiele.js?v=6';
 
 const $ = id => document.getElementById(id);
 const FAIR = 0.05, FAIR_CENTS = 50;  // Bis 5 % oder 50 Cent Unterschied gilt der Tausch als fair.

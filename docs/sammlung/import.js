@@ -1,7 +1,7 @@
 // Liest Kartenlisten aus anderen Apps (CSV) und ordnet jede Zeile einer Karte im Katalog zu.
 // Kennt weder Seite noch Datenbank, der Katalog kommt über loadCards herein.
 
-import { FINISHES, gameId, RARITIES } from './spiele.js?v=5';
+import { FINISHES, gameId, RARITIES } from './spiele.js?v=6';
 
 // --- Tabelle lesen -----------------------------------------------------------
 

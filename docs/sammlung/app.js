@@ -10,14 +10,14 @@ import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=2';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=21';
+import { initVersions } from './versionen.js?v=23';
 import { initCalendar } from './kalender.js?v=6';
 import { initDecks } from './decks.js?v=7';
 import { initCounter } from './zaehler.js?v=1';
-import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=5';
+import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=3';
-import { initSetBinders } from './setbinder.js?v=6';
+import { initSetBinders } from './setbinder.js?v=7';
 import { initSealed } from './versiegelt.js?v=1';
 
 const $ = id => document.getElementById(id);
