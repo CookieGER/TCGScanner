@@ -1,6 +1,6 @@
 // Kartenerkennung im Browser: Bildvergleich (MobileNet) von ganzer Karte und Motiv, dazu Name und Nummer (Tesseract).
 import { ImageEmbedder } from './vendor/mediapipe/vision_bundle.mjs';
-import { findCard, warp } from './rectify.js?v=3';
+import { findCard, warp } from './rectify.js?v=4';
 import Tesseract from './vendor/tesseract/tesseract.esm.min.js';
 
 const url = p => new URL(p, import.meta.url).href;
@@ -80,7 +80,7 @@ export class Scanner {
     const names = new Map();
     // Japanische Schrift liest die Texterkennung nicht, dort zählen Bild und Nummer.
     if (lang !== 'ja') cards.forEach((c, i) => { const k = plain(c.n); if (k) (names.get(k) || names.set(k, []).get(k)).push(i); });
-    return { lang, sets, cards, rest, names, texts: null, totals: new Set(cards.map(c => sets[c.s].o).filter(Boolean)) };
+    return { lang, sets, cards, rest, names, texts: null, known: null, totals: new Set(cards.map(c => sets[c.s].o).filter(Boolean)) };
   }
 
   // Schneidet die Karte auf WARP_W x WARP_H zu: an den gefundenen Kanten und, als Absicherung, am Rahmen.
@@ -100,28 +100,47 @@ export class Scanner {
     return this.embedder.embed(this.small).embeddings[0].floatEmbedding;
   }
 
-  // Ähnlichkeit je Karte. Bei Reverse Holo ist das Motiv unverändert, bei Holo der Rest der Karte.
-  scores(crops) {
-    const { index, dim, inDim, cards, views } = this, V = views.length, best = views.map(() => new Float32Array(cards.length).fill(-1));
-    for (const crop of crops) views.forEach((view, k) => {
+  // Verdichtete Bildvektoren einer entzerrten Karte, einer je Ansicht.
+  vectors(crop) {
+    const { dim, inDim } = this;
+    return this.views.map((view, k) => {
       const v = this.raw(crop, view), base = k * inDim * (dim + 1), q = new Float32Array(dim); let n = 0;
       for (let d = 0; d < dim; d++) {
         let s = 0; const o = base + (d + 1) * inDim;
         for (let i = 0; i < inDim; i++) s += (v[i] - this.proj[base + i]) * this.proj[o + i];
         q[d] = s; n += s * s;
       }
-      n = this.scale * (Math.sqrt(n) || 1);
-      for (let c = 0; c < cards.length; c++) {
-        for (const row of cards[c].v) {
-          let s = 0; const o = (row * V + k) * dim; for (let d = 0; d < dim; d++) s += q[d] * index[o + d];
-          s /= n; if (s > best[k][c]) best[k][c] = s;
-        }
+      n = this.scale * (Math.sqrt(n) || 1); return q.map(x => x / n);
+    });
+  }
+
+  // Ähnlichkeit je Karte. Bei Reverse Holo ist das Motiv unverändert, bei Holo der Rest der Karte.
+  scores(crops) { return this.compare(crops.map(c => this.vectors(c))); }
+  compare(all) {
+    const { index, dim, cards, views } = this, V = views.length, best = views.map(() => new Float32Array(cards.length).fill(-1));
+    for (const vectors of all) vectors.forEach((q, k) => {
+      for (let c = 0; c < cards.length; c++) for (const row of cards[c].v) {
+        let s = 0; const o = (row * V + k) * dim; for (let d = 0; d < dim; d++) s += q[d] * index[o + d];
+        if (s > best[k][c]) best[k][c] = s;
       }
     });
     const out = new Float32Array(cards.length);
     for (let c = 0; c < out.length; c++) { if (!cards[c].v.length) continue; let s = 0; for (const b of best) s += b[c]; out[c] = s / V; }
     return out;
   }
+
+  // Die ähnlichsten Zeilen des Verzeichnisses, über alle Sprachen. Reicht als Vorauswahl für den genauen Abgleich.
+  closest(all, count) {
+    const { index, dim, views } = this, V = views.length, rows = index.length / dim / V, best = new Float32Array(rows).fill(-1);
+    for (const vectors of all) for (let r = 0; r < rows; r++) {
+      let s = 0; for (let k = 0; k < V; k++) { const q = vectors[k], o = (r * V + k) * dim; for (let d = 0; d < dim; d++) s += q[d] * index[o + d]; }
+      if (s > best[r]) best[r] = s;
+    }
+    const top = []; for (let r = 0; r < rows; r++) if (top.length < count || best[r] > best[top.at(-1)]) { top.push(r); top.sort((a, b) => best[b] - best[a]); if (top.length > count) top.pop(); }
+    return top;
+  }
+  // Adresse des Vergleichsbilds zu einer Zeile des Verzeichnisses.
+  image(row) { this.images ||= [...this.meta.cards, ...this.meta.ja.filter(c => c.im)].map(c => c.im); return this.images[row]; }
 
   async text(card, [x, y, w, h], width, params) {
     const c = document.createElement('canvas'); c.width = width; c.height = Math.round(h * card.height * width / (w * card.width));
@@ -133,10 +152,11 @@ export class Scanner {
   }
 
   // Liest Angaben wie 006/165 unten links und unten rechts auf der Karte.
-  async readNumber(card) {
+  async readNumber(card, raw = []) {
     const found = [], add = (n, of) => { if (this.totals.has(of) && !found.some(z => z.n === n && z.of === of)) found.push({ n, of }); };
     for (const x of [0.02, 0.55]) {
       const t = await this.text(card, [x, 0.915, 0.43, 0.075], 1300, { tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/' });
+      raw.push(t);
       for (const m of t.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) add(+m[1], +m[2]);
       for (const m of t.matchAll(/(?<!\d)(\d{3})[17](\d{3})(?!\d)/g)) add(+m[1], +m[2]);      // Schrägstrich als Ziffer gelesen
     }
@@ -157,9 +177,15 @@ export class Scanner {
     for (const [name, ids] of this.names) {
       let s = 0;
       for (const p of parts) { const L = Math.max(p.length, name.length); if (Math.abs(p.length - name.length) < 0.35 * L) s = Math.max(s, 1 - distance(p, name) / L); }
-      if (s >= 0.65) for (const i of ids) out[i] = s;
+      if (s >= 0.65) for (const i of ids) if (s > out[i]) out[i] = s;
     }
     return out;
+  }
+
+  // Bester Name im gelesenen Text, auch von Karten ohne Bild.
+  bestName(text) {
+    this.known ||= new Map([...new Set([...this.cards, ...this.rest].map(c => plain(c.n)))].filter(n => n.length > 3).map(n => [n, [0]]));
+    const own = this.names; this.names = this.known; try { return this.nameMatch(text)[0]; } finally { this.names = own; }
   }
 
   // Wie gut ein einzelner Name im gelesenen Text vorkommt, 0 bis 1.
