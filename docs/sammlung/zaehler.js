@@ -1,6 +1,6 @@
 // Punktezähler zum Spielen. Das iPhone liegt zwischen den Spielern, die obere Hälfte steht deshalb auf dem Kopf.
 // Der Stand liegt nur auf dem Gerät und braucht keine Datenbank.
-import { GAMES as NAMES } from './spiele.js?v=4';
+import { GAMES as NAMES } from './spiele.js?v=5';
 
 // start: Anfangswerte zur Wahl, der erste ist vorgegeben. steps: Schrittweiten zur Wahl.
 // won/lost: Text, sobald der Stand den Sieg oder die Niederlage bedeutet. Weiterzählen geht trotzdem, Karten ändern die Regeln.

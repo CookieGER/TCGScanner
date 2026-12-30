@@ -43,6 +43,8 @@ const OVERFRAME = {
 };
 // Die Ausführung, die der Scanner bei einem Overframe vorschlägt.
 export const overframeKey = id => OVERFRAME.own.has(id) ? 'overframe-ultra-rare' : 'ultra-rare';
+// Gibt es eine Nummer gerahmt und als Overframe, nennt das die Ausführung für beide Kacheln: [gerahmt, Overframe].
+export const splitOf = id => OVERFRAME.own.has(id) ? ['ultra-rare', 'overframe-ultra-rare'] : OVERFRAME.ultra.has(id) ? ['secret-rare', 'ultra-rare'] : null;
 // Das Bild einer Karte in ihrer Ausführung.
 export function artOf(c) {
   const id = c.card_id, v = c.variant_key, free = OVERFRAME.only.has(id) || ['starlight-rare', 'grand-master-rare', overframeKey(id)].includes(v) && (OVERFRAME.own.has(id) || OVERFRAME.ultra.has(id));
