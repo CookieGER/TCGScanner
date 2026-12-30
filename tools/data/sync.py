@@ -22,12 +22,17 @@ from pathlib import Path
 import psycopg
 
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
+ASSETS = 'https://assets.tcgdex.net'
 PRICE_FILE = os.environ.get(
     'PRICE_FILE_URL',
     'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json')
+PRODUCT_FILE = os.environ.get(
+    'PRODUCT_FILE_URL',
+    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json')
 MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
-LANG = 'de'
-REFRESH_PER_RUN = 1500   # bei täglichem Lauf ist jede Karte nach etwa zwei Wochen wieder dran
+JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
+JA = 'ja:'               # Präfix, weil sich japanische Set-IDs mit internationalen überschneiden (neo1)
+REFRESH_PER_RUN = 2500   # bei täglichem Lauf ist jede Karte nach etwa zwei Wochen wieder dran
 KEEP_DAILY_DAYS = 90     # danach ein Wert pro Woche, außer für Karten in einer Sammlung
 
 
@@ -116,6 +121,19 @@ def variants_of(card):
         used.add(key)
         keys[i] = key
 
+    # Manchmal steht die Nummer nur an einer Ausführung, obwohl Cardmarket mehrere darunter führt:
+    # die unbegrenzte Auflage bei der ersten, einfache Reverse-Karten bei der normalen Karte.
+    def plain(i):
+        v = variants[i]
+        return not v.get('foil') and (v.get('subtype') or 'unbegrenzt') == 'unbegrenzt' and (v.get('size') or '').lower() != 'jumbo'
+
+    known = [(i, p) for i, p in enumerate(products) if p and plain(i) and set(variants[i].get('stamp') or []) <= {'1. Auflage'}]
+    for i, v in enumerate(variants):
+        if not products[i] and plain(i) and not v.get('stamp'):
+            same = [p for k, p in known if finishes[k] == finishes[i]] \
+                or [p for k, p in known if finishes[i] == 'reverse' and not variants[k].get('stamp')]
+            products[i] = same[0] if same else None
+
     out = []
     for i, v in enumerate(variants):
         foil = finishes[i] == 'reverse'
@@ -125,65 +143,148 @@ def variants_of(card):
     return out
 
 
-def fetch_card(card_id):
+# Die englische und die japanische Abfrage liefern englische Begriffe, die deutsche übersetzte.
+# In der Datenbank stehen einheitlich die deutschen, sonst passt die Sortierung der Ausführungen nicht.
+WORDS = {
+    'standard': 'Standard', 'jumbo': 'Jumbo',
+    'unlimited': 'unbegrenzt', 'shadowless': 'schattenlos', '1999-2000-copyright': 'Copyright 1999-2000',
+    'no-e-reader': 'Kein e-Reader', 'no-rarity': 'ohne Seltenheitssymbol',
+    'cosmos': 'Kosmos', 'pokeball': 'Pokéball', 'masterball': 'Meisterball', 'energy': 'Energie', 'gold': 'Gold',
+    'rainbow': 'Rainbow', 'galaxy': 'Galaxie', 'loveball': 'Sympaball', 'quickball': 'Flottball',
+    'duskball': 'Finsterball', 'friendball': 'Freundesball', 'team-rocket': 'Team Rocket',
+    '1st-edition': '1. Auflage', '1st edition': '1. Auflage', 'set-logo': 'Set-Logo', 'staff': 'Mitarbeiter',
+    'pre-release': 'Vorveröffentlichung', 'snowflake': 'Schneeflocke', '25th-celebration': '25. Jubiläum',
+    'professor-program': 'Professorenprogramm', 'national-championships': 'Nationale Meisterschaften',
+    'pokemon': 'Pokémon', 'trainer': 'Trainer',
+    'grass': 'Pflanze', 'fire': 'Feuer', 'water': 'Wasser', 'lightning': 'Elektro', 'psychic': 'Psycho',
+    'fighting': 'Kampf', 'darkness': 'Unlicht', 'metal': 'Metall', 'dragon': 'Drache', 'fairy': 'Fee', 'colorless': 'Farblos',
+    'none': 'Keine', 'common': 'Häufig', 'uncommon': 'Ungewöhnlich', 'rare': 'Selten', 'ultra rare': 'Ultra Selten',
+    'double rare': 'Doppelselten', 'holo rare': 'Holografisch Selten', 'illustration rare': 'Selten, Illustration',
+    'special illustration rare': 'Selten, besondere Illustration', 'secret rare': 'Versteckt Selten',
+    'hyper rare': 'Hyperselten', 'mega hyper rare': 'Mega Hyper Selten', 'rare holo': 'Selten, Holografisch',
+    'ace spec rare': 'ASS-KLASSE', 'radiant rare': 'Selten, Strahlend', 'black white rare': 'Schwarz-Weiß Selten',
+}
+
+
+def german(word):
+    return WORDS.get(word.lower(), word) if word else word
+
+
+def in_german(card):
+    """Übersetzt die festen Begriffe einer englisch oder japanisch abgefragten Karte."""
+    return card | {
+        'category': german(card.get('category')), 'rarity': german(card.get('rarity')),
+        'types': [german(t) for t in card.get('types') or []],
+        'variants_detailed': [v | {'size': german(v.get('size')), 'foil': german(v.get('foil')),
+                                   'subtype': german(v.get('subtype')), 'stamp': [german(t) for t in v.get('stamp') or []]}
+                              for v in card.get('variants_detailed') or []]}
+
+
+def exists(url):
+    for attempt in range(3):
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'tcg-catalog-sync'}), timeout=30)
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404):
+                return False
+        except OSError:
+            pass
+        time.sleep(2 ** attempt)
+    return False
+
+
+def fetch_card(job):
+    """job = (Sprache, ID bei TCGdex, Serie). Liefert die Karte oder den Fehler."""
+    lang, card_id, series = job
     try:
-        return get_json(f"{API}/{LANG}/cards/{urllib.parse.quote(card_id, safe='')}")
+        card = get_json(f"{API}/{lang}/cards/{urllib.parse.quote(card_id, safe='')}")
     except RuntimeError as e:
         return e
+    if lang == 'de':
+        return card | {'lang': lang}
+    if not card.get('image'):
+        # Viele Bilder, vor allem japanische, liegen bei TCGdex, ohne an der Karte zu stehen.
+        guess = f"{ASSETS}/{lang}/{series}/{urllib.parse.quote(card['set']['id'])}/{urllib.parse.quote(card['localId'])}"
+        if exists(guess + '/low.webp'):
+            card['image'] = guess
+    return in_german(card) | {'lang': lang}
 
 
-def fetch_set(set_id, hidden_cards=None):
+def fetch_set(set_id, hidden_cards=None, lang='de'):
     quoted = urllib.parse.quote(set_id, safe='')
     if hidden_cards is None:
-        return get_json(f'{API}/{LANG}/sets/{quoted}')
+        return get_json(f'{API}/{lang}/sets/{quoted}')
     # Eckdaten aus dem englischen Set, der deutsche Name steht an den Karten.
-    first = get_json(f"{API}/{LANG}/cards/{urllib.parse.quote(hidden_cards[0], safe='')}")
+    first = get_json(f"{API}/de/cards/{urllib.parse.quote(hidden_cards[0], safe='')}")
     return get_json(f'{API}/en/sets/{quoted}') | {
         'name': first['set']['name'], 'cards': [{'id': i} for i in hidden_cards]}
 
 
+def german_sets(pool):
+    overview = [s['id'] for s in get_json(f'{API}/de/sets')]
+    listed = [c['id'] for c in get_json(f'{API}/de/cards')]
+    # Einige alte Sets (POP-Serien, Trainer Kits) fehlen in der deutschen Set-Liste.
+    hidden = {}
+    for i in listed:
+        hidden.setdefault(i.rsplit('-', 1)[0], []).append(i)
+    hidden = {s: ids for s, ids in hidden.items() if s not in overview}
+    sets = list(pool.map(lambda i: fetch_set(i, hidden.get(i)), overview + list(hidden)))
+    # Karten aus dem Handyspiel TCG Pocket gibt es nicht gedruckt.
+    pocket = {s['id'] for s in sets if s['serie']['id'] == 'tcgp'}
+    sets = [s for s in sets if s['serie']['id'] != 'tcgp']
+    missing = set(listed) - {c['id'] for s in sets for c in s['cards']} - {
+        i for i in listed if i.rsplit('-', 1)[0] in pocket}
+    if missing:
+        print(f'{len(missing)} Karten ohne Set übersprungen, z. B. {min(missing)}')
+    return sets
+
+
+def foreign_sets(pool, lang):
+    """Englische oder japanische Sets. Sets, zu denen TCGdex noch keine Karten hat, bleiben weg."""
+    ids = [s['id'] for s in get_json(f'{API}/{lang}/sets')]
+    sets = pool.map(lambda i: fetch_set(i, lang=lang), ids)
+    return [s for s in sets if s['serie']['id'] != 'tcgp' and s['cards']]
+
+
 def catalog(conn):
     with ThreadPoolExecutor(8) as pool:
-        overview = [s['id'] for s in get_json(f'{API}/{LANG}/sets')]
-        listed = [c['id'] for c in get_json(f'{API}/{LANG}/cards')]
-        # Einige alte Sets (POP-Serien, Trainer Kits) fehlen in der deutschen Set-Liste.
-        hidden = {}
-        for i in listed:
-            hidden.setdefault(i.rsplit('-', 1)[0], []).append(i)
-        hidden = {s: ids for s, ids in hidden.items() if s not in overview}
-        sets = list(pool.map(lambda i: fetch_set(i, hidden.get(i)), overview + list(hidden)))
-        # Karten aus dem Handyspiel TCG Pocket gibt es nicht gedruckt.
-        pocket = {s['id'] for s in sets if s['serie']['id'] == 'tcgp'}
-        sets = [s for s in sets if s['serie']['id'] != 'tcgp']
-        ids = [c['id'] for s in sets for c in s['cards']]
-        missing = set(listed) - {c['id'] for s in sets for c in s['cards']} - {
-            i for i in listed if i.rsplit('-', 1)[0] in pocket}
-        if missing:
-            print(f'{len(missing)} Karten ohne Set übersprungen, z. B. {min(missing)}')
-        if len(sets) < 100 or len(ids) < 15000:
-            sys.exit(f'Katalog wirkt unvollständig ({len(sets)} Sets, {len(ids)} Karten), Abbruch.')
-        english = {c['id']: c for c in get_json(f'{API}/en/cards')}
-
-        with conn.transaction(), conn.cursor() as cur:
-            upsert(cur, 'sets', ['id'],
-                   ['id', 'game_id', 'series_id', 'abbreviation', 'release_date', 'official_count', 'total_count'],
-                   [(s['id'], 'pokemon', s['serie']['id'], (s.get('abbreviation') or {}).get('official'),
-                     s.get('releaseDate'), s['cardCount'].get('official'), s['cardCount'].get('total')) for s in sets])
-            upsert(cur, 'set_texts', ['set_id', 'lang'], ['set_id', 'lang', 'name', 'series_name', 'logo_url'],
-                   [(s['id'], LANG, s['name'], s['serie']['name'], s.get('logo')) for s in sets])
+        de, en, ja = german_sets(pool), foreign_sets(pool, 'en'), foreign_sets(pool, 'ja')
+        jobs = {}   # ID in der Datenbank -> (Sprache, ID bei TCGdex, Serie)
+        for lang, sets, prefix in (('de', de, ''), ('en', en, ''), ('ja', ja, JA)):
+            for s in sets:
+                for c in s['cards']:
+                    jobs.setdefault(prefix + c['id'], (lang, c['id'], s['serie']['id']))
+        count = {lang: sum(j[0] == lang for j in jobs.values()) for lang in ('de', 'en', 'ja')}
+        if len(de) < 100 or count['de'] < 15000 or count['en'] < 1000 or count['ja'] < 10000:
+            sys.exit(f'Katalog wirkt unvollständig ({len(de)} deutsche Sets, Karten {count}), Abbruch.')
+        store_sets(conn, de, en, ja)
 
         checked = dict(conn.execute('select id, checked_at from public.cards').fetchall())
+        stored = set(conn.execute('select card_id, lang from public.card_texts').fetchall())
         conn.commit()
-        new = [i for i in ids if i not in checked]
-        known = sorted((i for i in ids if i in checked), key=checked.get)
+        # Neu ist auch eine bisher nur englische Karte, die es jetzt auf Deutsch gibt.
+        new = [i for i, job in jobs.items() if (i, job[0]) not in stored]
+        known = sorted((i for i, job in jobs.items() if (i, job[0]) in stored), key=checked.get)
         todo = new + known[:max(0, REFRESH_PER_RUN - len(new))]
-        failed = []
-        for start in range(0, len(todo), 500):
-            batch = list(pool.map(fetch_card, todo[start:start + 500]))
-            failed += [str(c) for c in batch if isinstance(c, Exception)]
-            store_cards(conn, [c for c in batch if not isinstance(c, Exception)], english)
-            print(f'{min(start + 500, len(todo))} von {len(todo)} Karten', flush=True)
-    print(f'Katalog: {len(sets)} Sets, {len(ids)} Karten, davon {len(new)} neu')
+        # Namen vor den japanischen Karten, deren deutsche Bezeichnung daraus entsteht.
+        todo.sort(key=lambda i: jobs[i][0] == 'ja')
+        english = {c['id']: c for c in get_json(f'{API}/en/cards') if c['id'] in jobs}
+        products = {p['idProduct']: re.sub(r'\s*[\[(].*$', '', p['name']) for p in get_json(PRODUCT_FILE)['products']}
+        failed, names = [], None
+        for lang_ja in (False, True):
+            part = [i for i in todo if (jobs[i][0] == 'ja') == lang_ja]
+            if lang_ja:
+                names = german_names(conn)
+            for start in range(0, len(part), 500):
+                batch = list(pool.map(lambda i: fetch_card(jobs[i]), part[start:start + 500]))
+                failed += [str(c) for c in batch if isinstance(c, Exception)]
+                store_cards(conn, [c for c in batch if not isinstance(c, Exception)], english, products, names)
+                print(f"{'Japanisch: ' if lang_ja else ''}{min(start + 500, len(part))} von {len(part)} Karten", flush=True)
+            if not lang_ja:
+                store_english(conn, english)
+    print(f"Katalog: {len(de)} deutsche, {len(en)} englische, {len(ja)} japanische Sets. "
+          f"Karten: {count['de']} deutsch, {count['en']} nur englisch, {count['ja']} japanisch, davon {len(new)} neu")
     if failed:
         # Der nächste Lauf versucht sie erneut, weil sie in der Datenbank noch fehlen.
         print(f'{len(failed)} Karten nicht abrufbar, z. B. {failed[0]}')
@@ -191,21 +292,99 @@ def catalog(conn):
             sys.exit(1)
 
 
-def store_cards(conn, cards, english):
+JA_SERIES = {
+    'PMCG': 'Klassik (1996–1999)', 'neo': 'Neo', 'VS': 'VS und web', 'web': 'VS und web', 'e': 'e-Card', 'ADV': 'EX (ADV)', 'PCG': 'EX (PCG)',
+    'L': 'HeartGold & SoulSilver', 'BW': 'Schwarz & Weiß', 'XY': 'XY', 'XYb': 'XY BREAK', 'SM': 'Sonne & Mond',
+    'S': 'Schwert & Schild', 'SV': 'Karmesin & Purpur', 'M': 'Mega-Entwicklung',
+}
+
+
+def store_sets(conn, de, en, ja):
+    german = {s['id'] for s in de}
+    rows = [(s, s['id'], (s.get('abbreviation') or {}).get('official')) for s in de + [s for s in en if s['id'] not in german]]
+    # Auf japanischen Karten steht das Set-Kürzel selbst (SV2a).
+    rows += [(s, JA + s['id'], s['id']) for s in ja]
+    texts = [(s['id'], lang, s['name'], s['serie']['name'], s.get('logo'), []) for lang, sets in (('de', de), ('en', en)) for s in sets]
+    texts += [(JA + s['id'], 'ja', JA_SETS.get(s['id'], s['name']), JA_SERIES.get(s['serie']['id'], s['serie']['name']), s.get('logo'), [s['name']]) for s in ja]
+    with conn.transaction(), conn.cursor() as cur:
+        upsert(cur, 'sets', ['id'],
+               ['id', 'game_id', 'series_id', 'abbreviation', 'release_date', 'official_count', 'total_count'],
+               [(i, 'pokemon', s['serie']['id'], short, s.get('releaseDate'),
+                 # Promo-Reihen haben keine Gesamtzahl.
+                 s['cardCount'].get('official') or None, s['cardCount'].get('total')) for s, i, short in rows])
+        upsert(cur, 'set_texts', ['set_id', 'lang'], ['set_id', 'lang', 'name', 'series_name', 'logo_url', 'other_names'], texts)
+
+
+def german_names(conn):
+    """Deutsche Namen zum Nachschlagen: nach englischem Kartennamen und nach Pokédex-Nummer."""
+    by_english = dict(conn.execute('''
+        select e.name, mode() within group (order by d.name) from public.card_texts e
+        join public.card_texts d on d.card_id = e.card_id and d.lang = 'de' where e.lang = 'en' group by e.name''').fetchall())
+    by_dex = dict(conn.execute('''
+        select distinct on (dex) dex, name from (
+          select c.dex_ids[1] as dex, t.name, count(*) as n from public.cards c
+          join public.card_texts t on t.card_id = c.id and t.lang = 'de'
+          where cardinality(c.dex_ids) = 1 and t.name !~ '[ -]' group by 1, 2) q
+        order by dex, n desc, name''').fetchall())
+    conn.commit()
+    return by_english, by_dex
+
+
+def other_names(card, products, names):
+    """Deutscher und englischer Name einer japanischen Karte, soweit bekannt."""
+    by_english, by_dex = names
+    ids = [product_of(v) for v in card['variants_detailed']] + [product_of(card)]
+    english = next((products[i] for i in ids if i in products), None)
+    # Cardmarket hängt bei manchen Trainern die abgebildete Figur an: Boss's Orders - Ghetsis
+    german = by_english.get(english) or by_english.get((english or '').split(' - ')[0])
+    if not german and not english and len(card.get('dexId') or []) == 1:
+        german = by_dex.get(card['dexId'][0])
+        suffix = re.search(r'(?:ex|EX|GX|VMAX|VSTAR|V)$', card['name'])
+        if german and suffix:
+            german += ' ' + suffix[0]
+    return [n for n in dict.fromkeys([german, english]) if n]
+
+
+def store_english(conn, english):
+    """Englische Zeile zu allen Karten, die es auch auf Deutsch gibt. Name und Bild reichen dafür aus der Kartenliste."""
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute('create temp table liste (id text primary key, name text, image text) on commit drop')
+        with cur.copy('copy liste from stdin') as copy:
+            for c in english.values():
+                copy.write_row([c['id'], c['name'], c.get('image')])
+        cur.execute('''
+            insert into public.card_texts as t (card_id, lang, name, category, rarity, types, image_url, other_names)
+            select l.id, 'en', l.name, d.category, d.rarity, d.types, coalesce(l.image, d.image_url),
+                   array_remove(array[d.name], l.name)
+            from liste l join public.card_texts d on d.card_id = l.id and d.lang = 'de'
+            on conflict (card_id, lang) do update set name = excluded.name, category = excluded.category,
+              rarity = excluded.rarity, types = excluded.types, image_url = excluded.image_url, other_names = excluded.other_names
+            where (t.name, t.category, t.rarity, t.types, t.image_url, t.other_names) is distinct from
+              (excluded.name, excluded.category, excluded.rarity, excluded.types, excluded.image_url, excluded.other_names)''')
+        cur.execute('''
+            update public.card_texts d set other_names = array_remove(array[l.name], d.name)
+            from liste l where d.card_id = l.id and d.lang = 'de' and d.other_names is distinct from array_remove(array[l.name], d.name)''')
+
+
+def store_cards(conn, cards, english, products, names):
     now = dt.datetime.now(dt.timezone.utc)
     rows, texts, variants = [], [], []
     for c in cards:
+        prefix = JA if c['lang'] == 'ja' else ''
+        c = c | {'id': prefix + c['id']}
         digits = re.search(r'\d+', c['localId'])
-        rows.append((c['id'], c['set']['id'], c['localId'], int(digits[0]) if digits else None,
+        rows.append((c['id'], prefix + c['set']['id'], c['localId'], int(digits[0]) if digits else None,
                      c.get('dexId') or [], to_int(c.get('hp')), c.get('illustrator'), now))
         image = c.get('image') or english.get(c['id'], {}).get('image')
-        texts.append((c['id'], LANG, c['name'], c.get('category'), c.get('rarity'), c.get('types') or [], image))
+        others = other_names(c, products, names) if prefix else \
+            [n for n in [english.get(c['id'], {}).get('name')] if n and n != c['name']]
+        texts.append((c['id'], c['lang'], c['name'], c.get('category'), c.get('rarity'), c.get('types') or [], image, others))
         variants += variants_of(c)
     with conn.transaction(), conn.cursor() as cur:
         upsert(cur, 'cards', ['id'],
                ['id', 'set_id', 'number', 'sort_number', 'dex_ids', 'hp', 'illustrator', 'checked_at'], rows)
         upsert(cur, 'card_texts', ['card_id', 'lang'],
-               ['card_id', 'lang', 'name', 'category', 'rarity', 'types', 'image_url'], texts)
+               ['card_id', 'lang', 'name', 'category', 'rarity', 'types', 'image_url', 'other_names'], texts)
         upsert(cur, 'card_variants', ['card_id', 'variant_key'],
                ['card_id', 'variant_key', 'finish', 'subtype', 'stamps', 'foil', 'size',
                 'cardmarket_product_id', 'price_column', 'single_finish'], variants)

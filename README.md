@@ -1,6 +1,6 @@
 # TCGScanner
 
-Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche Pokémon-Karten.
+Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-Karten auf Deutsch, Englisch und Japanisch.
 
 ## Sammlung
 
@@ -8,6 +8,13 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche P
 
 - Konten legt man in Supabase unter Authentication an. „Allow new users to sign up“ muss ausgeschaltet sein.
 - Der Wert einer Karte ist der Cardmarket-Trend. Weicht er mehr als das Zehnfache vom 30-Tage-Schnitt ab, zählt der Schnitt.
+
+### Sprachen
+
+- Deutsche und englische Drucke sind dieselbe Karte mit derselben ID und demselben Preis, denn Cardmarket trennt sie nicht.
+- Japanische Karten sind eigene Karten mit dem Präfix `ja:` und eigenen Cardmarket-Preisen. Die App zeigt den deutschen Namen dazu, ersatzweise den englischen. Er stammt aus der Produktliste von Cardmarket oder der Pokédex-Nummer.
+- Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
+- Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
 
 ### Preisentwicklung
 
@@ -36,7 +43,7 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche P
 
 ### Scannen
 
-`docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 40 MB. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
+`docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Verglichen wird nur mit Karten der gewählten Sprache. Ob eine Karte deutsch oder englisch ist, erkennt er zusätzlich am Namen. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
 
 ## Scanner-Test
 
@@ -57,11 +64,11 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 
 ## Katalog und Preise
 
-`tools/data/sync.py` füllt eine Postgres-Datenbank (Supabase) mit dem deutschen Pokémon-Katalog von TCGdex und den Tagespreisen aus der öffentlichen Preisdatei von Cardmarket. `.github/workflows/daten.yml` startet das Skript täglich. Das Schema liegt in `supabase/migrations/`, neue Dateien dort werden beim nächsten Lauf eingespielt.
+`tools/data/sync.py` füllt eine Postgres-Datenbank (Supabase) mit dem deutschen, englischen und japanischen Pokémon-Katalog von TCGdex und den Tagespreisen aus der öffentlichen Preisdatei von Cardmarket. `.github/workflows/daten.yml` startet das Skript täglich und nach jedem Merge, der Schema oder Skript ändert. Das Schema liegt in `supabase/migrations/`, neue Dateien dort werden beim nächsten Lauf eingespielt.
 
 - Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
 - Nach 90 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
-- Cardmarket fasst Sprachen und Zustände in einem Preis zusammen.
+- Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
 - Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört.
 
 Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.

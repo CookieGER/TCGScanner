@@ -23,8 +23,8 @@ function daily(days, values, from, to) {
   return out;
 }
 
-// tools: rpc(name, werte), el, money(cent), face(karte), openCard(karte, eintrag), variantName, numberOf, message(fehler)
-export function initTrend({ rpc, el, money, face, openCard, variantName, numberOf, message }) {
+// tools: rpc(name, werte), el, money(cent), face(karte), openCard(karte, eintrag), variantName, numberOf, message(fehler), title(karte), foreign(karte)
+export function initTrend({ rpc, el, money, face, openCard, variantName, numberOf, message, title, foreign }) {
   let range = 30, items = [], run = 0, cardRun = 0, cache = new Map(), current = null, shownCard = null;
 
   function change(from, to) {
@@ -134,7 +134,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     const list = [...seen.values()], bought = items.filter(i => i.purchase_price != null && i.price != null);
     $('movers-open').hidden = !list.length && !bought.length;
     const row = ({ i, from }) => {
-      const b = el('button', 'mover', face(i), el('span', 'name', i.name), el('span', 'sub', `${numberOf(i)}, ${variantName(i)}`), el('span', 'price', money(i.price)), change(from, i.price));
+      const b = el('button', 'mover', face(i), el('span', 'name', title(i)), el('span', 'sub', `${numberOf(i)}${foreign(i)}, ${variantName(i)}`), el('span', 'price', money(i.price)), change(from, i.price));
       b.type = 'button'; b.onclick = () => { $('movers').close(); openCard(i, i); }; return b;
     };
     const group = (title, part) => part.length ? [el('section', '', el('h3', '', title), ...part.slice(0, 10).map(row))] : [];

@@ -1,5 +1,5 @@
 // Kamerabilder und Fotos auf den Ausschnitt zuschneiden, den der Scanner erwartet: Karte plus Rand.
-import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=3';
+import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=4';
 
 // Startet die Rückkamera im Video-Element. alive() sagt, ob das Bild noch gebraucht wird, wenn die Kamera bereit ist.
 export async function startCamera(video, alive = () => true) {

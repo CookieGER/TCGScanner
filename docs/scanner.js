@@ -4,7 +4,7 @@ import { findCard, warp } from './rectify.js?v=3';
 import Tesseract from './vendor/tesseract/tesseract.esm.min.js';
 
 const url = p => new URL(p, import.meta.url).href;
-const DATA = '?v=3';                    // hochzählen, wenn sich docs/data ändert
+const DATA = '?v=4';                    // hochzählen, wenn sich docs/data ändert
 export const CARD_W = 630, CARD_H = 880; // Kartenformat 63 x 88 mm
 export const MARGIN = 0.12;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite
 
@@ -45,12 +45,12 @@ export class Scanner {
   async init(onStep = () => {}) {
     onStep('Kartenverzeichnis laden');
     const meta = await load('data/cards.json' + DATA, 'json');
-    this.cards = meta.cards; this.rest = meta.rest; this.sets = meta.sets; this.dim = meta.dim; this.inDim = meta.inDim; this.views = meta.views; this.scale = meta.scale;
+    this.meta = meta; this.pools = {}; this.dim = meta.dim; this.inDim = meta.inDim; this.views = meta.views; this.scale = meta.scale;
     this.index = new Int8Array(await load('data/index.bin' + DATA));
     this.proj = new Float32Array(await load('data/projection.bin' + DATA));
-    if (this.index.length !== this.cards.length * this.dim * this.views.length) throw new Error('Kartenverzeichnis passt nicht zusammen');
-    this.names = new Map(); this.cards.forEach((c, i) => { const k = plain(c.n); if (k) (this.names.get(k) || this.names.set(k, []).get(k)).push(i); });
-    this.totals = new Set(Object.values(this.sets).map(x => x.o));
+    const own = meta.ja.filter(c => c.im).length;
+    if (this.index.length !== (meta.cards.length + own) * this.dim * this.views.length) throw new Error('Kartenverzeichnis passt nicht zusammen');
+    this.setLang('de');
     onStep('Bildmodell laden');
     this.embedder = await ImageEmbedder.createFromOptions(
       { wasmLoaderPath: url('vendor/mediapipe/vision_wasm_internal.js'), wasmBinaryPath: url('vendor/mediapipe/vision_wasm_internal.wasm') },
@@ -62,6 +62,25 @@ export class Scanner {
     this.ocr = await Tesseract.createWorker('deu', 1, {
       workerPath: url('vendor/tesseract/worker.min.js'), corePath: url('vendor/tesseract'),
       langPath: url('vendor/tesseract'), workerBlobURL: false });
+  }
+
+  // Verglichen wird nur mit Karten der gewählten Sprache: 'de', 'en' oder 'ja'.
+  setLang(lang) { Object.assign(this, this.pools[lang] ||= this.pool(lang)); }
+
+  pool(lang) {
+    const { meta } = this, sets = {}; let cards, rest;
+    for (const [id, x] of Object.entries(meta.sets)) sets[id] = { n: lang === 'en' ? x.e || x.n : x.n || x.e, o: x.o, k: x.k };
+    // v: Zeilen im Verzeichnis. t: weitere Namen, bei japanischen Karten vorn der deutsche.
+    if (lang === 'ja') { cards = meta.ja.map(c => ({ ...c, v: c.v || [], t: c.t || [] })); rest = []; } else {
+      const local = lang === 'de' ? c => ({ ...c, t: c.e ? [c.e] : [] })
+        : c => ({ ...c, n: c.e || c.n, t: c.e && c.n ? [c.n] : [], ...(c.im ? { im: c.im.replace(/^de\//, 'en/') } : {}) });
+      const has = c => lang === 'en' || c.n;
+      cards = meta.cards.map((c, i) => ({ ...c, v: [i] })).filter(has).map(local); rest = meta.rest.filter(has).map(local);
+    }
+    const names = new Map();
+    // Japanische Schrift liest die Texterkennung nicht, dort zählen Bild und Nummer.
+    if (lang !== 'ja') cards.forEach((c, i) => { const k = plain(c.n); if (k) (names.get(k) || names.set(k, []).get(k)).push(i); });
+    return { lang, sets, cards, rest, names, texts: null, totals: new Set(cards.map(c => sets[c.s].o).filter(Boolean)) };
   }
 
   // Schneidet die Karte auf WARP_W x WARP_H zu: an den gefundenen Kanten und, als Absicherung, am Rahmen.
@@ -93,12 +112,14 @@ export class Scanner {
       }
       n = this.scale * (Math.sqrt(n) || 1);
       for (let c = 0; c < cards.length; c++) {
-        let s = 0; const o = (c * V + k) * dim; for (let d = 0; d < dim; d++) s += q[d] * index[o + d];
-        s /= n; if (s > best[k][c]) best[k][c] = s;
+        for (const row of cards[c].v) {
+          let s = 0; const o = (row * V + k) * dim; for (let d = 0; d < dim; d++) s += q[d] * index[o + d];
+          s /= n; if (s > best[k][c]) best[k][c] = s;
+        }
       }
     });
     const out = new Float32Array(cards.length);
-    for (let c = 0; c < out.length; c++) { let s = 0; for (const b of best) s += b[c]; out[c] = s / V; }
+    for (let c = 0; c < out.length; c++) { if (!cards[c].v.length) continue; let s = 0; for (const b of best) s += b[c]; out[c] = s / V; }
     return out;
   }
 
@@ -141,6 +162,26 @@ export class Scanner {
     return out;
   }
 
+  // Wie gut ein einzelner Name im gelesenen Text vorkommt, 0 bis 1.
+  nameScore(text, name) {
+    const own = this.names; this.names = new Map([[plain(name), [0]]]);
+    try { return this.nameMatch(text)[0]; } finally { this.names = own; }
+  }
+
+  // Deutsche und englische Drucke haben dasselbe Bild. Passt der gelesene Name klar besser zur anderen Sprache, gilt sie.
+  printedLang(card, text) {
+    if (this.lang === 'ja' || !card.t.length) return this.lang;
+    const other = this.nameScore(text, card.t[0]);
+    return other >= 0.75 && other > this.nameScore(text, card.n) + 0.25 ? { de: 'en', en: 'de' }[this.lang] : this.lang;
+  }
+
+  // Dieselbe Karte mit den Angaben einer anderen Sprache.
+  inLang(card, lang) {
+    if (lang === this.lang) return card;
+    const p = this.pools[lang] ||= this.pool(lang);
+    return p.cards.find(c => c.id === card.id) || p.rest.find(c => c.id === card.id) || null;
+  }
+
   // Liefert Treffer, sicherster zuerst. sure = Nummer und zusätzlich Bild oder Name nennen dieselbe Karte.
   rank(scores, names, numbers, top = 8) {
     const hit = this.cards.map(c => numbers.some(z => z.of === this.sets[c.s].o && z.n === parseInt(c.l, 10)));
@@ -156,7 +197,7 @@ export class Scanner {
     if (!words.length) return [];
     this.texts ||= [...this.cards, ...this.rest].map(c => {
       const set = this.sets[c.s], short = c.l.replace(/^0+(?=\d)/, '');
-      return [c, flat(`${c.n} ${set.n}`), set.o ? [c.l, short, `${c.l}/${set.o}`, `${short}/${set.o}`].map(flat) : [flat(c.l), flat(short)]];
+      return [c, flat(`${c.n} ${c.t.join(' ')} ${set.n} ${set.k || ''}`), set.o ? [c.l, short, `${c.l}/${set.o}`, `${short}/${set.o}`].map(flat) : [flat(c.l), flat(short)]];
     });
     const out = [];
     for (const [card, t, nums] of this.texts) {
@@ -173,12 +214,13 @@ export class Scanner {
     const t1 = performance.now();
     for (const [card] of crops) {
       try {
-        const t = await this.readName(card); read += t; this.nameMatch(t).forEach((s, i) => { if (s > name[i]) name[i] = s; });
+        if (this.lang !== 'ja') { const t = await this.readName(card); read += t + '\n'; this.nameMatch(t).forEach((s, i) => { if (s > name[i]) name[i] = s; }); }
         for (const z of await this.readNumber(card)) if (!numbers.some(q => q.n === z.n && q.of === z.of)) numbers.push(z);
       } catch (e) { console.warn('Texterkennung', e); }
       const [a, b] = this.rank(sum, name, numbers, 2);
       if (a.sure || a.score - b.score > 0.15) break;                                              // reicht schon
     }
-    return { results: this.rank(sum, name, numbers), numbers, read, ms: { image: Math.round(t1 - t0), number: Math.round(performance.now() - t1) } };
+    const results = this.rank(sum, name, numbers);
+    return { results, lang: this.printedLang(results[0].card, read), numbers, read, ms: { image: Math.round(t1 - t0), number: Math.round(performance.now() - t1) } };
   }
 }

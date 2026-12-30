@@ -5,6 +5,10 @@ on:
     # Cardmarket veröffentlicht die Preisdatei gegen 2 Uhr UTC.
     - cron: '37 4 * * *'
   workflow_dispatch:
+  # Die App erwartet das Schema, das zu ihr gehört, daher gleich nach dem Merge einspielen.
+  push:
+    branches: [claude/project-thread-630fxm]
+    paths: ['supabase/migrations/**', 'tools/data/**']
 
 permissions:
   contents: read

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <main id="login" hidden>
@@ -52,6 +52,7 @@
       <div id="filters" class="row" hidden>
         <select id="set-filter" aria-label="Nach Set filtern"></select>
         <select id="rarity-filter" aria-label="Nach Seltenheit filtern"></select>
+        <select id="lang-filter" aria-label="Nach Sprache filtern" hidden></select>
         <select id="show-filter" aria-label="Einträge eingrenzen">
           <option value="">Alles zeigen</option>
           <option value="double">Nur doppelte</option>
@@ -79,6 +80,7 @@
 
   <main id="view-search" hidden>
     <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
+    <div class="langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="have" role="group" aria-label="Karten im Set" hidden>
       <button type="button" class="chip" data-have="">Alle</button>
@@ -107,6 +109,7 @@
 <dialog id="scan" aria-label="Karte scannen">
   <video id="scan-video" playsinline muted autoplay></video>
   <div id="scan-frame" aria-hidden="true"></div>
+  <div class="langs" role="group" aria-label="Sprache der Karte"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
   <p id="scan-hint" role="status"></p>
   <span id="scan-count" role="status"></span>
   <div id="scan-bar">
@@ -131,6 +134,7 @@
       <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
     </div>
     <div id="card-trend" class="trend" hidden></div>
+    <label id="card-lang-row">Sprache<select id="card-lang"></select></label>
     <fieldset id="variants"><legend>Ausführung</legend><div></div></fieldset>
     <div class="pair">
       <div><span id="qty-label">Anzahl</span><div class="stepper" role="group" aria-labelledby="qty-label">
@@ -154,7 +158,7 @@
     <button id="save" class="primary"></button>
     <button id="wish-open" type="button" hidden></button>
     <button id="remove" type="button" class="danger" hidden></button>
-    <p class="quiet">Preise von Cardmarket. Sie fassen alle Sprachen und Zustände zusammen.</p>
+    <p id="price-note" class="quiet"></p>
   </form>
 </dialog>
 
@@ -250,6 +254,6 @@
 
 <p id="toast" role="status"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

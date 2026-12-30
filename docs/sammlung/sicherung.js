@@ -1,5 +1,5 @@
 // Sicherung der Sammlung als Datei, Wiederherstellen und Import aus anderen Apps.
-import { FIELDS, chooseVariant, decode, guessColumns, matchCards, parseTable, readRows, toData } from './import.js?v=1';
+import { FIELDS, chooseVariant, decode, guessColumns, matchCards, parseTable, readRows, toData } from './import.js?v=2';
 
 const $ = id => document.getElementById(id);
 class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler
@@ -126,7 +126,7 @@ export function initBackup(app) {
     const get = async what => { const r = await fetch(`${TCGDEX}/${what}`); if (!r.ok) throw new Hint('Der englische Katalog ist gerade nicht erreichbar.'); return new Map((await r.json()).map(x => [x.id, x.name])); };
     return english ||= Promise.all([get('sets'), get('cards')]).then(([sets, cards]) => ({ sets, cards })).catch(e => { english = null; throw e; });
   }
-  const loadCards = ids => inChunks(ids, 60, part => pages(() => app.db.from('cards').select('id,set_id,number,card_texts(lang,name,image_url)').in('set_id', part).order('id')))
+  const loadCards = ids => inChunks(ids, 60, part => pages(() => app.db.from('cards').select('id,set_id,number,card_texts(lang,name,other_names,image_url)').in('set_id', part).order('id')))
     .then(list => list.map(c => ({ ...c, texts: c.card_texts })));
 
   async function showTable(parsed, fileName) {

@@ -178,7 +178,7 @@ export async function matchCards(entries, sets, loadCards, lang, extraNames = ne
     const fresh = [...new Set(ids)].filter(id => !bySet.has(id)); fresh.forEach(id => bySet.set(id, []));
     if (fresh.length) for (const c of await loadCards(fresh)) bySet.get(c.set_id)?.push(c);
   }
-  const fits = (e, c) => c.texts.some(t => sameName(e.name, t.name)) || extraNames.has(c.id) && sameName(e.name, extraNames.get(c.id));
+  const fits = (e, c) => c.texts.some(t => [t.name, ...(t.other_names || [])].some(n => sameName(e.name, n))) || extraNames.has(c.id) && sameName(e.name, extraNames.get(c.id));
   const open = entries.filter(e => !e.problem).map(e => ({ e, want: e.lang || lang }));
   for (const o of open) { o.sets = finder.find(o.e, o.want); o.card = null; o.unsure = false; }
   await need(open.flatMap(o => o.sets));

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, el, check, message, money, cents, cards, toast, variantName, numberOf, refresh, redraw, openCard, items()
+// app: db, el, check, message, money, cents, cards, toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, openCard, items()
 export function initOrder(app) {
   const { el, check, message, money } = app;
   let folders = [], wishes = [], ready = false, scope = 'all', picking = false, picked = new Set();
@@ -186,7 +186,7 @@ export function initOrder(app) {
   let wish = null, wishCard = null;
   function openWish(c, variants, existing) {
     wishCard = c; wish = existing || null;
-    $('wish-title').textContent = wish ? 'Wunsch bearbeiten' : 'Auf die Wunschliste'; $('wish-name').textContent = `${c.name}, ${c.set_name || c.set_id} ${app.numberOf(c)}`;
+    $('wish-title').textContent = wish ? 'Wunsch bearbeiten' : 'Auf die Wunschliste'; $('wish-name').textContent = `${app.title(c)}, ${app.setName(c)} ${app.numberOf(c)}${app.foreign(c)}`;
     $('wish-variant').replaceChildren(new Option('Egal', ''), ...variants.map(v => new Option(`${app.variantName(v)} (${money(v.price?.price)})`, v.variant_key)));
     $('wish-variant').value = wish?.variant_key || '';
     $('wish-price').value = wish?.max_price != null ? (wish.max_price / 100).toFixed(2).replace('.', ',') : ''; $('wish-note').value = wish?.note || '';
@@ -201,7 +201,7 @@ export function initOrder(app) {
       const table = app.db.from('wishlist_items');
       const saved = check(wish ? await table.update(row).eq('id', wish.id).select('id') : await table.insert(row).select('id'));
       if (!saved.length) throw new Error('Der Wunsch ist nicht mehr vorhanden.');
-      $('wish').close(); $('card').close(); app.toast(wish ? 'Gespeichert' : `${wishCard.name} steht auf der Wunschliste`); await app.refresh();
+      $('wish').close(); $('card').close(); app.toast(wish ? 'Gespeichert' : `${app.title(wishCard)} steht auf der Wunschliste`); await app.refresh();
     } catch (err) { $('wish-error').textContent = err?.code === '23505' ? 'Diese Karte steht schon auf deiner Wunschliste.' : message(err); }
     $('wish-save').disabled = false;
   };
@@ -222,10 +222,10 @@ export function initOrder(app) {
   // --- Liste als Text teilen ---
   $('scope-share').onclick = async () => {
     const wishing = scope === 'wish';
-    const lines = source().toSorted((a, b) => byName.compare(a.name, b.name)).map(i => {
+    const lines = source().toSorted((a, b) => byName.compare(app.title(a), app.title(b))).map(i => {
       const kind = i.finish && i.finish !== 'normal' ? `, ${app.variantName(i)}` : '';
       const extra = wishing ? (i.max_price != null ? `, bis ${money(i.max_price)}` : '') : `, ${i.condition}${i.price != null ? `, ${money(i.price)}` : ''}`;
-      return `${!wishing && i.trade_quantity > 1 ? i.trade_quantity + '× ' : ''}${i.name} (${i.set_name || i.set_id} ${app.numberOf(i)}${kind})${extra}`;
+      return `${!wishing && i.trade_quantity > 1 ? i.trade_quantity + '× ' : ''}${app.title(i)} (${app.setName(i)} ${app.numberOf(i)}${kind}${app.foreign(i)})${extra}`;
     });
     const text = `${wishing ? 'Ich suche' : 'Ich tausche'}:\n${lines.join('\n')}`;
     try {
