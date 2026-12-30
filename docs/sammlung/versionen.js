@@ -1,6 +1,8 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.20.1', date: '2026-12-30', title: 'Neues Logo', news: [
+    'Die App hat ein neues Symbol: ein Kartenfächer mit goldener Karte. Auf dem iPhone erscheint es womöglich erst, wenn du die App neu zum Home-Bildschirm hinzufügst.'] },
   { version: '1.20', date: '2026-12-30', title: 'Neue Leisten, Profil und Profilbild', news: [
     'Unten gibt es jetzt fünf Punkte: Sammlung, Decks, Scannen, Suchen und Profil. Oben in der Sammlung stehen Karten, Ordner, Wünsche und Tausch.',
     'Unter „Profil“ liegen Freunde, Link zur Sammlung, Preisalarm, Import und Backup, Konto und diese Übersicht.',
