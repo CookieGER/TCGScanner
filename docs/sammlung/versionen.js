@@ -1,11 +1,12 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.26.1', date: '2026-12-30', title: 'Hinweise verdecken keine Knöpfe', news: [
+    'Kurze Hinweise wie „4 Karten auf die Wunschliste gesetzt“ stehen jetzt über den Knöpfen am unteren Rand.'] },
   { version: '1.26', date: '2026-12-30', title: 'Wantliste auswählen', news: [
     'In der Wantliste eines Set-Binders wählst du jetzt, welche fehlenden Karten du möchtest: nach Seltenheit, zum Beispiel nur Häufig, und mit einem Höchstpreis je Karte.',
     'Anzahl und Summe passen sich sofort an. Die Auswahl gilt für die Wunschliste und für den Text für Cardmarket.',
-    'Auch aus der Wunschliste kannst du so nur einen Teil für Cardmarket kopieren.',
-    'Kurze Hinweise wie „4 Karten auf die Wunschliste gesetzt“ verdecken die Knöpfe am unteren Rand nicht mehr.'] },
+    'Auch aus der Wunschliste kannst du so nur einen Teil für Cardmarket kopieren.'] },
   { version: '1.25.2', date: '2026-12-30', title: 'Kein gelber Rand mehr', news: [
     'Beim Vergrößern einer Karte und nach dem Schließen von Fenstern erschien auf dem iPhone ein gelber Rand. Er ist weg.'] },
   { version: '1.25.1', date: '2026-12-30', title: 'Wantliste für Cardmarket', news: [
