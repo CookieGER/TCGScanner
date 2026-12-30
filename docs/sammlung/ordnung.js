@@ -246,6 +246,8 @@ export function initOrder(app) {
   };
 
   return {
+    // Für den Stand auf dem Gerät (geraet.js)
+    snapshot: () => ({ ready, folders, wishes }), restore: s => { ({ ready, folders, wishes } = s); },
     load, reset, home: () => setScope('all'), source, units, drawScopes, fillCard, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
     folderNames: i => folders.filter(f => i.folders.has(f.id)).map(f => f.name),

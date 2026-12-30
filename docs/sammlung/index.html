@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <main id="login" hidden>
@@ -37,7 +37,8 @@
       </button>
       <button id="account" type="button" aria-label="Konto und Sicherung"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></button>
     </header>
-    <div id="offline" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
+    <div id="update" class="notice" role="status" hidden><p>Eine neue Version der App ist da.</p><button type="button">Jetzt laden</button></div>
+    <div id="offline" class="notice" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
     <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
       <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
@@ -217,7 +218,13 @@
       <p id="password-note" role="status"></p>
     </form>
   </details>
+  <button id="versions-open" class="plain"></button>
   <button id="logout" class="danger">Abmelden</button>
+</dialog>
+
+<dialog id="versions" aria-labelledby="versions-title">
+  <header class="top"><h2 id="versions-title">Was ist neu?</h2><button type="button" class="plain" data-close>Schließen</button></header>
+  <div id="versions-list"></div>
 </dialog>
 
 <dialog id="backup" aria-labelledby="backup-title">
@@ -262,6 +269,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
