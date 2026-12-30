@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 <main id="login" hidden>
@@ -417,6 +417,11 @@
   <div class="stack">
     <header class="top"><h2 id="wants-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
     <div id="wants-range" class="segments" role="group" aria-label="Umfang"></div>
+    <section id="wants-pick" class="friend-box" aria-labelledby="wants-pick-title">
+      <h3 id="wants-pick-title">Welche Karten?</h3>
+      <div id="wants-rarity" class="choices" role="group" aria-label="Seltenheit"></div>
+      <label>Höchstens je Karte (€)<input id="wants-max" type="text" inputmode="decimal" placeholder="kein Limit" autocomplete="off"></label>
+    </section>
     <p id="wants-sum" role="status"></p>
     <p class="error" id="wants-error" role="alert"></p>
     <button id="wants-wish" type="button"></button>
@@ -613,6 +618,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=31"></script>
+<script type="module" src="app.js?v=32"></script>
 </body>
 </html>
