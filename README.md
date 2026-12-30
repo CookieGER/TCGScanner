@@ -2,9 +2,16 @@
 
 Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche Pokémon-Karten.
 
+## Sammlung
+
+`docs/sammlung/` ist die App: anmelden, Karten suchen, hinzufügen, filtern und sortieren. Auch sie kommt ohne Build-Schritt aus und spricht über `@supabase/supabase-js` direkt mit Supabase. Adresse und öffentlicher Schlüssel stehen in `docs/sammlung/config.js`. Der Schlüssel darf öffentlich sein, den Zugriff regelt die Row Level Security in der Datenbank.
+
+- Konten legt man in Supabase unter Authentication an. „Allow new users to sign up“ muss ausgeschaltet sein.
+- Der Wert einer Karte ist der Cardmarket-Trend. Weicht er mehr als das Zehnfache vom 30-Tage-Schnitt ab, zählt der Schnitt.
+
 ## Scanner-Test
 
-`docs/` enthält eine Testseite ohne Build-Schritt. Sie erkennt Karten direkt im Browser:
+`docs/` enthält eine Testseite (`docs/index.html`) ohne Build-Schritt. Sie erkennt Karten direkt im Browser:
 
 1. `docs/rectify.js` findet die Kartenkanten und entzerrt die Karte.
 2. MobileNet V3 berechnet je einen Bildvektor für die ganze Karte und das Motiv, beide in Graustufen. So stört der Glanz von Holo-Karten weniger. Verglichen wird mit `docs/data/index.bin`.

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sammlung">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16213a">
+<meta name="robots" content="noindex">
+<title>Kartensammlung</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<main id="login" hidden>
+  <form id="login-form">
+    <h1>Kartensammlung</h1>
+    <label>E-Mail<input id="email" type="email" autocomplete="username" autocapitalize="none" required></label>
+    <label>Passwort<input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Anmelden</button>
+    <p class="error" id="login-error" role="alert"></p>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <main id="view-collection">
+    <header class="top">
+      <div><h1 id="worth">–</h1><p id="worth-note" class="quiet"></p></div>
+      <button id="account" class="plain">Konto</button>
+    </header>
+    <div id="tools">
+      <input id="filter" type="search" placeholder="In der Sammlung suchen" aria-label="In der Sammlung suchen" autocomplete="off">
+      <div class="row">
+        <select id="sort" aria-label="Sortieren nach">
+          <option value="new">Neueste zuerst</option>
+          <option value="value">Wert, höchster zuerst</option>
+          <option value="name">Name</option>
+          <option value="set">Set und Nummer</option>
+          <option value="dex">Pokédex-Nummer</option>
+        </select>
+        <select id="set-filter" aria-label="Nach Set filtern"></select>
+      </div>
+    </div>
+    <p id="filtered" class="quiet" role="status"></p>
+    <div id="binder"></div>
+    <div id="empty" hidden>
+      <h2>Noch keine Karten</h2>
+      <p>Suche eine Karte nach Name, Nummer oder Set und lege sie in deine Sammlung.</p>
+      <button id="empty-add" class="primary">Karte suchen</button>
+    </div>
+  </main>
+
+  <main id="view-search" hidden>
+    <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
+    <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <p id="search-note" class="quiet" role="status"></p>
+    <div id="results" class="page"></div>
+    <button id="more" hidden>Mehr anzeigen</button>
+    <div id="sets"></div>
+  </main>
+
+  <nav id="tabs">
+    <button data-tab="collection" aria-current="page">Sammlung</button>
+    <button data-tab="search">Karten suchen</button>
+  </nav>
+</div>
+
+<dialog id="card" aria-labelledby="card-name">
+  <form id="card-form" method="dialog">
+    <header class="top"><h2 id="card-name"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="card-head"><div id="card-image"></div>
+      <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
+    </div>
+    <fieldset id="variants"><legend>Ausführung</legend><div></div></fieldset>
+    <div class="pair">
+      <div><span id="qty-label">Anzahl</span><div class="stepper" role="group" aria-labelledby="qty-label">
+        <button type="button" id="minus" aria-label="Eine weniger">−</button>
+        <input id="quantity" type="text" inputmode="numeric" pattern="[0-9]*" aria-labelledby="qty-label" required>
+        <button type="button" id="plus" aria-label="Eine mehr">+</button></div></div>
+      <label>Zustand<select id="condition"></select></label>
+    </div>
+    <details id="extra"><summary>Kaufpreis und Notiz</summary>
+      <div class="pair">
+        <label>Kaufpreis je Karte (€)<input id="purchase-price" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <label>Gekauft am<input id="purchase-date" type="date"></label>
+      </div>
+      <label>Notiz<textarea id="note" rows="2"></textarea></label>
+    </details>
+    <p class="error" id="card-error" role="alert"></p>
+    <button id="save" class="primary"></button>
+    <button id="remove" type="button" class="danger" hidden></button>
+    <p class="quiet">Preise von Cardmarket. Sie fassen alle Sprachen und Zustände zusammen.</p>
+  </form>
+</dialog>
+
+<dialog id="account-dialog" aria-labelledby="account-title">
+  <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
+  <p>Angemeldet als <b id="who"></b></p>
+  <form id="password-form">
+    <label>Neues Passwort<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+    <button>Passwort ändern</button>
+    <p id="password-note" role="status"></p>
+  </form>
+  <button id="logout">Abmelden</button>
+</dialog>
+
+<p id="toast" role="status"></p>
+<script src="../vendor/supabase/supabase.js"></script>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
