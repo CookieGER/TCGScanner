@@ -1,7 +1,8 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=1';
 import { initTrend } from './verlauf.js?v=1';
-import { initOrder } from './ordnung.js?v=1';
+import { initOrder } from './ordnung.js?v=2';
+import { initBackup } from './sicherung.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -365,6 +366,9 @@ const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, ar
 
 const order = initOrder({
   get db() { return db; }, items: () => items, el, check, message, money, cents, toast, variantName, numberOf, refresh, redraw: drawCollection,
+});
+initBackup({
+  get db() { return db; }, items: () => items, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
 });
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf });
 $('scan-open').onclick = $('empty-scan').onclick = scan.open;

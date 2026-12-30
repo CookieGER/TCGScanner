@@ -3,6 +3,7 @@
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
+  python sync.py backup    geänderte Sammlungen in der Datenbank sichern
 
 Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort in der URL).
 """
@@ -284,8 +285,16 @@ def prices(conn):
           f'{thinned} alte Werte ausgedünnt, Datenbank {size} MB')
 
 
+# --- Sicherung ---------------------------------------------------------------
+
+def backup(conn):
+    made = conn.execute('select public.make_backups()').fetchone()[0]
+    conn.commit()
+    print(f'{made} geänderte Sammlungen gesichert')
+
+
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices}
+    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:
