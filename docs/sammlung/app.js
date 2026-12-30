@@ -1,14 +1,14 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=3';
+import { initScan } from './scan.js?v=4';
 import { initTrend } from './verlauf.js?v=5';
-import { initOrder } from './ordnung.js?v=6';
+import { initOrder } from './ordnung.js?v=7';
 import { initBackup } from './sicherung.js?v=3';
 import { initFriends } from './freunde.js?v=2';
 import { initDeal } from './tausch.js?v=1';
 import { initStats } from './statistik.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=3';
+import { initVersions } from './versionen.js?v=4';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -395,14 +395,41 @@ function markOwned() {
 // --- Karte hinzufügen oder ändern --------------------------------------------
 
 let card = null, item = null, variants = [], prints = [];
-$('condition').append(...Object.entries(CONDITIONS).map(([k, n]) => new Option(n, k)));
+for (const id of ['condition', 'page-condition']) { $(id).append(...Object.entries(CONDITIONS).map(([k, n]) => new Option(n, k))); $(id).value = 'NM'; }
 
-// Verbindet Ausführungen mit ihren Preisen, die gewöhnlichste mit Preis zuerst.
-function rankVariants(vs, ps) {
+// Ausführungen einer Karte mit Preis, die gewöhnlichste zuerst.
+function arrange(vs, ps) {
   const finishes = ['normal', 'holo', 'reverse'], simple = v => (v.price?.price == null ? 100 : 0) + ((v.subtype || 'unbegrenzt') !== 'unbegrenzt' ? 10 : 0) + v.stamps.length + (v.foil ? 1 : 0) + (v.size && v.size !== 'Standard' ? 1 : 0);
-  return vs.map(v => ({ ...v, price: ps.find(p => p.variant_key === v.variant_key) }))
+  return vs.map(v => ({ ...v, price: ps.find(p => p.card_id === v.card_id && p.variant_key === v.variant_key) }))
     .sort((a, b) => simple(a) - simple(b) || finishes.indexOf(a.finish) - finishes.indexOf(b.finish) || collator.compare(variantName(a), variantName(b)));
 }
+async function lookup(ids) {
+  const [vs, ps] = (await Promise.all(['card_variants', 'variant_prices'].map(t => db.from(t).select('*').in('card_id', ids)))).map(check);
+  return new Map(ids.map(id => [id, arrange(vs.filter(v => v.card_id === id), ps)]));
+}
+
+// Nimmt mehrere Karten auf einmal auf. save() lässt sich nach einem Fehler gefahrlos wiederholen:
+// IDs und neue Anzahlen stehen vorher fest, deshalb zählt nichts doppelt.
+async function addMany(list, folder, condition) {
+  if (!fresh) settled = refresh(); await settled;
+  if (!fresh) throw new Error(loadError || 'Load failed');
+  const entries = new Map();
+  for (const { card: c, variant_key } of list) { const key = `${c.card_id} ${c.lang} ${variant_key}`, e = entries.get(key); if (e) e.quantity++; else entries.set(key, { card: c, variant_key, quantity: 1 }); }
+  const blank = i => i.purchase_price == null && !i.purchase_date && !i.note, inFolder = i => folder ? i.folders.size === 1 && i.folders.has(folder) : !i.folders.size;
+  const rows = [], more = [];
+  for (const e of entries.values()) {
+    const same = items.find(i => i.card_id === e.card.card_id && i.lang === e.card.lang && i.variant_key === e.variant_key && i.condition === condition && blank(i) && inFolder(i));
+    if (same) more.push({ id: same.id, quantity: same.quantity + e.quantity }); else rows.push({ id: crypto.randomUUID(), card_id: e.card.card_id, lang: e.card.lang, variant_key: e.variant_key, quantity: e.quantity, condition });
+  }
+  return { async save() {
+    if (rows.length) check(await db.from('collection_items').upsert(rows, { onConflict: 'id', ignoreDuplicates: true }));
+    await order.putInFolder(folder, rows.map(r => r.id));
+    for (const m of more) if (!check(await db.from('collection_items').update({ quantity: m.quantity }).eq('id', m.id).select('id')).length) throw new Error('Ein Eintrag ist nicht mehr vorhanden.');
+    for (const e of entries.values()) await order.fulfil(e.card, e.variant_key).catch(() => {});
+    settled = refresh();
+  } };
+}
+
 async function openCard(c, existing = null, wish = null) {
   c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true;
   const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
@@ -424,7 +451,7 @@ async function openCard(c, existing = null, wish = null) {
       db.from('card_texts').select('lang,name,rarity,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
     if (card !== c) return;
     const preset = existing?.variant_key ?? wish?.variant_key ?? c.variant_key;
-    variants = rankVariants(vs, ps);
+    variants = arrange(vs, ps);
     if (!variants.length) throw new Error('Zu dieser Karte fehlt die Ausführung in der Datenbank.');
     $('variants').lastElementChild.replaceChildren(...variants.map((v, n) => {
       const r = el('input'); r.type = 'radio'; r.name = 'variant'; r.value = v.variant_key; r.checked = preset ? v.variant_key === preset : n === 0; r.onchange = drawPrices;
@@ -537,14 +564,17 @@ const friends = initFriends({
   openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); },
 });
 const deal = initDeal({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants,
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
 });
 const stats = initStats({
   items: () => items, el, money, cards, setName, row: trend.row, change: trend.change,
   // Zeigt in der Ansicht „Karten“ nur, was zu einer Zeile der Verteilung gehört.
   filterBy(field, value) { order.home(); $(field).value = value; drawCollection(); },
 });
-const scan = initScan({ openCard, pocket, el, ownedCount, numberOf, language: () => lang });
+const scan = initScan({
+  openCard, pocket, el, ownedCount, numberOf, language: () => lang, cards, message, variantName, lookup, addMany,
+  folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
+});
 setLang(lang);
 initSheets();
 initDevice(() => { updateReady = true; $('update').hidden = false; });

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <main id="login" hidden>
@@ -102,6 +102,7 @@
   <div id="scan-frame" aria-hidden="true"></div>
   <div class="segments langs" role="group" aria-label="Sprache der Karte"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
   <p id="scan-hint" role="status"></p>
+  <div id="scan-mode" class="segments" role="group" aria-label="Was möchtest du scannen?"><button type="button" data-mode="card">Karte</button><button type="button" data-mode="page">Binderseite</button></div>
   <span id="scan-count" role="status"></span>
   <div id="scan-bar">
     <button type="button" data-close>Fertig</button>
@@ -111,10 +112,25 @@
 </dialog>
 
 <dialog id="hits" aria-labelledby="hits-title">
-  <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" data-close>Neu scannen</button></header>
+  <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" id="hits-close" data-close>Neu scannen</button></header>
+  <div id="hits-slot" hidden><div id="hits-photo"></div><div><p>Tippe auf die richtige Karte. Ist sie nicht dabei, suche sie.</p><button type="button" id="hits-drop"></button></div></div>
   <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Glurak 4/102" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
   <p id="hits-note" class="quiet" role="status"></p>
   <div id="hits-list" class="page"></div>
+</dialog>
+
+<dialog id="page" aria-labelledby="page-title">
+  <div class="stack">
+    <header class="top"><h2 id="page-title"></h2><button type="button" class="plain" data-close>Neu scannen</button></header>
+    <p id="page-note" role="status"></p>
+    <button id="page-owned" type="button" class="plain" hidden></button>
+    <div id="page-grid"></div>
+    <div class="pair">
+      <label>Zustand aller Karten<select id="page-condition"></select></label>
+      <label id="page-folder-row">In Ordner<select id="page-folder"></select></label>
+    </div>
+    <div class="bar"><p class="error" id="page-error" role="alert"></p><button id="page-save" type="button" class="primary"></button></div>
+  </div>
 </dialog>
 
 <dialog id="card" aria-labelledby="card-name">
@@ -334,6 +350,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

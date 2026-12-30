@@ -250,6 +250,8 @@ export function initOrder(app) {
     snapshot: () => ({ ready, folders, wishes }), restore: s => { ({ ready, folders, wishes } = s); },
     load, reset, home: () => setScope('all'), source, units, drawScopes, fillCard, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
+    folderList: () => folders,
+    async putInFolder(id, items) { if (id && items.length) check(await app.db.from('folder_items').upsert(items.map(i => ({ folder_id: id, item_id: i })), { onConflict: 'folder_id,item_id', ignoreDuplicates: true })); },
     folderNames: i => folders.filter(f => i.folders.has(f.id)).map(f => f.name),
     get wishes() { return wishes; }, get wishing() { return scope === 'wish'; }, get scope() { return scope; }, cardFolders, get picking() { return picking; },
     get ready() { return ready; }, isPicked: i => picked.has(i.id), setShown(list) { shown = list; },
