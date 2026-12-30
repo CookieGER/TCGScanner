@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=8';
+import { initScan } from './scan.js?v=9';
 import { initTrend } from './verlauf.js?v=6';
 import { initOrder } from './ordnung.js?v=13';
 import { initBackup } from './sicherung.js?v=7';
@@ -10,7 +10,7 @@ import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=14';
+import { initVersions } from './versionen.js?v=15';
 import { initCalendar } from './kalender.js?v=4';
 import { initDecks } from './decks.js?v=5';
 import { FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=3';

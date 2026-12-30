@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <main id="login" hidden>
@@ -129,7 +129,7 @@
 <dialog id="scan" aria-label="Karte scannen">
   <video id="scan-video" playsinline muted autoplay></video>
   <div id="scan-view">
-    <header><button type="button" class="pool-open" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button><span id="scan-count" role="status"></span></header>
+    <header><button type="button" id="scan-auto" aria-label="Foto automatisch auslösen">Auto</button><button type="button" class="pool-open" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button><span id="scan-count" role="status"></span></header>
     <div id="scan-room"><div id="scan-frame" aria-hidden="true"></div></div>
     <p id="scan-hint" role="status"></p>
     <button type="button" id="scan-review" hidden></button>
@@ -148,6 +148,7 @@
     <div id="pool-games"></div>
     <p class="quiet">Sprache der Karten</p>
     <div id="pool-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <p class="quiet">Beim Scannen erkennt die App die Sprache meist selbst. Deine Auswahl gilt, wenn sie unsicher ist.</p>
     <button type="button" data-close>Fertig</button>
   </div>
 </dialog>
@@ -552,6 +553,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=21"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>

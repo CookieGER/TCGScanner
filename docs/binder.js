@@ -1,6 +1,6 @@
 // Findet auf einem Foto alle Karten: Binderseite mit beliebig vielen Fächern, auch leeren, schräg oder in Toploadern.
-import { findCard, warp } from './rectify.js?v=4';
-import { align, grey, prepare, title, titleFit } from './align.js?v=1';
+import { findCard, warp } from './rectify.js?v=5';
+import { align, grey, prepare, title, titleFit, wordingFit } from './align.js?v=2';
 
 const CW = 63, CH = 88, LONG = 800, K = 4; // Kartenmaß in mm, lange Seite des Arbeitsbilds, Verkleinerung für die grobe Suche
 const CAP = 30;                            // Kanten zählen höchstens so viel: Eine durchgehende Linie schlägt ein paar grelle Punkte
@@ -167,7 +167,7 @@ export async function findCards(scanner, src, picture, step = () => {}) {
     const near = []; for (const c of list) { if (Math.abs(c.x - spot.x) < 14 * c.k && Math.abs(c.y - spot.y) < 16 * c.k && !near.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 1.5 * c.k && Math.abs(o.k / c.k - 1) < 0.03)) near.push(c); if (near.length >= 10) break; }
     const looks = near.slice(0, LOOKS).map(look).filter(c => c.vectors); if (!looks.length) return { ...spot, flat: 0, match: 0, checked: {} };
     const checked = {}; let best = { ...spot, flat: looks[0].flat, vectors: looks[0].vectors, match: 0 };
-    const rows = scanner.closest(looks.map(c => c.vectors), count), pictures = await Promise.all(rows.map(picture));
+    const rows = scanner.closest(looks.map(c => c.vectors), count), pictures = await Promise.all(rows.map(row => picture(row)));
     rows.forEach((row, i) => {
       if (!pictures[i] || best.match > 0.9) return;
       for (const c of near) { const r = align(photo, pictures[i], quadOf(c)); if (r && r.score > (checked[row] || 0)) { checked[row] = r.score; if (r.score > best.match) best = { ...best, match: r.score, ...(r.score > 0.58 && { ...pose(r.quad), exact: r.quad }) }; } }
@@ -200,7 +200,7 @@ export async function findCards(scanner, src, picture, step = () => {}) {
     let quad = scaled(c.exact || quadOf(c));
     if (c.exact) { // jetzt sitzt der Ausschnitt genau: ähnliche Karten und andere Sprachen fair vergleichen
       const card = cutCard(src, quad, 315, 440); c.vectors = scanner.vectors(card); free(card);
-      const rows = scanner.closest([c.vectors], 6), pictures = await Promise.all(rows.map(picture));
+      const rows = scanner.closest([c.vectors], 6), pictures = await Promise.all(rows.map(row => picture(row)));
       rows.forEach((row, i) => { const r = pictures[i] && align(photo, pictures[i], c.exact); if (!r) return; c.checked[row] = Math.max(c.checked[row] || 0, r.score); if (r.score > c.match) { c.match = r.score; quad = scaled(r.quad); } });
     }
     if (c.match < MATCH && (!c.vectors || c.flat < 3.2 || c.v < 0.5)) continue;
@@ -210,10 +210,11 @@ export async function findCards(scanner, src, picture, step = () => {}) {
 }
 
 // Bestimmt zu einer gefundenen Karte die Treffer, sicherster zuerst, wie scanner.identify für eine einzelne Karte.
+// picture(zeile, sprache) liefert das Vergleichsbild in dieser Sprache (wording).
 // lang ist die gewählte Sprache. Auf einer Seite dürfen Sprachen gemischt sein.
 export async function resolveCard(scanner, src, c, lang, picture) {
   const card = cutCard(src, c.quad, 945, 1320), digits = []; let read = '', numbers = {};
-  const rowScore = o => Math.max(0, ...o.v.map(row => c.checked[row] || 0)), other = lang === 'ja' ? 'de' : 'ja', matched = c.match >= MATCH;
+  const rowScore = o => Math.max(0, ...o.v.map(row => c.checked[row] || 0)), others = { de: ['ja', 'en'], en: ['ja'], ja: ['de', 'en'] }[lang], matched = c.match >= MATCH;
   const rankIn = (l, numbers) => {
     scanner.setLang(l);
     const image = c.vectors ? scanner.compare([c.vectors]) : new Float32Array(scanner.cards.length), names = read && l !== 'ja' ? scanner.nameMatch(read) : new Float32Array(image.length);
@@ -233,23 +234,51 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   }
   let results = rankIn(lang, numbers[lang]);
   // Andere Sprache: Ihr Bild passt besser, oder nur ihre Nummer passt und der Name ist nicht lesbar.
-  const first = results[0], ahead = rankIn(other, numbers[other] || [])[0];
-  if (ahead && (matched ? ahead.match > first.match + 0.015 || (ahead.match >= first.match - 0.005 && !first.number && first.name < 0.65) : ahead.score > first.score + 0.1) && !(first.name >= 0.8 && lang !== 'ja')) {
+  // Englisch enthält alle deutschen Karten und dazu die, die es nur auf Englisch gibt. Es zählt deshalb nur, wenn es wirklich besser passt.
+  for (const other of others) {
+    const first = results[0], extra = other === 'en', ahead = rankIn(other, numbers[other] || [])[0]; if (!ahead) continue;
+    // Teilen sich viele Drucke ein Motiv, kann der richtige nur auf Englisch erschienen sein. Das zeigt erst die Nummer.
+    const reprint = extra && (scanner.game.both || scanner.game.line) && !first.number;
+    const better = matched ? ahead.match > first.match + 0.015 || (!extra && ahead.match >= first.match - 0.005 && !first.number && first.name < 0.65) : ahead.score > first.score + 0.1;
+    if (!reprint && (!better || (first.name >= 0.8 && first.lang !== 'ja'))) continue;
     try { await readAll(other); } catch { numbers[other] = []; }
     const there = rankIn(other, numbers[other]);
-    if (there[0].match > first.match + 0.015 || there[0].number || there[0].name >= 0.8) results = there;
+    if (there[0].number || (better && (there[0].match > first.match + 0.015 || there[0].name >= 0.8))) results = there;
   }
   // Der Namenszug auf dem Vergleichsbild ist deutsch, der auf der Karte nicht (oder umgekehrt).
-  let doubt = false, print = null;
+  let doubt = false, print = null; const plainly = results;
   if (matched) {
     const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.game.pictures || scanner.image(row).slice(0, 2);
     const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n);
-    if (fit != null && first.lang === 'ja' && from !== 'ja') { if (fit > 0.55) { const there = rankIn('de', []); if (there[0].match >= MATCH) results = there; } }
+    if (fit != null && first.lang === 'ja' && from !== 'ja') { if (fit > 0.55) { const there = ['de', 'en'].map(l => rankIn(l, [])).find(r => r[0].match >= MATCH); if (there) results = there; } }
     else if (fit != null && fit < 0.47 && from === (first.lang === 'ja' ? 'ja' : 'de')) {
       scanner.setLang(first.lang); const other = first.lang === 'ja' ? 'ja' : scanner.printedLang(first.card, read);
       if (other === 'en') print = 'en';
       else { doubt = true; const twin = first.lang === 'ja' ? [] : rankIn('ja', []).filter(r => r.match > first.match - 0.05).slice(0, 3); results = [...twin, ...results]; }
     } else if (fit > 0.7 && from === 'en' && first.lang !== 'ja' && !same) print = 'en';
+    // Heißt die Karte in beiden Sprachen gleich oder ist der Name nicht lesbar, entscheidet der übrige Text.
+    const now = plainly === results || !doubt ? results[0] : plainly[0];
+    if (now.lang !== 'ja' && scanner.game.texts) {
+      scanner.setLang(now.lang); const own = scanner.nameScore(read, now.card.n), foreign = now.card.t.length ? scanner.nameScore(read, now.card.t[0]) : 0;
+      const both = scanner.inLang(now.card, now.lang === 'de' ? 'en' : 'de'), unread = Math.max(own, foreign) < 0.75;
+      if (unread || (both && Math.abs(own - foreign) <= 0.25)) {
+        const [de, en] = await Promise.all(['de', 'en'].map(l => picture(row, l))), lead = both && de && en ? wordingFit(card, de, en) : 0;
+        if (Math.abs(lead) > (doubt ? 0.15 : 0.05)) print = lead > 0 ? 'de' : 'en'; else if (!doubt && both && !en && from === 'de' && fit > 0.7 && !same) print = 'de';
+        // Japanische Karten mit demselben Motiv haben meist ein eigenes Vergleichsbild.
+        const ja = unread ? rankIn('ja', [])[0] : null, line = ja?.match > now.match - 0.05 ? ja.card.v.find(v => scanner.image(v).startsWith('ja/')) : null, here = print === 'en' ? en || de : print === 'de' ? de || en : now.lang === 'en' ? en || de : de || en;
+        let clear = !(ja?.match > now.match - 0.05);
+        if (line != null && here) { const there = await picture(line, 'ja'); clear = !!there; if (there && wordingFit(card, there, here) > 0.05) { results = rankIn('ja', []); print = null; doubt = false; } }
+        // War der Namenszug fremd, klärt das der Text, sofern keine japanische Karte ohne eigenes Bild infrage kommt.
+        if (doubt && print && clear) { doubt = false; results = plainly; }
+      }
+    }
+    // Ein englischer Druck kann auch aus einem Set stammen, das es auf Deutsch nie gab. Gleiche Motive trennt die Nummer.
+    if (results[0] === now && now.lang === 'de' && !now.number && !doubt) {
+      scanner.setLang('de'); if ((print || scanner.printedLang(now.card, read)) === 'en') {
+        let there = rankIn('en', numbers.en || []); if (twins(there)) { try { await readAll('en'); } catch { numbers.en = []; } there = rankIn('en', numbers.en); }
+        if (there[0].match > now.match - 0.05) { results = there; print = 'en'; }
+      }
+    }
   }
   const l = results[0].lang; scanner.setLang(l); let [top] = results;
   if (matched) { // sicher, wenn keine zweite Karte mit demselben Bild infrage kommt oder die Nummer entscheidet
@@ -284,7 +313,7 @@ export async function resolveFrames(scanner, frames, lang, picture, margin) {
     const guide = s => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * s * cw / 2, y + j * s * ch / 2]), edge = findCard(src, margin, CW / CH);
     const quads = [...(edge ? [edge] : []), guide(1), guide(0.92), guide(1.06)], photo = prepare(grey(src, w, LONG), w, LONG, cw * z / CW), checked = {};
     const vectors = quads.slice(0, 2).map(q => { const card = cutCard(src, q, 315, 440), v = scanner.vectors(card); free(card); return v; });
-    const rows = scanner.closest(vectors, 8), pictures = await Promise.all(rows.map(picture)); let top = { match: 0, quad: quads[0] };
+    const rows = scanner.closest(vectors, 8), pictures = await Promise.all(rows.map(row => picture(row))); let top = { match: 0, quad: quads[0] };
     rows.forEach((row, i) => { if (pictures[i]) for (const q of quads) { const r = align(photo, pictures[i], q.map(p => [p[0] * z, p[1] * z])); if (!r || r.score <= (checked[row] || 0)) continue; checked[row] = r.score; if (r.score > top.match) top = { match: r.score, quad: r.score > 0.58 ? r.quad.map(p => [p[0] / z, p[1] / z]) : quads[0] }; } });
     if (!best || top.match > best.c.match) best = { src, c: { ...top, checked, vectors: vectors[0], flat: 99, tries: quads.slice(1, 2) } };
     if (top.match >= MATCH) break;

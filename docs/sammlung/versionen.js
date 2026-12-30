@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.21', date: '2026-12-30', title: 'Automatisches Foto und Spracherkennung', news: [
+    'Der Scanner fotografiert von selbst, sobald eine Karte ruhig im Rahmen liegt, bei einzelnen Karten und in der Serie. Der Auslöser bleibt, „Auto“ oben links schaltet es ab.',
+    'Liegt dieselbe Karte noch einmal da, löst die App nicht von selbst aus. So zählt nichts versehentlich doppelt.',
+    'Auch beim Scannen einzelner Karten erkennt die App jetzt Deutsch, Englisch und Japanisch selbst. Der Knopf für Spiel und Sprache bleibt für unsichere Fälle.',
+    'Karten, die es nur auf Englisch gibt, findet der Scanner nun auch, wenn Deutsch eingestellt ist.'] },
   { version: '1.20', date: '2026-12-30', title: 'Neue Leisten, Profil und Profilbild', news: [
     'Unten gibt es jetzt fünf Punkte: Sammlung, Decks, Scannen, Suchen und Profil. Oben in der Sammlung stehen Karten, Ordner, Wünsche und Tausch.',
     'Unter „Profil“ liegen Freunde, Link zur Sammlung, Preisalarm, Import und Backup, Konto und diese Übersicht.',

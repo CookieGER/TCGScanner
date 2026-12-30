@@ -6,7 +6,8 @@ export function findCard(src, margin, aspect) {
   const k = N / src.width, w = N, h = Math.round(src.height * k);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
-  const d = g.getImageData(0, 0, w, h).data, gx = new Float32Array(w * h), gy = new Float32Array(w * h);
+  const d = g.getImageData(0, 0, w, h).data; c.width = c.height = 0;
+  const gx = new Float32Array(w * h), gy = new Float32Array(w * h);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     let a = 0, b = 0; const o = 4 * (y * w + x);
     for (let q = 0; q < 3; q++) { a = Math.max(a, Math.abs(d[o + 4 + q] - d[o - 4 + q])); b = Math.max(b, Math.abs(d[o + 4 * w + q] - d[o - 4 * w + q])); }

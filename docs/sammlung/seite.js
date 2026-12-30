@@ -1,8 +1,8 @@
 // Prüfliste für viele Karten auf einmal: eine ganze Binderseite oder eine Serie einzeln fotografierter Karten.
-import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=3';
-import { MARGIN } from '../capture.js?v=6';
+import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=4';
+import { MARGIN } from '../capture.js?v=7';
 import { readStand, saveStand } from './geraet.js?v=1';
-import { prepareCard } from '../align.js?v=1';
+import { prepareCard } from '../align.js?v=2';
 import { isPrivate, picture as privatePicture } from './bilder.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -15,16 +15,18 @@ export function initPage(tools, scan) {
   let serial = false, series = [], owner = null;           // serial: Die offene Liste ist die Serie. Sie bleibt, bis sie übernommen ist.
 
   // Vergleichsbilder kommen von TCGdex. Fehlt eines oder das Netz, zählen Bildmodell und Schrift.
-  const pictures = new Map();
-  function picture(row) {
+  const pictures = new Map();            // nach Adresse, die Zeilen zählt jedes Spiel für sich
+  // Mit Sprache: das Bild in dieser Sprache, für Deutsch gegen Englisch.
+  function picture(row, lang) {
     if (!scanner.game.compare) return null;   // Die Quelle erlaubt nur das Anzeigen der Bilder.
-    if (!pictures.has(row)) {
+    const url = lang ? scanner.picture(row).replace(/\/(de|en)\//, `/${lang}/`) : scanner.picture(row), at = lang ? `${url} text` : url;
+    if (!pictures.has(at)) {
       if (pictures.size > 600) pictures.clear();
-      const url = scanner.picture(row), slow = AbortSignal.timeout?.(6000);
-      pictures.set(row, (isPrivate(url) ? privatePicture(url) : fetch(url, { signal: slow }).then(r => r.ok ? r.blob() : null))
-        .then(async blob => blob ? prepareCard(await createImageBitmap(blob)) : null).catch(() => { pictures.delete(row); return null; }));
+      const slow = AbortSignal.timeout?.(6000);
+      pictures.set(at, (isPrivate(url) ? privatePicture(url) : fetch(url, { signal: slow }).then(r => r.ok ? r.blob() : null))
+        .then(async blob => blob ? createImageBitmap(blob).then(i => lang ? i : prepareCard(i)) : null).catch(() => { pictures.delete(at); return null; }));
     }
-    return pictures.get(row);
+    return pictures.get(at);
   }
 
   const tag = (results, game) => { results.forEach(r => { r.game = game; }); return results; };
@@ -45,6 +47,12 @@ export function initPage(tools, scan) {
     $('page-folder-row').hidden = !tools.folders().length; $('page-error').textContent = '';
     $('page').showModal(); $('page').scrollTop = 0; summary();
     $('page-close').textContent = serial ? 'Weiter scannen' : 'Neu scannen'; $('page-later').hidden = !leaving;
+  }
+
+  // Eine einzelne Karte, auf die jemand wartet. Dieselbe Erkennung wie in der Serie, samt Sprache.
+  async function single(loaded, frames) {
+    await idle(); scanner = loaded; const lang = tools.language(), game = scan.game();
+    const found = await resolveFrames(scanner, frames, lang, picture, MARGIN); tag(found.results, game); return found;
   }
 
   // get liefert das Foto als Bild oder Canvas.
@@ -205,5 +213,5 @@ export function initPage(tools, scan) {
     run++; working = false; plan = null; list = []; $('page-grid').replaceChildren(); $('page-folder').disabled = $('page-condition').disabled = false;
   });
 
-  return { open, idle, add, review, restore, get series() { return series.length; }, get waiting() { return queue.length; }, stop() { if (!serial) run++; if ($('page').open) $('page').close(); } };
+  return { open, single, idle, add, review, restore, get series() { return series.length; }, get waiting() { return queue.length; }, stop() { if (!serial) run++; if ($('page').open) $('page').close(); } };
 }
