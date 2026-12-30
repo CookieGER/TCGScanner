@@ -1,9 +1,9 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=15';
-import { initTrend } from './verlauf.js?v=7';
-import { initOrder } from './ordnung.js?v=16';
+import { initScan } from './scan.js?v=16';
+import { initTrend } from './verlauf.js?v=8';
+import { initOrder } from './ordnung.js?v=18';
 import { initBackup } from './sicherung.js?v=13';
-import { initFriends } from './freunde.js?v=11';
+import { initFriends } from './freunde.js?v=12';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
@@ -11,16 +11,16 @@ import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=33';
+import { initVersions } from './versionen.js?v=38';
 import { initCalendar } from './kalender.js?v=7';
-import { initDecks } from './decks.js?v=8';
+import { initDecks } from './decks.js?v=9';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
-import { initProfile, portrait } from './profil.js?v=6';
-import { initSetBinders } from './setbinder.js?v=10';
-import { initSealed } from './versiegelt.js?v=2';
+import { initProfile, portrait } from './profil.js?v=7';
+import { initSetBinders } from './setbinder.js?v=13';
+import { initSealed } from './versiegelt.js?v=3';
 import { initComputer } from './computer.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -76,8 +76,14 @@ for (const l of document.querySelectorAll('.langs')) { const g = chips('games', 
 function setLang(next) {
   lang = GAMES[game].langs.includes(next) ? next : GAMES[game].langs[0]; try { localStorage.setItem('karten-sprache', lang); } catch { /* privater Modus */ }
   for (const b of document.querySelectorAll('.langs [data-lang]')) { b.setAttribute('aria-pressed', b.dataset.lang === lang); b.hidden = !GAMES[game].langs.includes(b.dataset.lang); }
-  for (const b of document.querySelectorAll('.pool-open')) { b.firstElementChild.textContent = `${GAMES[game].name} · ${LANGS[lang]}`; b.setAttribute('aria-label', `Spiel und Sprache ändern, jetzt ${GAMES[game].name}, ${LANGS[lang]}`); }
-  $('query').placeholder = `z. B. ${GAMES[game].examples[lang]}`; $('hits-query').placeholder = `Nicht dabei? ${$('query').placeholder}`;
+  drawPool(); $('query').placeholder = `z. B. ${GAMES[game].examples[lang]}`; $('hits-query').placeholder = `Nicht dabei? ${$('query').placeholder}`;
+}
+// Im Scanner stecken Spiel und Sprache in einem Knopf, unter „Suchen“ steht das Spiel in der Überschrift.
+function drawPool() {
+  for (const b of document.querySelectorAll('.pool-open')) {
+    const both = many() && !!b.closest('#scan'); b.firstElementChild.textContent = both ? `${GAMES[game].name} · ${LANGS[lang]}` : LANGS[lang];
+    b.setAttribute('aria-label', both ? `Spiel und Sprache ändern, jetzt ${GAMES[game].name}, ${LANGS[lang]}` : `Sprache der Karten ändern, jetzt ${LANGS[lang]}`);
+  }
 }
 function setGame(next) {
   game = next; try { localStorage.setItem('karten-spiel', game); } catch { /* privater Modus */ }
@@ -85,16 +91,116 @@ function setGame(next) {
   setLang(lang);
 }
 function drawGames() {
-  const some = playable(); if (sets.length && !some.includes(game)) setGame('pokemon');
+  const some = myGames(); if (sets.length && !some.includes(game)) setGame(some[0]);
+  if (sets.length && view && !(many() && some.includes(view))) keepView('');
+  drawPool(); drawHeads();
   for (const g of document.querySelectorAll('.games')) g.hidden = some.length < 2;
   for (const b of document.querySelectorAll('.games [data-game]')) b.hidden = !some.includes(b.dataset.game);
 }
-for (const b of document.querySelectorAll('.pool-open')) b.onclick = () => $('pool').showModal();
+for (const b of document.querySelectorAll('.pool-open')) b.onclick = () => {
+  const both = many() && !!b.closest('#scan'); $('pool-games').hidden = $('pool-lang').hidden = !both; $('pool-title').textContent = both ? 'Welche Karten?' : 'Sprache der Karten'; $('pool').showModal();
+};
 let stale = false;   // Im Scanner gewechselt, die Suche dahinter zeigt noch das andere Spiel
 $('scan').addEventListener('close', () => { if (stale) { stale = false; openSet = null; search(); } });
 const switched = () => { if ($('scan').open) { stale = true; scan.switchGame(); } else { openSet = null; search(); } if ($('calendar').open) calendar.draw(); };
 for (const b of document.querySelectorAll('.langs [data-lang]')) b.onclick = () => { if (b.dataset.lang !== lang) { setLang(b.dataset.lang); switched(); } };
 for (const b of document.querySelectorAll('.games [data-game]')) b.onclick = () => { if (b.dataset.game !== game) { setGame(b.dataset.game); switched(); } };
+
+// --- Meine Spiele und die Auswahl in Sammlung und Decks -----------------------
+
+// view: das in Sammlung und Decks gewählte Spiel, leer für alle. Suche und Scanner brauchen immer genau eines, das ist game.
+let view = remembered('sammlung-spiel', GAMES, '');
+function keepView(next) { view = next; try { localStorage.setItem('sammlung-spiel', view); } catch { /* privater Modus */ } }
+const gameOfItem = i => i.product_id ? i.game_id : gameId(i.card_id);
+const inView = i => !view || gameOfItem(i) === view;
+// Spiele, von denen schon etwas da ist. Sie gehören immer dazu, damit nichts verschwindet.
+const usedGames = () => new Set([...[...items, ...sealed.items(), ...order.wishes].map(gameOfItem), ...decks.games()]);
+function myGames() {
+  const all = playable(), used = usedGames(), mine = all.filter(g => used.has(g) || profile.games?.includes(g));
+  return mine.length ? mine : all;
+}
+const many = () => sets.length > 0 && myGames().length > 1;
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>', DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>';
+
+function heading(h, text, name, which) {
+  const now = `${text} ${name}`; if (h.dataset.now === now) return; h.dataset.now = now;
+  if (!name) { h.textContent = text; return; }
+  const b = el('button', 'switch', el('span', '', name)); b.type = 'button'; b.dataset.which = which; b.insertAdjacentHTML('beforeend', DOWN);
+  b.setAttribute('aria-label', `${text}, ${name}, Spiel wechseln`); b.setAttribute('aria-haspopup', 'dialog'); h.replaceChildren(b);
+}
+function drawHeads() {
+  const some = many(), name = view ? GAMES[view].name : 'Alle Spiele';
+  $('view-game').hidden = !some; $('view-game').firstElementChild.textContent = name; $('view-game').setAttribute('aria-label', `${name}, Spiel wechseln`);
+  $('value-title').textContent = view ? `Wert: ${name}` : 'Wert der Sammlung';
+  heading($('decks-title'), 'Decks', some && name, 'view');
+  heading($('search-title'), openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen', !openSet && some && GAMES[game].name, 'search');
+  const all = playable(), mine = myGames(); $('games-open').hidden = all.length < 2; $('games-now').textContent = mine.length === all.length ? 'Alle' : mine.map(g => GAMES[g].name).join(', ');
+}
+
+function choice(name, sub, num, pressed, onclick) {
+  const b = el('button', '', el('b', '', name), ...(sub ? [el('span', 'sub', sub)] : []), ...(num ? [el('span', 'num', num)] : [])); b.type = 'button';
+  b.insertAdjacentHTML('beforeend', CHECK); b.setAttribute('aria-pressed', String(pressed)); b.onclick = onclick; return b;
+}
+// which: view (Sammlung und Decks), search oder scan. Im Scanner stehen alle Spiele zur Wahl, auch neue.
+function chooseGame(which) {
+  const list = which === 'scan' ? playable() : myGames(), all = [...items, ...sealed.items()];
+  const line = g => {
+    const own = g ? all.filter(i => gameOfItem(i) === g) : all, n = sum(own.filter(i => !i.product_id), i => i.quantity), packs = sum(own.filter(i => i.product_id), i => i.quantity), d = decks.games().filter(x => !g || x === g).length;
+    const sub = [n || !packs ? cards(n) : '', packs && sealed.products(packs), d && `${d} ${d === 1 ? 'Deck' : 'Decks'}`].filter(Boolean).join(', ');
+    return choice(g ? GAMES[g].name : 'Alle Spiele', sub, own.length ? money(sum(own, i => (i.price || 0) * i.quantity)) : '', g === (which === 'view' ? view : game), () => { $('which').close(); pickGame(which, g); });
+  };
+  $('which-list').replaceChildren(...(which === 'view' ? ['', ...list] : list).map(line)); $('which-edit').hidden = which === 'scan'; $('which').showModal();
+}
+function pickGame(which, g) {
+  if (which === 'view') return setView(g);
+  if (!myGames().includes(g)) profile.saveGames([...myGames(), g]);
+  if (g !== game) { setGame(g); switched(); }
+}
+function setView(next) {
+  if (next === view) return;
+  keepView(next); if (view && view !== game) { setGame(view); switched(); }
+  drawGames(); order.again(); trend.show(shownItems(), view); stats.draw(); decks.draw();
+}
+// Kommt etwas aus einem anderen Spiel dazu, zeigen Sammlung und Decks wieder alles. Sonst wäre es scheinbar nicht gespeichert.
+function reveal(g) { if (view && g !== view) setView(''); }
+let known = null;
+function revealNew() {
+  const all = [...items, ...sealed.items(), ...order.wishes];
+  if (view && known && all.some(i => i.quantity > (known.get(i.id) || 0) && !inView(i))) keepView('');
+  known = new Map(all.map(i => [i.id, i.quantity]));
+}
+const shownItems = () => [...items, ...sealed.items()].filter(inView);
+// Der versiegelte Bestand im gewählten Spiel
+function shownStock() {
+  const list = sealed.items().filter(inView);
+  return { items: () => list, count: () => sum(list, i => i.quantity), worth: () => sum(list, i => (i.price || 0) * i.quantity), products: sealed.products };
+}
+document.addEventListener('click', e => { const which = e.target.closest('.switch')?.dataset.which; if (which) chooseGame(which); });
+
+// Liste zum An- und Abwählen. Spiele, von denen schon etwas da ist, bleiben dabei.
+function tickGames(box, chosen, changed) {
+  const used = usedGames();
+  box.replaceChildren(...playable().map(g => {
+    const fixed = used.has(g); if (fixed) chosen.add(g);
+    const b = choice(GAMES[g].name, fixed ? 'Schon in deiner Sammlung' : '', '', chosen.has(g), () => { if (fixed) return; chosen.has(g) ? chosen.delete(g) : chosen.add(g); b.setAttribute('aria-pressed', String(chosen.has(g))); changed(); });
+    if (fixed) b.setAttribute('aria-disabled', 'true'); return b;
+  })); changed();
+}
+let ticked = new Set();
+$('games-open').onclick = $('which-edit').onclick = () => {
+  $('which').close(); ticked = new Set(myGames()); tickGames($('my-games-list'), ticked, () => { $('my-games-save').disabled = !ticked.size; }); $('my-games').showModal();
+};
+$('my-games-save').onclick = () => { $('my-games').close(); profile.saveGames(playable().filter(g => ticked.has(g))); toast('Gespeichert'); };
+// Wer noch nichts gesammelt und nichts gewählt hat, wird einmal gefragt.
+const asking = () => fresh && profile.loaded && !profile.games && !usedGames().size && playable().length > 1;
+let started = new Set();
+function drawStart() {
+  const ask = asking(); $('start').hidden = !ask; $('value-tile').hidden = ask;
+  if (ask && !$('start-games').firstChild) tickGames($('start-games'), started, () => { $('start-go').disabled = !started.size; });
+  return ask;
+}
+$('start-go').onclick = () => { profile.saveGames(playable().filter(g => started.has(g))); };
+function gamesChanged() { const before = game; drawGames(); if (game !== before) { openSet = null; search(); } drawCollection(); decks.draw(); keepStand(); }
 
 // --- Anmeldung ---------------------------------------------------------------
 
@@ -118,11 +224,11 @@ function rememberedUser() {
 
 async function enter(next) {
   if (next && next.id === user?.id) return;
-  if (!next) { clearStand(); alarm.forget(); }
+  if (!next) { clearStand(); alarm.forget(); profile.forget(); keepView(''); } known = null; started = new Set(); $('start-games').replaceChildren();
   user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
-  $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter', 'game-filter']) $(id).replaceChildren();
+  $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
   $('results').replaceChildren(); $('binder').replaceChildren(); $('sets').replaceChildren();
   $('worth').textContent = '–'; $('value-open').disabled = true; $('empty').hidden = $('scopes').hidden = $('tools').hidden = $('summary').hidden = $('folder-head').hidden = $('offline').hidden = true; trend.load([]);
   if (!user) return;
@@ -167,7 +273,7 @@ let refreshRun = 0, fresh = false, setsFresh = false, loading = 0, standTime = n
 // Vergleicht zwei Stände, damit ein unveränderter nicht neu gezeichnet wird.
 const print = () => JSON.stringify([items, sealed.items(), order.snapshot(), sets.length], (_, v) => v instanceof Set ? [...v].sort() : v);
 function redrawAll(history) {
-  $('search-what').hidden = !!openSet || !sealed.ready; drawGames(); drawCollection(); trend.load([...items, ...sealed.items()], history); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+  $('search-what').hidden = !!openSet || !sealed.ready; revealNew(); drawGames(); drawCollection(); trend.load(shownItems(), history, view); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
 }
 let standTimer;
 function keepStand() {
@@ -251,34 +357,32 @@ const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 
 const words = t => plain(t).split(/\s+/).filter(Boolean);
 function drawCollection() {
-  const count = sum(items, i => i.quantity), all = [...items, ...sealed.items()], unpriced = sum(all.filter(i => i.price == null), i => i.quantity);
+  const own = items.filter(inView), stock = shownStock(), count = sum(own, i => i.quantity), all = [...own, ...stock.items()], unpriced = sum(all.filter(i => i.price == null), i => i.quantity);
   const day = all.map(i => i.price_day).filter(Boolean).sort().at(-1);
   $('worth').textContent = $('value-now').textContent = eur.format(sum(all, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !all.length;
-  $('value-note').textContent = `${[count || !all.length ? cards(count) : '', sealed.count() ? `${sealed.count().toLocaleString('de-DE')} ${sealed.count() === 1 ? 'versiegeltes Produkt' : 'versiegelte Produkte'}` : ''].filter(Boolean).join(' und ')}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
+  $('value-note').textContent = `${[count || !all.length ? cards(count) : '', stock.count() ? `${stock.count().toLocaleString('de-DE')} ${stock.count() === 1 ? 'versiegeltes Produkt' : 'versiegelte Produkte'}` : ''].filter(Boolean).join(' und ')}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
   order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); sealed.draw(order.scope === 'sealed'); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
-  $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
+  const ask = drawStart(); $('empty').hidden = ask || !!count || order.scope !== 'all'; $('empty').firstElementChild.textContent = view ? `Noch keine Karten von ${GAMES[view].name}` : 'Noch keine Karten'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
 
   fillFilter('set-filter', 'Alle Sets', new Map(source.map(i => [i.set_id, setName(i)])));
   fillFilter('rarity-filter', 'Jede Seltenheit', new Map(source.filter(i => i.rarity).map(i => [i.rarity, i.rarity])));
 
-  const played = Object.keys(GAMES).filter(g => source.some(i => gameId(i.card_id) === g));
-  fillFilter('game-filter', 'Alle Spiele', new Map(played.map(g => [g, GAMES[g].name]))); $('game-filter-row').hidden = played.length < 2;
   const langs = Object.keys(LANGS).filter(l => source.some(i => i.lang === l));
   fillFilter('lang-filter', 'Alle Sprachen', new Map(langs.map(l => [l, LANGS[l]]))); $('lang-filter-row').hidden = langs.length < 2;
 
-  const wanted = words($('filter').value), set = $('set-filter').value, rarity = $('rarity-filter').value, inLang = $('lang-filter').value, inGame = $('game-filter').value, only = wishing ? '' : showOnly;
-  const shown = source.filter(i => (!set || i.set_id === set) && (!rarity || i.rarity === rarity) && (!inLang || i.lang === inLang) && (!inGame || gameId(i.card_id) === inGame) && (!only || SHOW[only](i)) && (!wanted.length || matches(i, wanted))).sort(SORT[sortBy] || SORT.new);
+  const wanted = words($('filter').value), set = $('set-filter').value, rarity = $('rarity-filter').value, inLang = $('lang-filter').value, only = wishing ? '' : showOnly;
+  const shown = source.filter(i => (!set || i.set_id === set) && (!rarity || i.rarity === rarity) && (!inLang || i.lang === inLang) && (!only || SHOW[only](i)) && (!wanted.length || matches(i, wanted))).sort(SORT[sortBy] || SORT.new);
   order.setShown(shown);
-  const active = [set, rarity, inLang, inGame, only].filter(Boolean).length, n = sum(shown, order.units);
+  const active = [set, rarity, inLang, only].filter(Boolean).length, n = sum(shown, order.units);
   $('filter-count').hidden = !active; $('filter-count').textContent = active; $('filter-open').setAttribute('aria-label', active ? `Sortieren und filtern, ${active} aktiv` : 'Sortieren und filtern');
   $('filters-folder').hidden = !order.ready || order.scope !== 'all' || !currentFilter();
   $('filter-clear').hidden = !active || order.picking; $('filters-done').textContent = n ? `${cards(n)} zeigen` : 'Keine Karte passt dazu';
   for (const b of $('sort').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.sort === sortBy));
   for (const b of $('show-filter').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.show === showOnly));
   $('summary').hidden = !source.length;
-  $('filtered').textContent = !shown.length ? 'Keine Karte passt dazu.' : source === items && !active && !wanted.length ? cards(n)
+  $('filtered').textContent = !shown.length ? 'Keine Karte passt dazu.' : order.scope === 'all' && !active && !wanted.length ? cards(n)
     : `${cards(n)}, ${eur.format(sum(shown, i => (i.price || 0) * order.units(i)) / 100)}`;
 
   const groups = [];
@@ -295,7 +399,7 @@ function drawCollection() {
 }
 // Suche und Filter als Regeln für einen automatischen Ordner. „Ohne Ordner“ und „Ohne Preis“ ergeben dort keinen Sinn.
 function currentFilter() {
-  const all = { text: $('filter').value.trim(), set_id: $('set-filter').value, rarity: $('rarity-filter').value, lang: $('lang-filter').value, game: $('game-filter').value, double: showOnly === 'double' };
+  const all = { text: $('filter').value.trim(), set_id: $('set-filter').value, rarity: $('rarity-filter').value, lang: $('lang-filter').value, game: view, double: showOnly === 'double' };
   const rules = Object.fromEntries(Object.entries(all).filter(([, v]) => v));
   return Object.keys(rules).length ? rules : null;
 }
@@ -318,7 +422,7 @@ function fillFilter(id, all, options) {
   $(id).replaceChildren(new Option(all, ''), ...[...options].sort((a, b) => collator.compare(a[1], b[1])).map(([v, n]) => new Option(n, v)));
   $(id).value = options.has(chosen) ? chosen : '';
 }
-for (const id of ['set-filter', 'rarity-filter', 'lang-filter', 'game-filter']) $(id).oninput = drawCollection;
+for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).oninput = drawCollection;
 let filterTimer; $('filter').oninput = () => { clearTimeout(filterTimer); filterTimer = setTimeout(drawCollection, 120); };
 $('filter').onkeydown = e => { if (e.key === 'Enter') $('filter').blur(); };
 $('sort').onclick = e => {
@@ -326,7 +430,7 @@ $('sort').onclick = e => {
   sortBy = next; try { localStorage.setItem('sortierung', next); } catch { /* privater Modus */ } drawCollection();
 };
 $('show-filter').onclick = e => { const next = e.target.closest('[data-show]')?.dataset.show; if (next) { showOnly = showOnly === next ? '' : next; drawCollection(); } };
-const clearFilters = () => { showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter', 'game-filter']) $(id).value = ''; drawCollection(); };
+const clearFilters = () => { showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).value = ''; drawCollection(); };
 $('filter-clear').onclick = clearFilters;
 $('filters-reset').onclick = () => { sortBy = 'new'; try { localStorage.removeItem('sortierung'); } catch { /* privater Modus */ } clearFilters(); };
 $('filter-open').onclick = () => $('filters').showModal();
@@ -421,7 +525,7 @@ const markPart = (b, c) => friends.mark(b, c, c.split && (i => samePart(c, i)));
 
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
-  $('sets').hidden = $('results').hidden = sealed.searching && !openSet; $('search-what').hidden = !!openSet || !sealed.ready; $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen'; $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
+  $('sets').hidden = $('results').hidden = sealed.searching && !openSet; $('search-what').hidden = !!openSet || !sealed.ready; drawHeads(); $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
   $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready; $('set-mode').hidden = !!openSet || !!q || sealed.searching; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(sealed.searching ? '' : q);
   $('query').placeholder = sealed.searching && !openSet ? 'z. B. Display oder Setname' : `z. B. ${GAMES[game].examples[lang]}`;
   if (sealed.searching && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; return sealed.search(); }
@@ -724,13 +828,13 @@ const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, ar
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, playable, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade,
+  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, myGames, inView, viewName: () => GAMES[view]?.name, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade,
 });
 initBackup({
   get db() { return db; }, items: () => items, sealed: () => sealed, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
 });
 const profile = initProfile({
-  get db() { return db; }, userId: () => user.id, email: () => user?.email || '', items: () => items, check, message, toast, title, changed: () => { friends.drawList(); keepStand(); },
+  get db() { return db; }, userId: () => user.id, email: () => user?.email || '', items: () => items, check, message, toast, title, gamesChanged, changed: () => { friends.drawList(); keepStand(); },
 });
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
@@ -738,25 +842,25 @@ const friends = initFriends({
   openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
 });
 const deal = initDeal({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, gameArg, example, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, game: () => game, gameArg, example, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
 });
 const decks = initDecks({
-  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, language: () => lang, playable, game: () => game, showGame: g => { if (g !== game) { setGame(g); switched(); } }, el, check, message, money, cards, toast, pocket, face, title, setName, numberOf, foreign, words, search: matches, openCard, refresh,
-  changed: () => { decks.draw(); keepStand(); },
+  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, language: () => lang, myGames, view: () => view, reveal, game: () => view || game, el, check, message, money, cards, toast, pocket, face, title, setName, numberOf, foreign, words, search: matches, openCard, refresh,
+  changed: () => { drawGames(); decks.draw(); keepStand(); },
 });
 const setBinders = initSetBinders({
-  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cents, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
+  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, view: () => view, myGames, reveal, game: () => game, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cents, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
   changed: () => { drawCollection(); $('set-binder').hidden = !setBinders.ready; keepStand(); },
 });
 $('wish-market').onclick = () => setBinders.exportWishes(order.wishes);
 const sealed = initSealed({
-  get db() { return db; }, el, check, message, money, cents, toast, sets: () => sets, game: () => game, language: () => lang, trend, refresh,
+  get db() { return db; }, el, check, message, money, cents, toast, sets: () => sets, game: () => game, inView, language: () => lang, trend, refresh,
   openSearch() { openSet = null; $('query').value = ''; tab('search'); search(); },
   changed: () => { redrawAll(); keepStand(); },
 });
 $('search-what').onclick = e => { const next = e.target.closest('[data-what]')?.dataset.what; if (next) { sealed.show(next === 'sealed'); search(); } };
 const stats = initStats({
-  items: () => items, sealed: () => sealed, el, money, cards, setName, row: trend.row, change: trend.change,
+  items: () => items.filter(inView), sealed: shownStock, el, money, cards, setName, row: trend.row, change: trend.change,
   // Zeigt in der Ansicht „Karten“ nur, was zu einer Zeile der Verteilung gehört.
   filterBy(field, value) { tab('collection'); order.home(); $(field).value = value; drawCollection(); },
 });
@@ -765,7 +869,7 @@ const alarm = initAlarm({
   get db() { return db; }, items: () => items, userId: () => user?.id, el, check, message, money, toast, face, openCard, variantName, numberOf, title, foreign,
 });
 const scan = initScan({
-  openCard, pocket, el, ownedCount, numberOf, language: () => lang, game: () => game, userId: () => user?.id, cards, message, variantName, lookup, addMany,
+  openCard, pocket, el, ownedCount, numberOf, language: () => lang, game: () => game, playing: () => playable().length > 1 && GAMES[game].name, askGame: () => chooseGame('scan'), userId: () => user?.id, cards, message, variantName, lookup, addMany,
   folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
 });
 const calendar = initCalendar({

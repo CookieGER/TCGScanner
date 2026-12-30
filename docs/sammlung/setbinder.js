@@ -1,8 +1,8 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt und welches Cover sie haben (cover.js). Den Inhalt berechnet die App aus Katalog und Sammlung.
-import { gameId, GAMES } from './spiele.js?v=6';
+import { artOf, gameId, GAMES } from './spiele.js?v=6';
 import { initWants } from './cardmarket.js?v=9';
-import { initCovers } from './cover.js?v=1';
+import { initCovers } from './cover.js?v=3';
 
 const $ = id => document.getElementById(id);
 const NOT_READY = ['PGRST205', 'PGRST202', '42P01'];
@@ -15,18 +15,21 @@ export function initSetBinders(app) {
   const wants = initWants({ get db() { return app.db; }, wishes: app.wishes, check, message: app.message, money, cents: app.cents, cards, toast: app.toast, el, refresh: app.refresh, label: c => `${app.title(c)} ${c.number}` });
   let binders = [], progress = new Map(), ready = false, openId = null, page = 0, run = 0;
   const contents = new Map(), left = new Map();   // Karten je Set und Sprache, zuletzt offene Seite je Binder
-  const BASE = 'id,set_id,lang,master,pockets,created_at', COVER = ',color,emoji,cover_card,photo';
-  let coverable = false;   // Kennt die Datenbank schon Cover?
-  const best = b => app.items().filter(i => i.set_id === b.set_id && i.lang === b.lang).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
-  const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, best, cardsOf: async b => (await content(b)).map(c => c.card),
+  // Spalten in der Reihenfolge, in der sie dazukamen. level sagt, wie viele davon die Datenbank schon kennt.
+  const COLUMN_SETS = ['id,set_id,lang,master,pockets,created_at', ',color,emoji,cover_card,photo', ',place', ',logo'];
+  let level = 0;
+  const best = b => app.items().filter(i => i.set_id === b.set_id && i.lang === b.lang && artOf(i)).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
+  const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, movable: () => level >= 2, titled: () => level >= 3, best, titleOf, cardsOf: async b => (await content(b)).map(c => c.card),
     saved(row) { binders = binders.map(b => b.id === row.id ? row : b); $('binder-edit').close(); app.changed(); load(); } });
   const current = () => binders.find(b => b.id === openId);
 
   // --- Laden ---
   async function list() {
-    const get = columns => app.db.from('binders').select(columns).order('created_at').order('id');
-    const { data, error } = await get(BASE + COVER); coverable = !error;
-    return error?.code === '42703' ? check(await get(BASE)) : check({ data, error });
+    for (let n = COLUMN_SETS.length - 1; ; n--) {
+      const result = await app.db.from('binders').select(COLUMN_SETS.slice(0, n + 1).join('')).order('created_at').order('id');
+      if (n && result.error?.code === '42703') continue;
+      const rows = check(result); level = n; return rows;
+    }
   }
   async function load() {
     const mine = ++run;
@@ -69,6 +72,8 @@ export function initSetBinders(app) {
 
   // --- Übersicht unter „Ordner“ ---
   const setOf = b => app.sets().find(s => s.id === b.set_id);
+  // Name und Logo des Sets in der Sprache des Binders
+  function titleOf(b) { const s = setOf(b), t = s?.set_texts?.find(t => t.lang === b.lang); return { name: t?.name || s?.name || b.set_id, logo: t?.logo_url || '' }; }
   function nameOf(b) {
     const s = setOf(b), t = s?.set_texts?.find(t => t.lang === b.lang) || s;
     return `${s ? app.setName({ ...s, set_id: s.id, set_name: t.name, lang: b.lang }) : b.set_id}${b.lang === 'de' ? '' : ` (${app.langs[b.lang]})`}`;
@@ -77,7 +82,7 @@ export function initSetBinders(app) {
     $('binders').hidden = app.scope() !== 'folders' || !ready;
     if (!$('binders').hidden) {
       const add = el('button', 'folder add', '+ Neuer Set-Binder'); add.type = 'button'; add.onclick = () => create();
-      $('binders').replaceChildren(...binders.map(b => {
+      $('binders').replaceChildren(...binders.filter(b => !app.view() || gameId(b.set_id) === app.view()).map(b => {
         const p = progress.get(b.id), front = covers.draw(b), bar = el('progress'); bar.max = p?.total || 1; bar.value = p?.owned || 0; bar.setAttribute('aria-label', 'Gesammelt');
         const tile = el('button', 'folder', front, el('span', 'name', nameOf(b)), el('span', 'sub', `${b.master ? 'Master-Set' : 'Jede Karte'}${p ? `, ${p.owned} von ${p.total}` : ''}`), bar);
         tile.type = 'button'; tile.onclick = () => show(b.id); return tile;
@@ -92,21 +97,25 @@ export function initSetBinders(app) {
   const pressed = (id, key) => [...$(id).children].find(b => b.getAttribute('aria-pressed') === 'true').dataset[key];
   for (const id of ['binder-kind', 'binder-pockets']) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { for (const o of $(id).children) o.setAttribute('aria-pressed', String(o === b)); $('binder-error').textContent = ''; } };
   function fillSets(lang, chosen) {
-    const of = app.sets().flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ id: s.id, series: t.series_name || 'Weitere', name: app.setName({ ...s, set_id: s.id, set_name: t.name, lang }) })));
+    const game = $('binder-game').value, of = app.sets().filter(s => gameId(s.id) === game).flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ id: s.id, series: t.series_name || 'Weitere', name: app.setName({ ...s, set_id: s.id, set_name: t.name, lang }) })));
     const begun = new Set(app.items().filter(i => i.lang === lang).map(i => i.set_id)), groups = new Map([['Angefangen', of.filter(s => begun.has(s.id))]]);
     for (const s of of) groups.set(s.series, [...(groups.get(s.series) || []), s]);
     $('binder-set').replaceChildren(...[...groups].filter(([, l]) => l.length).map(([label, l]) => { const g = el('optgroup', '', ...l.map(s => new Option(s.name, s.id))); g.label = label; return g; }));
     if (of.some(s => s.id === chosen)) $('binder-set').value = chosen;
   }
+  function fillLangs(chosen) {
+    const langs = GAMES[$('binder-game').value].langs; $('binder-lang').replaceChildren(...langs.map(l => new Option(app.langs[l], l))); $('binder-lang').value = langs.includes(chosen) ? chosen : langs[0];
+  }
+  $('binder-game').onchange = () => { fillLangs($('binder-lang').value); fillSets($('binder-lang').value); };
   function create(set_id, lang = app.language(), master = true) {
     editing = null; $('binder-edit-title').textContent = 'Neuer Set-Binder'; $('binder-save').textContent = 'Binder anlegen'; $('binder-remove').hidden = true; $('binder-error').textContent = '';
-    $('binder-look').hidden = true; $('binder-which').hidden = false; $('binder-lang').replaceChildren(...Object.entries(app.langs).filter(([l]) => app.sets().some(s => s.set_texts.some(t => t.lang === l))).map(([l, n]) => new Option(n, l)));
-    $('binder-lang').value = lang; fillSets(lang, set_id); press('binder-kind', 'master', master); press('binder-pockets', 'pockets', 9); $('binder-edit').showModal();
+    $('binder-look').hidden = true; $('binder-which').hidden = false; const game = set_id ? gameId(set_id) : app.view() || app.game(), some = [...new Set([...app.myGames(), game])];
+    $('binder-game').replaceChildren(...some.map(g => new Option(GAMES[g].name, g))); $('binder-game').value = game; $('binder-game-row').hidden = some.length < 2; fillLangs(lang); fillSets($('binder-lang').value, set_id); press('binder-kind', 'master', master); press('binder-pockets', 'pockets', 9); $('binder-edit').showModal();
   }
   $('binder-lang').onchange = () => fillSets($('binder-lang').value, $('binder-set').value);
   $('binder-change').onclick = () => {
     editing = current(); $('binder-edit-title').textContent = 'Binder ändern'; $('binder-save').textContent = 'Speichern'; $('binder-which').hidden = true; $('binder-error').textContent = '';
-    $('binder-look').hidden = !coverable; $('binder-cover').replaceChildren(covers.draw(editing), el('span', '', 'Cover gestalten'));
+    $('binder-look').hidden = !level; $('binder-cover').replaceChildren(covers.draw(editing), el('span', '', 'Cover gestalten'));
     $('binder-remove').hidden = false; $('binder-remove').textContent = 'Binder löschen'; $('binder-remove').dataset.armed = '';
     press('binder-kind', 'master', editing.master); press('binder-pockets', 'pockets', editing.pockets); $('binder-edit').showModal();
   };
@@ -121,7 +130,7 @@ export function initSetBinders(app) {
       if (!saved.length) throw new Error('Den Binder gibt es nicht mehr.');
       binders = id ? binders.map(b => b.id === id ? saved[0] : b) : [...binders, saved[0]];
       if (id) { left.delete(id); page = 0; }
-      $('binder-edit').close(); show(saved[0].id); load();
+      $('binder-edit').close(); if (!id) app.reveal(gameId(saved[0].set_id)); show(saved[0].id); load();
     } catch (err) { $('binder-error').textContent = err?.code === '23505' ? 'Diesen Binder gibt es schon.' : app.message(err); }
     $('binder-save').disabled = false;
   };

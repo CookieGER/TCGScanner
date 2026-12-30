@@ -46,7 +46,7 @@ export function initScan(tools) {
   }
   // Das Spiel wurde im offenen Scanner gewechselt.
   async function switchGame() {
-    const mine = run; scanner = scanners[game()]; controls(); if (scanner) return hint(ready());
+    const mine = run; watch?.forget(); scanner = scanners[game()]; controls(); if (scanner) return hint(ready());
     hint('Scanner wird geladen …');
     try { await load(); if (mine === run) hint(video.srcObject ? ready() : 'Nutze unten „Foto“.'); } catch (e) { console.error(e); if (mine === run) hint(FAILED); }
     if (mine === run) controls();
@@ -135,7 +135,7 @@ export function initScan(tools) {
       hint('Karte wird erkannt …'); await new Promise(r => setTimeout(r, 30));
       const found = await sheet.single(scanner, frames); if (mine !== run) return;
       // Von selbst ausgelöst und nichts erkannt: Da lag vielleicht gar keine Karte, also nicht mit einer Auswahl stören.
-      if (unasked && !found.known) hint('Nicht erkannt. Lege die Karte neu hin oder drücke den Auslöser.');
+      if (unasked && !found.known) hint(`Nicht erkannt.${tools.playing() ? ` Eingestellt ist ${tools.playing()}.` : ''} Lege die Karte neu hin oder drücke den Auslöser.`);
       else { results = found.results; hint(ready()); results[0].sure ? pick(results[0]) : showHits(); }
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; controls(); }
@@ -164,7 +164,10 @@ export function initScan(tools) {
   }
   $('hits-drop').onclick = () => { const drop = choosing?.drop; $('hits').close(); drop?.(); };
   $('hits').addEventListener('close', () => { choosing = null; });
+  // Der Scanner sucht nur im eingestellten Spiel. Wer das falsche gewählt hat, kommt von hier aus weiter.
+  $('hits-game').onclick = () => { $('hits').close(); tools.askGame(); };
   function showHits() {
+    $('hits-game').hidden = !!choosing || !tools.playing();
     $('hits-slot').hidden = !choosing; $('hits-close').textContent = choosing ? 'Zurück' : 'Neu scannen';
     $('hits-query').value = ''; $('hits-note').textContent = ''; $('hits-list').replaceChildren(...results.map(tile));
     if (!$('hits').open) $('hits').showModal();

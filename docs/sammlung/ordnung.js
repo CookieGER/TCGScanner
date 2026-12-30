@@ -46,7 +46,8 @@ export function initOrder(app) {
   function reset() { folders = []; wishes = []; ready = false; scope = 'all'; stopPicking(); $('folders').replaceChildren(); }
 
   // --- Auswahl der Ansicht ---
-  const source = () => scope === 'wish' ? wishes : scope === 'trade' ? app.items().filter(i => i.trade_quantity)
+  const source = () => everything().filter(app.inView);
+  const everything = () => scope === 'wish' ? wishes : scope === 'trade' ? app.items().filter(i => i.trade_quantity)
     : ['folders', 'sealed'].includes(scope) ? [] : scope === 'all' ? app.items() : contents(folder());
   const units = i => scope === 'trade' ? i.trade_quantity : i.quantity;
 
@@ -65,6 +66,8 @@ export function initOrder(app) {
       r.min != null && `ab ${money(r.min)}`, r.max != null && `bis ${money(r.max)}`, r.double && 'doppelt'].filter(Boolean).join(', ');
   }
 
+  // Ein anderes Spiel ist gewählt. Der offene Ordner enthält davon vielleicht nichts.
+  const again = () => setScope(folder() ? 'folders' : scope);
   function setScope(next) { scope = next; stopPicking(); app.rescope(); }
   $('scopes').onclick = e => { const next = e.target.closest('[data-scope]')?.dataset.scope; if (next) setScope(next); };
   $('folder-back').onclick = () => setScope('folders');
@@ -77,20 +80,21 @@ export function initOrder(app) {
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
     $('scope-empty').hidden = ['all', 'folders', 'sealed'].includes(scope) || !!source().length;
-    $('scope-empty').textContent = scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
+    $('scope-empty').textContent = everything().length ? `Hier ist nichts von ${app.viewName()}. Oben kannst du ein anderes Spiel wählen.` : scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
       : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe unter „Karten“ auf „Auswählen“, um zum Beispiel alle doppelten Karten vorzumerken.'
         : here?.rules ? 'Noch keine Karte passt zu den Regeln. Sobald eine dazukommt, erscheint sie hier von selbst.'
         : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
   }
 
-  // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer.
+  // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer, ein leerer drei Umrisse.
   function drawFolders() {
     const add = el('button', 'folder add', '+ Neuer Ordner'); add.type = 'button'; add.onclick = () => editFolder(null);
-    $('folders').replaceChildren(...folders.map(f => {
-      const list = contents(f), total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
-      const fan = el('span', 'fan', ...list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)));
+    $('folders').replaceChildren(...folders.flatMap(f => {
+      const whole = contents(f), list = whole.filter(app.inView); if (whole.length && !list.length) return [];
+      const total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
+      const fan = el('span', 'fan', ...(list.length ? list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)) : [1, 2, 3].map(() => el('span', 'face blank'))));
       const b = el('button', 'folder', fan, el('span', 'name', f.name), el('span', 'sub', list.length ? `${app.cards(list.reduce((n, i) => n + i.quantity, 0))}, ${money(total)}` : 'Leer'), ...(f.rules ? [el('span', 'sub', 'Automatisch')] : []));
-      b.type = 'button'; b.onclick = () => setScope(f.id); return b;
+      b.type = 'button'; b.onclick = () => setScope(f.id); return [b];
     }), add);
   }
 
@@ -118,7 +122,7 @@ export function initOrder(app) {
     choice('rule-set', 'Alle Sets', app.items().map(i => [i.set_id, app.setName(i)]), r.set_id);
     choice('rule-rarity', 'Jede Seltenheit', app.items().filter(i => i.rarity).map(i => [i.rarity, i.rarity]), r.rarity);
     choice('rule-finish', 'Jede Ausführung', Object.entries(app.finishes), r.finish);
-    choice('rule-game', 'Alle Spiele', app.playable().map(g => [g, app.games[g].name]), r.game); $('rule-game').parentElement.hidden = $('rule-game').options.length < 3;
+    choice('rule-game', 'Alle Spiele', app.myGames().map(g => [g, app.games[g].name]), r.game); $('rule-game').parentElement.hidden = $('rule-game').options.length < 3;
     choice('rule-lang', 'Alle Sprachen', Object.entries(app.langs), r.lang);
   }
   function readRules() {
@@ -337,7 +341,7 @@ export function initOrder(app) {
   return {
     // Für den Stand auf dem Gerät (geraet.js)
     snapshot: () => ({ ready, folders, wishes }), restore: s => { ({ ready, folders, wishes } = s); },
-    load, reset, home: () => setScope('all'), source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
+    load, reset, again, home: () => setScope('all'), source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
     folderList: manual,   // Automatische Ordner füllen sich selbst
     async putInFolder(id, items) { if (id && items.length) check(await app.db.from('folder_items').upsert(items.map(i => ({ folder_id: id, item_id: i })), { onConflict: 'folder_id,item_id', ignoreDuplicates: true })); },

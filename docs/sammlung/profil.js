@@ -5,6 +5,7 @@ import { isPrivate, picture, showLater } from './bilder.js?v=4';
 const $ = id => document.getElementById(id);
 const SIZE = 192, MOTIFS = 5, NOT_READY = ['PGRST204', '42703'];
 // Wo auf einer Karte das Motiv sitzt: Mitte und Breite des Ausschnitts, als Anteil der Karte
+const KEPT = 'meine-spiele';   // Die Auswahl der Spiele gilt sofort und auch ohne Datenbank.
 const ART = { x: .5, y: .32, side: .62 };
 
 // Bild oder Anfangsbuchstabe als Kreis
@@ -15,20 +16,24 @@ export function portrait(person, cls = '') {
   return e;
 }
 
-// app: db, userId(), email(), items(), check, message, toast, title(karte), changed()
+// app: db, userId(), email(), items(), check, message, toast, title(karte), changed(), gamesChanged()
 export function initProfile(app) {
-  let me = { name: '', avatar: null }, edits = 0;
+  let me = { name: '', avatar: null }, edits = 0, loaded = false, games = null; try { games = JSON.parse(localStorage.getItem(KEPT)); } catch { /* privater Modus */ }
   const self = () => ({ ...me, email: app.email() });
 
   function draw() {
     $('tab-portrait').replaceChildren(portrait(self())); $('profile-portrait').replaceChildren(portrait(self()));
     $('profile-name').textContent = me.name || 'Dein Name'; $('who').textContent = app.email();
   }
-  function set(row) { me = { name: row?.name || '', avatar: row?.avatar || null }; draw(); }
+  function set(row) { me = { name: row?.name || '', avatar: row?.avatar || null }; if (row?.games?.length) keepGames(row.games); draw(); }
+  function keepGames(list) { games = list; try { list ? localStorage.setItem(KEPT, JSON.stringify(list)) : localStorage.removeItem(KEPT); } catch { /* privater Modus */ } }
+  // Eine Zeile im Profil gibt es erst mit einem Namen. Bis dahin merkt sich nur das Gerät die Spiele.
+  const pushGames = async () => { const { error } = await app.db.from('profiles').update({ games }).eq('user_id', app.userId()); if (error) console.warn(error); };
+  function saveGames(list) { edits++; keepGames(list); app.gamesChanged(); return pushGames(); }
   async function save(change) {
     const next = { ...me, ...change };
     app.check(await app.db.from('profiles').upsert({ user_id: app.userId(), name: next.name, ...('avatar' in change && { avatar: next.avatar }) }));
-    edits++; me = next; draw(); app.changed();
+    edits++; me = next; draw(); app.changed(); if (games) pushGames();
   }
 
   // --- Fenster „Name und Bild“ ---
@@ -103,10 +108,11 @@ export function initProfile(app) {
   };
 
   return {
-    save, self, get name() { return me.name; }, open,
-    reset() { edits++; if ($('portrait').open) $('portrait').close(); set(null); },
+    save, saveGames, self, get games() { return games; }, get loaded() { return loaded; }, get name() { return me.name; }, open,
+    reset() { edits++; if ($('portrait').open) $('portrait').close(); loaded = false; set(null); },
+    forget: () => keepGames(null),
     // Ein Abruf, der vor dem letzten Speichern begann, darf es nicht überschreiben.
-    begin() { const before = edits; return row => { if (before === edits) set(row); }; },
-    snapshot: () => me, restore: set,
+    begin() { const before = edits; return row => { loaded = true; if (before !== edits) return; set(row); app.gamesChanged(); }; },
+    snapshot: () => ({ ...me, games }), restore: set,
   };
 }

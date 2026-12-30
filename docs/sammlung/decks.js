@@ -1,5 +1,5 @@
 // Decks: zusammenstellen, Regeln prüfen und sehen, was in der Sammlung fehlt.
-import { gameId, queryOf } from './spiele.js?v=6';
+import { gameId, GAMES as CATALOG, LANGS, queryOf } from './spiele.js?v=6';
 import { compare, gameOf, GAMES, parseList, sizeNow, sizeOf, writeList } from './deckregeln.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -57,10 +57,11 @@ export function initDecks(app) {
   function drawList() {
     if (!ready) { $('decks').replaceChildren(el('p', 'quiet', 'Decks gibt es, sobald die Datenbank aktualisiert ist und du verbunden bist.')); return; }
     const add = el('button', 'folder add', '+ Neues Deck'); add.type = 'button'; add.onclick = () => edit(null);
-    $('decks').replaceChildren(...decks.map(d => {
+    const view = app.view();
+    $('decks').replaceChildren(...decks.filter(d => !view || d.game_id === view).map(d => {
       const n = total(d), l = lacking(d), { size } = sizeOf(d);
       const fan = el('span', 'fan', ...d.cards.filter(c => c.kind !== 'energy').toSorted((a, b) => (b.best_price || 0) - (a.best_price || 0)).slice(0, 3).map(c => app.face(c)));
-      const b = el('button', 'folder', fan, el('span', 'name', d.name), el('span', 'sub', `${n} von ${size} Karten`),
+      const b = el('button', 'folder', fan, el('span', 'name', d.name), ...(!view && app.myGames().length > 1 ? [el('span', 'sub', GAMES[d.game_id]?.name || d.game_id)] : []), el('span', 'sub', `${n} von ${size} Karten`),
         el('span', l.count || !n ? 'sub' : 'sub good', !n ? 'Noch leer' : l.count ? `${l.count} ${l.count === 1 ? 'fehlt' : 'fehlen'}, ${money(l.cost)}` : l.energy ? `Nur ${gameOf(d).basics?.[1] || 'Energien'} fehlen` : 'Alles vorhanden'));
       b.type = 'button'; b.onclick = () => open(d.id); return b;
     }), add);
@@ -158,7 +159,7 @@ export function initDecks(app) {
   let editing = null;
   function edit(d) {
     editing = d; $('deck-edit-title').textContent = d ? 'Deck bearbeiten' : 'Neues Deck'; $('deck-name').value = d?.name || '';
-    const some = d ? [d.game_id] : app.playable().filter(g => GAMES[g]);
+    const some = d ? [d.game_id] : app.myGames().filter(g => GAMES[g]);
     $('deck-game').replaceChildren(...some.map(g => new Option(GAMES[g].name, g))); $('deck-game').value = d?.game_id || (some.includes(app.game()) ? app.game() : some[0]);
     $('deck-game-row').hidden = some.length < 2; formats(d?.format);
     $('deck-paste-box').hidden = !!d; $('deck-paste-box').open = false; $('deck-paste').value = '';
@@ -192,7 +193,7 @@ export function initDecks(app) {
         if (error) { await app.db.from('decks').delete().eq('id', saved.id); decks = decks.filter(x => x.id !== saved.id); throw error; }
         await load();
       }
-      $('deck-edit').close(); app.changed();
+      $('deck-edit').close(); if (!d) app.reveal(saved.game_id); app.changed();
       if (!d) open(saved.id, list?.bad.length ? `Nicht erkannt und deshalb nicht im Deck: ${list.bad.join('; ')}` : '');
     } catch (err) { $('deck-edit-error').textContent = err?.code === '23505' ? 'Ein Deck mit diesem Namen gibt es schon.' : err?.code || !(err instanceof Error) || err.name === 'TypeError' ? app.message(err) : err.message; }
     $('deck-save').disabled = false;
@@ -255,13 +256,14 @@ export function initDecks(app) {
   async function onlyOne(ids) { return new Set(check(await app.db.from('card_rules').select('play_key').in('card_id', [...ids].slice(0, 200))).map(r => r.play_key)).size === 1; }
 
   // --- Karten hinzufügen ---
-  let all = false, hits = [], hitRun = 0, timer; const play = new Map();   // Angaben aus card_play, soweit geladen
+  // Die Sprache gilt nur für dieses Fenster. Suche und Scanner behalten ihre Einstellung.
+  let all = false, language = 'de', hits = [], hitRun = 0, timer; const play = new Map();   // Angaben aus card_play, soweit geladen
   $('deck-add').onclick = () => {
-    const d = current(); app.showGame(d.game_id);
+    const d = current(), langs = CATALOG[d.game_id].langs; if (!langs.includes(language = app.language())) language = langs[0];
+    $('deck-langs').replaceChildren(...langs.map(l => { const b = el('button', '', LANGS[l]); b.type = 'button'; b.onclick = () => { language = l; find(); }; return b; }));
     all = !app.items().some(i => gameId(i.card_id) === d.game_id); hits = []; hitRun++; $('deck-query').value = ''; $('deck-pick-error').textContent = ''; $('deck-pick').showModal(); $('deck-pick').scrollTop = 0; find();
   };
   $('deck-from').onclick = e => { const b = e.target.closest('[data-from]'); if (b) { all = b.dataset.from === 'all'; find(); } };
-  $('deck-langs').addEventListener('click', e => { if (e.target.closest('[data-lang]')) find(); });
   $('deck-query').oninput = () => { clearTimeout(timer); timer = setTimeout(find, 250); };
   $('deck-query').onkeydown = e => { if (e.key === 'Enter') $('deck-query').blur(); };
   $('deck-pick').addEventListener('close', () => { hitRun++; $('deck-cards').replaceChildren(); $('deck').scrollTop = 0; });
@@ -269,10 +271,10 @@ export function initDecks(app) {
   async function find() {
     const q = $('deck-query').value.trim(), mine = ++hitRun, d = current(), wanted = app.words(q); if (!d) return;
     for (const b of $('deck-from').children) b.setAttribute('aria-pressed', String((b.dataset.from === 'all') === all));
-    $('deck-langs').hidden = !all; $('deck-pick-note').textContent = all && !q ? 'Suche nach Name, Set oder Nummer.' : 'Karten werden geladen …';
+    $('deck-langs').hidden = !all; for (const b of $('deck-langs').children) b.setAttribute('aria-pressed', String(b.textContent === LANGS[language])); $('deck-pick-note').textContent = all && !q ? 'Suche nach Name, Set oder Nummer.' : 'Karten werden geladen …';
     try {
       let list = [], more = false;
-      if (all) { if (q) list = check(await app.db.rpc('search_cards', { p_query: queryOf(q, d.game_id), p_lang: app.language(), ...(d.game_id === 'pokemon' ? {} : { p_game: d.game_id }), p_limit: 60, p_offset: 0 })); }
+      if (all) { if (q) list = check(await app.db.rpc('search_cards', { p_query: queryOf(q, d.game_id), p_lang: language, ...(d.game_id === 'pokemon' ? {} : { p_game: d.game_id }), p_limit: 60, p_offset: 0 })); }
       else {
         const seen = new Set();
         for (const i of app.items()) if (gameId(i.card_id) === d.game_id && !seen.has(`${i.card_id} ${i.lang}`) && (!wanted.length || app.search(i, wanted))) { seen.add(`${i.card_id} ${i.lang}`); list.push(i); }
@@ -311,5 +313,5 @@ export function initDecks(app) {
     });
   }
 
-  return { load, reset, draw, snapshot: () => ({ ready, decks }), restore: s => { if (s) ({ ready, decks } = s); } };
+  return { load, reset, draw, games: () => decks.map(d => d.game_id), snapshot: () => ({ ready, decks }), restore: s => { if (s) ({ ready, decks } = s); } };
 }

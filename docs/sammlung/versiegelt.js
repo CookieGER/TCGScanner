@@ -59,11 +59,11 @@ export function initSealed(app) {
   }
   function draw(visible) {
     $('sealed-own').hidden = !visible; if (!visible) return;
-    const n = sum(items, i => i.quantity), add = el('button', items.length ? '' : 'primary', 'Produkt hinzufügen'); add.type = 'button';
+    const own = items.filter(app.inView), n = sum(own, i => i.quantity), add = el('button', own.length ? '' : 'primary', 'Produkt hinzufügen'); add.type = 'button';
     add.onclick = () => { show(true); app.openSearch(); };
     $('sealed-own').replaceChildren(
-      el('p', 'quiet', n ? `${products(n)}, ${money(sum(items, i => (i.price || 0) * i.quantity))}` : 'Trage Displays, Booster, Boxen, Tins und Decks ein, die du verschlossen aufbewahrst. Ihr Wert zählt zur Sammlung.'),
-      ...items.toSorted((a, b) => (b.price ?? -1) * b.quantity - (a.price ?? -1) * a.quantity).map(i => ownRow(i)), add);
+      el('p', 'quiet', n ? `${products(n)}, ${money(sum(own, i => (i.price || 0) * i.quantity))}` : 'Trage Displays, Booster, Boxen, Tins und Decks ein, die du verschlossen aufbewahrst. Ihr Wert zählt zur Sammlung.'),
+      ...own.toSorted((a, b) => (b.price ?? -1) * b.quantity - (a.price ?? -1) * a.quantity).map(i => ownRow(i)), add);
   }
 
   // --- Suche ---
