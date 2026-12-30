@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.20.3', date: '2026-12-30', title: 'Yu-Gi-Oh! vollständig auf Deutsch', news: [
+    'Unter „Deutsch“ fehlten bei Yu-Gi-Oh! rund 3.900 Drucke, vor allem aus Sets seit Herbst 2022 wie Magnificent Maestros oder Supreme Darkness. Jetzt sind alle da, fast alle mit deutschem Namen.',
+    'Der Scanner kennt die deutschen Namen dieser Karten ebenfalls.'] },
   { version: '1.20.2', date: '2026-12-30', title: 'Serien klarer abgesetzt', news: [
     'Unter „Suchen“ liegen die Sets einer aufgeklappten Serie eingerückt auf dunklerem Grund, die Serie steht als kräftige Zeile darüber.'] },
   { version: '1.20.1', date: '2026-12-30', title: 'Neues Logo', news: [
