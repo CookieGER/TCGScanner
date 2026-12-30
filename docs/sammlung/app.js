@@ -10,12 +10,12 @@ import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=17';
+import { initVersions } from './versionen.js?v=18';
 import { initCalendar } from './kalender.js?v=4';
 import { initDecks } from './decks.js?v=5';
 import { FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=3';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=1';
-import { initProfile } from './profil.js?v=1';
+import { initProfile, portrait } from './profil.js?v=1';
 import { initSetBinders } from './setbinder.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -338,9 +338,9 @@ function variantName(v) {
 
 // Master-Set: Jede Karte zählt in jeder gewöhnlichen Ausführung. Was dazugehört, entscheidet die Datenbank (master_variants).
 let master = false, extras = false, setVariants = null, progress = null; try { master = localStorage.getItem('master-set') === '1'; } catch { /* privater Modus */ }
-const drawMode = () => { $('set-mode').firstElementChild.textContent = master ? 'Jede Ausführung zählt' : 'Jede Karte zählt einmal'; $('set-mode').lastElementChild.textContent = master ? 'Nur Karten zählen' : 'Master-Sets zählen'; };
+const drawMode = () => { $('set-mode').firstElementChild.textContent = master ? 'Jede Ausführung zählt' : 'Jede Karte zählt einmal'; $('set-mode').lastElementChild.textContent = master ? 'Nur Karten zählen' : 'Master-Sets zählen'; $('set-master').setAttribute('aria-checked', String(master)); };
 drawMode();
-$('set-mode').lastElementChild.onclick = () => {
+$('set-master').onclick = $('set-mode').lastElementChild.onclick = () => {
   master = !master; drawMode(); try { localStorage.setItem('master-set', master ? '1' : '0'); } catch { /* privater Modus */ }
   search();
 };
@@ -355,7 +355,7 @@ async function loadProgress() {
   if (!openSet && !$('query').value.trim()) drawSets();
 }
 
-let openSet = null, haveFilter = '', searchRun = 0, found = [], searchTimer;
+let openSet = null, whole = null, haveFilter = '', searchRun = 0, found = [], searchTimer;
 let counted = null, counts;
 function ownedCount(id, l) {
   if (counted !== items) { counted = items; counts = new Map(); for (const i of items) counts.set(`${i.card_id} ${i.lang}`, (counts.get(`${i.card_id} ${i.lang}`) || 0) + i.quantity); }
@@ -388,7 +388,7 @@ $('more').onclick = () => search(true);
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
   $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen'; $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
-  $('have').hidden = !openSet; $('set-binder').hidden = !openSet || !setBinders.ready; $('set-mode').hidden = !openSet && !!q; drawSetHits(q);
+  $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready; $('set-mode').hidden = !!openSet || !!q; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(q);
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
   if (!more) $('search-note').textContent = 'Suche läuft …';
@@ -425,19 +425,30 @@ async function searchSet(q, run) {
     if (run !== searchRun) return;
     all.push(...part); if (part.length < 200) break;
   }
-  found = all; $('more').hidden = true; drawSet();
+  found = all; if (!q) whole = all; $('more').hidden = true; drawSet();
 }
 function drawSet() {
   // Beim Umschalten steht kurz noch die alte Liste da, bis die Ausführungen geladen sind.
   const each = master && setVariants?.id === openSet.id, id = each ? c => `${c.card_id} ${c.variant_key}` : c => c.card_id;
-  const all = each ? found.flatMap(c => (setVariants.of.get(c.card_id) || []).filter(v => extras || v.in_master).sort((a, b) => b.in_master - a.in_master || FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish) || collator.compare(variantName(a), variantName(b))).map(v => ({ ...c, ...v }))) : found;
-  $('have-extra').hidden = !each || ![...setVariants.of.values()].some(l => l.some(v => !v.in_master)); $('have-extra').setAttribute('aria-pressed', String(extras));
+  const spread = cards => each ? cards.flatMap(c => (setVariants.of.get(c.card_id) || []).filter(v => extras || v.in_master).sort((a, b) => b.in_master - a.in_master || FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish) || collator.compare(variantName(a), variantName(b))).map(v => ({ ...c, ...v }))) : cards, all = spread(found);
+  $('have-extra').hidden = !each || ![...setVariants.of.values()].some(l => l.some(v => !v.in_master)); $('have-extra').setAttribute('aria-checked', String(extras));
   const owned = new Map(); for (const i of items) if (i.lang === lang) owned.set(id(i), (owned.get(id(i)) || 0) + i.quantity);
   const have = all.filter(c => owned.has(id(c))), missing = all.filter(c => !owned.has(id(c)));
+  // Der Fortschritt gilt immer dem ganzen Set, auch während einer Suche darin.
+  if (whole) {
+    const set = whole === found ? all : spread(whole), n = set.filter(c => owned.has(id(c))).length, cost = sum(set.filter(c => !owned.has(id(c))), c => c.price || 0);
+    $('set-tile').hidden = false; $('set-count').replaceChildren(el('b', '', String(n)), ` von ${set.length}`); $('set-bar').max = set.length || 1; $('set-bar').value = n;
+    $('set-cost').textContent = set.length && n === set.length ? 'Vollständig' : cost ? `Es fehlen etwa ${eur.format(cost / 100)}` : each ? 'Ausführungen gesammelt' : 'Karten gesammelt';
+  }
   const friend = friends.sharing().find(p => p.friend_id === haveFilter), theirs = !friend ? [] : all.filter(c => each ? friend.items.some(i => i.lang === lang && id(i) === id(c)) : friends.has(friend, c));
   if (!friend && !['', 'have', 'missing'].includes(haveFilter)) haveFilter = '';
   $('have').querySelectorAll('.of-friend').forEach(b => b.remove());
-  $('have').append(...friends.sharing().map(p => { const b = el('button', 'chip of-friend', `Hat ${p.name}`); b.type = 'button'; b.dataset.have = p.friend_id; return b; }));
+  // Ein Freund steht mit Bild und Namen in der Leiste, mehrere nur mit Bild. Der volle Name erscheint nach dem Antippen darunter.
+  const sharing = friends.sharing();
+  $('have').append(...sharing.map(p => {
+    const b = el('button', 'of-friend', portrait(p), ...(sharing.length === 1 ? [el('span', '', p.name)] : [])); b.type = 'button'; b.dataset.have = p.friend_id;
+    b.setAttribute('aria-label', `Hat ${p.name}`); b.title = p.name; return b;
+  }));
   const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : all;
   for (const b of $('have').querySelectorAll('[data-have]')) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
@@ -445,7 +456,7 @@ function drawSet() {
     b.classList.toggle('missing', !owned.has(id(c))); if (!each) friends.mark(b, c); return b;
   }));
   $('search-note').textContent = !found.length ? `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`
-    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !owned.has(id(c))).length}` : `${have.length} von ${all.length}${each ? ' Ausführungen' : ''} gesammelt${missing.length ? `. Die fehlenden kosten zusammen etwa ${eur.format(sum(missing, c => c.price || 0) / 100)}` : ''}`;
+    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !owned.has(id(c))).length}` : list.length ? '' : haveFilter === 'have' ? 'Davon hast du noch keine Karte.' : haveFilter === 'missing' ? 'Hier fehlt dir nichts mehr.' : '';
 }
 $('set-binder').onclick = () => setBinders.openFor(openSet.id, lang, master);
 $('have-extra').onclick = () => { extras = !extras; drawSet(); };
@@ -461,7 +472,7 @@ function fold(name, list, first, row) {
   return d;
 }
 
-function showSet(s) { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
+function showSet(s) { openSet = s; whole = null; $('set-tile').hidden = true; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
 function drawSets() {
   if (master && (progress?.items !== items || progress.lang !== lang)) loadProgress();
   $('search-note').textContent = master ? progress.error || `Jede Karte zählt in jeder Ausführung, also ${GAMES[game].finishes} einzeln.` : '';
@@ -677,7 +688,7 @@ const decks = initDecks({
 });
 const setBinders = initSetBinders({
   get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
-  changed: () => { drawCollection(); $('set-binder').hidden = !openSet || !setBinders.ready; keepStand(); },
+  changed: () => { drawCollection(); $('set-binder').hidden = !setBinders.ready; keepStand(); },
 });
 $('wish-market').onclick = () => setBinders.exportWishes(order.wishes);
 const stats = initStats({
