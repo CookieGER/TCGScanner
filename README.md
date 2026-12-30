@@ -19,4 +19,15 @@ Lokal starten: `python3 -m http.server -d docs 8000`, dann `http://localhost:800
 
 Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvektoren in Chromium und verdichten sie. Pfade und Reihenfolge stehen in `tools/index/README.md`. Die Bilder selbst liegen nicht im Repository.
 
-Kartendaten und Bilder: [TCGdex](https://tcgdex.dev). Das Projekt steht in keiner Verbindung zu Nintendo oder The Pokémon Company.
+## Katalog und Preise
+
+`tools/data/sync.py` füllt eine Postgres-Datenbank (Supabase) mit dem deutschen Pokémon-Katalog von TCGdex und den Tagespreisen aus der öffentlichen Preisdatei von Cardmarket. `.github/workflows/daten.yml` startet das Skript täglich. Das Schema liegt in `supabase/migrations/`, neue Dateien dort werden beim nächsten Lauf eingespielt.
+
+- Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
+- Nach 90 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
+- Cardmarket fasst Sprachen und Zustände in einem Preis zusammen.
+- Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört.
+
+Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.
+
+Kartendaten und Bilder: [TCGdex](https://tcgdex.dev). Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo oder The Pokémon Company.

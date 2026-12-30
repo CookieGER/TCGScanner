@@ -1,0 +1,57 @@
+name: Katalog und Preise
+
+on:
+  schedule:
+    # Cardmarket veröffentlicht die Preisdatei gegen 2 Uhr UTC.
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # nur für den letzten Schritt
+
+concurrency: daten
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EINGERICHTET: ${{ secrets.DATABASE_URL != '' }}
+    steps:
+      - name: Hinweis, solange die Datenbank fehlt
+        if: env.EINGERICHTET != 'true'
+        run: echo "::notice::DATABASE_URL ist noch nicht hinterlegt, es gibt nichts zu tun."
+      - uses: actions/checkout@v5
+        if: env.EINGERICHTET == 'true'
+      - if: env.EINGERICHTET == 'true'
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r tools/data/requirements.txt
+      - name: Schema
+        id: schema
+        if: env.EINGERICHTET == 'true'
+        run: /tmp/venv/bin/python tools/data/sync.py migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+      - name: Katalog
+        if: env.EINGERICHTET == 'true'
+        run: /tmp/venv/bin/python tools/data/sync.py catalog
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+      # Preise eines Tages lassen sich nicht nachholen, daher auch nach einem Katalogfehler.
+      - name: Preise
+        if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
+        run: /tmp/venv/bin/python tools/data/sync.py prices
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+      # GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung am Repository ab.
+      - name: Zeitplan aktiv halten
+        if: ${{ !cancelled() }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/daten.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
