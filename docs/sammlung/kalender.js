@@ -1,4 +1,4 @@
-import { gameId, GAMES } from './spiele.js?v=5';
+import { gameId, GAMES } from './spiele.js?v=6';
 import { CHECKED, RELEASES } from './termine.js?v=2';
 
 // Kalender für neue Sets: angekündigte aus termine.js, erschienene aus dem Katalog.
