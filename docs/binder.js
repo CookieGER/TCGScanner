@@ -264,7 +264,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   }
   const known = matched || results[0].name >= 0.8 || (results[0].name >= 0.65 && results[0].match > 0.5) || results[0].score > 0.5;
   if (!known && c.flat < 4) { free(card); return null; }             // leeres Fach mit Spiegelung
-  const printed = l === 'ja' ? l : print || scanner.printedLang(results[0].card, read);
+  const printed = l === 'ja' ? l : print || scanner.printedLang(results[0].card, read, numbers[l]);
   const shown = document.createElement('canvas'); shown.width = 315; shown.height = 440; shown.getContext('2d').drawImage(card, 0, 0, 315, 440); free(card);
   return { results: results.map(r => ({ ...r, pool: r.lang, lang: r === results[0] ? printed : r.lang })), known, picture: shown, read, numbers: numbers[l] };
 }

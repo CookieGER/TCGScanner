@@ -1,13 +1,13 @@
 // Prüfliste für viele Karten auf einmal: eine ganze Binderseite oder eine Serie einzeln fotografierter Karten.
-import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=1';
-import { MARGIN } from '../capture.js?v=3';
+import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=2';
+import { MARGIN } from '../capture.js?v=4';
 import { readStand, saveStand } from './geraet.js?v=1';
 import { prepareCard } from '../align.js?v=1';
 
 const $ = id => document.getElementById(id);
 
 // tools: pocket, el, ownedCount, numberOf, language, cards(zahl), message, variantName, money, lookup(ids), folders(), openFolder(), addMany(liste, ordner, zustand)
-// scan: toCard(treffer), choose({ picture, results, ... }), hint(text), saved(text, anzahl), changed() nach jeder Änderung der Serie, scanner()
+// scan: toCard(treffer), choose({ picture, results, ... }), hint(text), saved(text, anzahl), changed() nach jeder Änderung der Serie, scanner(spiel)
 export function initPage(tools, scan) {
   const { el, pocket } = tools;
   let scanner, run = 0, list = [], plan = null, planned = [], working = false, folder = null;
@@ -16,14 +16,16 @@ export function initPage(tools, scan) {
   // Vergleichsbilder kommen von TCGdex. Fehlt eines oder das Netz, zählen Bildmodell und Schrift.
   const pictures = new Map();
   function picture(row) {
+    if (!scanner.game.compare) return null;   // Die Quelle erlaubt nur das Anzeigen der Bilder.
     if (!pictures.has(row)) {
       if (pictures.size > 600) pictures.clear();
-      pictures.set(row, fetch(`https://assets.tcgdex.net/${scanner.image(row)}/low.webp`, { signal: AbortSignal.timeout?.(6000) })
+      pictures.set(row, fetch(scanner.game.images + scanner.image(row) + scanner.game.size, { signal: AbortSignal.timeout?.(6000) })
         .then(async r => r.ok ? prepareCard(await createImageBitmap(await r.blob())) : null).catch(() => { pictures.delete(row); return null; }));
     }
     return pictures.get(row);
   }
 
+  const tag = (results, game) => { results.forEach(r => { r.game = game; }); return results; };
   // Spalte je Karte, damit die Übersicht aussieht wie die Seite im Ordner.
   function place(found) {
     if (!found.length) return 3;
@@ -59,14 +61,14 @@ export function initPage(tools, scan) {
     list.forEach(s => { if (s.column) { s.node.style.gridColumn = s.column; s.node.style.gridRow = s.row; } draw(s); });
     present();
 
-    const lang = tools.language();
+    const lang = tools.language(), game = scan.game();
     for (let i = 0; i < found.length; i++) {
       await new Promise(r => setTimeout(r)); if (mine !== run || !$('page').open) break;
       const s = list[i]; let r = null;
       try { r = await resolveCard(scanner, src, found[i], lang, picture); } catch (e) { console.error(e); r = { results: [], known: false, picture: null }; }
       if (mine !== run) break;
       if (!r) { s.state = 'gone'; s.node.remove(); summary(); continue; }
-      s.picture = r.picture; s.results = r.results;
+      s.picture = r.picture; s.results = tag(r.results, game);
       if (r.known) take(s, r.results[0]); s.state = !r.known ? 'unknown' : r.results[0].sure ? 'sure' : 'check';
       draw(s); summary();
     }
@@ -80,17 +82,17 @@ export function initPage(tools, scan) {
   // Der Scanner kann nur eine Sache zur Zeit.
   const idle = async () => { while (active) await new Promise(r => setTimeout(r, 100)); };
   const slot = more => ({ state: 'wait', picture: null, results: [], node: el('div', 'slot'), ...more });
-  function add(frames) { const s = slot({ frames, lang: tools.language() }); series.push(s); draw(s); queue.push(s); if (serial && $('page').open) { list = series; $('page-grid').append(s.node); summary(); } work(); scan.changed(); }
+  function add(frames) { const s = slot({ frames, lang: tools.language(), game: scan.game() }); series.push(s); draw(s); queue.push(s); if (serial && $('page').open) { list = series; $('page-grid').append(s.node); summary(); } work(); scan.changed(); }
   async function work() {
     if (active) return; active = true;
     try {
-      scanner ||= await scan.scanner();
       for (let s; (s = queue[0]);) {
+        scanner = await scan.scanner(s.game);
         await new Promise(r => setTimeout(r, 30)); let r = null;
         if (series.includes(s)) try { r = await resolveFrames(scanner, s.frames, s.lang, picture, MARGIN); } catch (e) { console.error(e); }
         queue.shift(); s.frames.forEach(f => { f.width = f.height = 0; }); s.frames = null;
         if (series.includes(s)) {
-          s.picture = r?.picture || null; s.results = r?.results || [];
+          s.picture = r?.picture || null; s.results = tag(r?.results || [], s.game);
           if (r?.known) take(s, r.results[0]); s.state = !r?.known ? 'unknown' : r.results[0].sure ? 'sure' : 'check'; draw(s); keep();
           if (!$('page').open) scan.hint(s.state === 'sure' ? `${s.card.name} erkannt. Nächste Karte?` : 'Eine Karte musst du am Ende prüfen. Nächste Karte?');
           if (serial) summary();
@@ -109,7 +111,7 @@ export function initPage(tools, scan) {
   async function restore() {
     if (owner === tools.userId()) return;
     owner = tools.userId(); series = []; stash = null; queue.length = 0; const mine = owner, saved = await readStand(key()); if (mine !== owner || !saved?.length) return;
-    scanner ||= await scan.scanner();
+    for (const g of new Set(saved.flatMap(s => [s.chosen, ...s.results]).filter(Boolean).map(r => r.game || 'pokemon'))) await scan.scanner(g);
     const old = await Promise.all(saved.map(async o => {
       const s = slot({ state: o.state, results: o.results, url: o.photo });
       if (o.photo) { const i = new Image(); i.src = o.photo; await i.decode().catch(() => {}); if (i.width) { s.picture = document.createElement('canvas'); s.picture.width = i.width; s.picture.height = i.height; s.picture.getContext('2d').drawImage(i, 0, 0); } }

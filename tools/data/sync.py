@@ -2,6 +2,7 @@
 
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
+  python sync.py lorcana   Lorcana-Karten samt Deckregeln von LorcanaJSON übernehmen
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
@@ -26,6 +27,8 @@ from pathlib import Path
 import psycopg
 import psycopg.rows
 
+import lorcana as lorcana_data
+
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
 ASSETS = 'https://assets.tcgdex.net'
 PRICE_FILES = os.environ.get('PRICE_FILE_URL', 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_{}.json')
@@ -34,6 +37,7 @@ PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500)}
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
     'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json')
+LORCANA = os.environ.get('LORCANA_URL', 'https://lorcanajson.org/files/current/{}/allCards.json')
 MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
 JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
 JA = 'ja:'               # Präfix, weil sich japanische Set-IDs mit internationalen überschneiden (neo1)
@@ -407,6 +411,41 @@ def store_cards(conn, cards, english, products, names):
                 'cardmarket_product_id', 'price_column', 'single_finish'], variants)
 
 
+# --- Lorcana ----------------------------------------------------------------
+
+def lorcana(conn):
+    """Zwei Dateien enthalten alles, deshalb wird jeden Tag der ganze Katalog aufgefrischt."""
+    german, english = (get_json(LORCANA.format(lang)) for lang in ('de', 'en'))
+    if len(german['cards']) < 3000 or len(english['cards']) < 3000:
+        sys.exit(f"Lorcana wirkt unvollständig ({len(german['cards'])} deutsche Karten), Abbruch.")
+    sets, set_texts, cards, texts, variants, rule_rows, skipped = lorcana_data.rows(german, english)
+    with conn.transaction(), conn.cursor() as cur:
+        upsert_changed(cur, 'sets', ['id'], ['id', 'game_id', 'series_id', 'abbreviation', 'release_date', 'official_count', 'total_count'], sets)
+        upsert_changed(cur, 'set_texts', ['set_id', 'lang'], ['set_id', 'lang', 'name', 'series_name', 'logo_url', 'other_names'], set_texts)
+        new = upsert_changed(cur, 'cards', ['id'], ['id', 'set_id', 'number', 'sort_number', 'dex_ids', 'hp', 'illustrator'], cards)
+        upsert_changed(cur, 'card_texts', ['card_id', 'lang'],
+                       ['card_id', 'lang', 'name', 'category', 'rarity', 'types', 'image_url', 'other_names'], texts)
+        upsert_changed(cur, 'card_variants', ['card_id', 'variant_key'],
+                       ['card_id', 'variant_key', 'finish', 'subtype', 'stamps', 'foil', 'size',
+                        'cardmarket_product_id', 'price_column', 'single_finish'], variants)
+        upsert_changed(cur, 'card_rules', ['card_id'], ['card_id', 'play_key', 'rule_name', 'kind', 'traits', 'formats'], rule_rows)
+    print(f'Lorcana: {len(sets)} Sets, {len(cards)} Karten, {new} neu oder geändert' + (f". Übersprungen: {', '.join(skipped)}" if skipped else ''))
+
+
+def upsert_changed(cur, table, keys, columns, rows):
+    """Wie upsert, schreibt aber nur Zeilen, die sich unterscheiden. Das hält die Datenbank klein."""
+    names = ', '.join(columns)
+    cur.execute(f'create temp table neu_{table} on commit drop as select {names} from public.{table} limit 0')
+    with cur.copy(f'copy neu_{table} ({names}) from stdin') as copy:
+        for row in rows:
+            copy.write_row(row)
+    rest = [c for c in columns if c not in keys]
+    cur.execute(f'''insert into public.{table} as t ({names}) select {names} from neu_{table}
+                    on conflict ({', '.join(keys)}) do update set {', '.join(f'{c} = excluded.{c}' for c in rest)}
+                    where ({', '.join('t.' + c for c in rest)}) is distinct from ({', '.join('excluded.' + c for c in rest)})''')
+    return cur.rowcount
+
+
 # --- Deckregeln --------------------------------------------------------------
 
 # In einer Abfrage lassen sich tausend Karten holen, daher werden die Angaben jeden Tag vollständig erneuert.
@@ -699,7 +738,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'rules': rules, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'rules': rules, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:
