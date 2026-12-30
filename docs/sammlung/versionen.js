@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.25', date: '2026-12-30', title: 'Kartenbilder vergrößern', news: [
+    'Tippe in einer geöffneten Karte auf das Bild, dann erscheint es groß. Noch einmal tippen bringt es zurück.',
+    'Das geht überall, wo sich eine Karte öffnen lässt, auch in Sammlungen, die du per Link teilst.'] },
   { version: '1.24', date: '2026-12-30', title: 'Versiegelte Produkte', news: [
     'Displays, Booster, Top-Trainer-Boxen, Tins, Decks und Blister gehören jetzt in die Sammlung, für alle vier Spiele. Du findest sie unter „Suchen“ und dort „Versiegelt“.',
     'Dein Bestand steht in der Sammlung unter „Versiegelt“ und zählt zum Gesamtwert, zur Preiskurve und zur Statistik. Auch die Sicherung enthält ihn.',
