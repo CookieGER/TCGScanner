@@ -1,13 +1,16 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
-  { version: '1.34', date: '2026-12-30', title: 'Einfacher zwischen den Spielen wechseln', news: [
+  { version: '1.35', date: '2026-12-30', title: 'Einfacher zwischen den Spielen wechseln', news: [
     'Oben in der Sammlung und unter „Decks“ steht jetzt „Alle Spiele“. Ein Tipp darauf zeigt nur Pokémon, Lorcana, Magic oder Yu-Gi-Oh!, mit eigenem Wert und Verlauf. „Suchen“ und Scannen stellen sich gleich mit um.',
     'Unter „Suchen“ wechselst du das Spiel in der Überschrift.',
     'Unter „Profil“ legst du bei „Meine Spiele“ fest, was du sammelst. Bei nur einem Spiel verschwindet die Auswahl.',
     'Erkennt der Scanner eine Karte nicht sicher, kannst du direkt das Spiel wechseln.',
     'Neue Binder zeigen nur noch die Sets eines Spiels. Karten für ein Deck zu suchen, verstellt Suche und Scanner nicht mehr.',
     'Behoben: Im Tauschrechner ließ sich nicht in allen Karten suchen.'] },
+  { version: '1.34', date: '2026-12-30', title: 'Cover frei gestalten', news: [
+    'Auf dem Cover eines Set-Binders verschiebst du jetzt auch Karte und Emoji mit dem Finger. Zwei Finger oder der Regler vergrößern sie.',
+    '„Zurücksetzen“ bringt das Motiv an seinen ursprünglichen Platz.'] },
   { version: '1.33', date: '2026-12-30', title: 'Fehlende Pokémon-Karten und Bilder ergänzt', news: [
     'Fast 970 Karten haben jetzt ein Bild, und der Scanner kennt sie: McDonald’s-Karten, die Trainer- und Galar-Galerien, Glänzendes Schicksal (SV-Karten), Majestät der Drachen und mehr.',
     'Über 500 deutsche Karten, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, vor allem die Promos zu Schwarz & Weiß und HeartGold & SoulSilver sowie Trainer Kits.',
