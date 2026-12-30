@@ -73,6 +73,21 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 
 `docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Verglichen wird nur mit Karten der gewählten Sprache. Ob eine Karte deutsch oder englisch ist, erkennt er zusätzlich am Namen. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
 
+#### Ganze Binderseiten
+
+Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung/seite.js`). Er erkennt beliebig viele Karten auf einem Foto, eine Fächerzahl muss niemand einstellen.
+
+1. `docs/binder.js` sucht Rechtecke im Kartenformat. Alle Karten einer Seite sind etwa gleich groß, das sortiert Fächer, Nähte und Toploader aus.
+2. Das Bildmodell schlägt je Fundstelle Karten vor. `docs/align.js` legt deren Vergleichsbild (von TCGdex geladen) genau auf das Foto. Die Übereinstimmung entscheidet: richtige Karten erreichen meist über 0,75, falsche selten 0,6. Die Schwelle ist `MATCH`.
+3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
+4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
+
+Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
+
+#### Serien-Scan
+
+Der Modus „Serie“ nimmt Karte für Karte auf und erkennt nebenher (`resolveFrames` in `binder.js`), auch mehrere ausgewählte Fotos auf einmal. Geprüft wird am Ende in derselben Liste wie bei Binderseiten. Die Serie liegt bis zum Übernehmen auf dem Gerät (`geraet.js`) und übersteht einen Neustart der App. Beim Abmelden wird sie gelöscht.
+
 ## Scanner-Test
 
 `docs/` enthält eine Testseite (`docs/index.html`) ohne Build-Schritt. Sie erkennt Karten direkt im Browser:

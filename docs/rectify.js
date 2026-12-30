@@ -43,7 +43,7 @@ export function findCard(src, margin, aspect) {
   return q.map(p => [p[0] / k, p[1] / k]);
 }
 
-function homography(q, W, H) { // Zielrechteck -> Viereck
+export function homography(q, W, H) { // Zielrechteck -> Viereck
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
   const a = x1 - x2, b = x3 - x2, c = y1 - y2, d = y3 - y2, det = a * d - b * c, g = (sx * d - b * sy) / det, h = (a * sy - sx * c) / det;
   return [(x1 - x0 + g * x1) / W, (x3 - x0 + h * x3) / H, x0, (y1 - y0 + g * y1) / W, (y3 - y0 + h * y3) / H, y0, g / W, h / H];
