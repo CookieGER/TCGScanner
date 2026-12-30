@@ -4,7 +4,7 @@ const SLIM = 'id,friend_id,card_id,variant_key,lang,quantity,trade_quantity,fini
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
-// app: db, items(), wishes(), el, check, message, money, cards(zahl), toast, pocket, openCard, variantName, numberOf, title, setName, langs, search(karte, wörter), words(text), changed()
+// app: db, items(), wishes(), el, check, message, money, cards(zahl), toast, pocket, openCard, variantName, numberOf, title, setName, langs, search(karte, wörter), words(text), openDeal(id), changed()
 export function initFriends(app) {
   const { el, check, cards, money } = app;
   // people: Zeilen aus friend_list. Bei Freunden mit Freigabe kommen items, wishes und have (Karte -> Anzahl) dazu.
@@ -16,6 +16,8 @@ export function initFriends(app) {
     const all = [];
     for (let from = 0; ; from += 1000) { const part = check(await query().order('id').range(from, from + 999)); all.push(...part); if (part.length < 1000) return all; }
   }
+  // Bestand eines Freundes mit Namen, Bildern und Preisen
+  const full = id => pages(() => app.db.rpc('friend_items', { p_friend: id }).select('*'));
   function reset() { run++; people = []; myName = ''; ready = false; open = null; draw(); }
 
   // Lädt im Hintergrund. Scheitert es, bleibt der letzte Stand stehen und die eigene Sammlung läuft weiter.
@@ -87,7 +89,7 @@ export function initFriends(app) {
   // Namen, Bilder und Preise kommen erst beim Öffnen, für den Abgleich im Hintergrund reicht die schmale Liste.
   async function loadOpen() {
     const p = open;
-    try { const full = await pages(() => app.db.rpc('friend_items', { p_friend: p.friend_id }).select('*')); if (open !== p) return; p.full = full; drawFriend(); }
+    try { const list = await full(p.friend_id); if (open !== p) return; p.full = list; drawFriend(); }
     catch (e) { if (open === p) { $('friend-error').textContent = app.message(e); $('friend-note').textContent = ''; } }
   }
   $('friend').addEventListener('close', () => { open = null; $('friend-list').replaceChildren(); });
@@ -120,7 +122,7 @@ export function initFriends(app) {
     const all = [...section(`${p.name} sucht, du hast`, give.wanted, true), ...section(`Du suchst, ${p.name} hat`, get.wanted, false),
       ...section(`Auf deiner Tauschliste, fehlt ${p.name}`, give.extra, true), ...section(`Auf der Tauschliste von ${p.name}, fehlt dir`, get.extra, false)];
     $('friend-note').textContent = all.length ? '' : 'Noch passt nichts zusammen. Der Abgleich nutzt eure Wunschlisten und Tauschlisten: Je mehr dort steht, desto mehr findet er.';
-    $('friend-list').replaceChildren(...all);
+    $('friend-list').replaceChildren(button('Tausch zusammenstellen', 'primary', () => app.openDeal(p.friend_id)), ...all);
   }
 
   // --- Fenster „Freunde“ ---
@@ -194,5 +196,5 @@ export function initFriends(app) {
     $('friend-ask').textContent = asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;
     drawTrades(scope); drawFriend();
   }
-  return { load, reset, draw, mark, describe, sharing, has: (p, c) => p.have.has(key(c)) };
+  return { load, reset, draw, mark, describe, sharing, cards: full, has: (p, c) => p.have.has(key(c)) };
 }
