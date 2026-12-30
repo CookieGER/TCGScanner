@@ -1,7 +1,7 @@
 // Liest Kartenlisten aus anderen Apps (CSV) und ordnet jede Zeile einer Karte im Katalog zu.
 // Kennt weder Seite noch Datenbank, der Katalog kommt über loadCards herein.
 
-import { FINISHES, gameId } from './spiele.js?v=2';
+import { FINISHES, gameId, RARITIES } from './spiele.js?v=3';
 
 // --- Tabelle lesen -----------------------------------------------------------
 
@@ -39,6 +39,7 @@ export const FIELDS = {
   number: ['Nummer', 'card number', 'number', 'collector number', 'card no', 'no', 'nummer', 'kartennummer', 'nr'],
   quantity: ['Anzahl', 'quantity', 'count', 'qty', 'add to quantity', 'total quantity', 'amount', 'anzahl', 'menge'],
   finish: ['Ausführung', 'variance', 'printing', 'variant', 'finish', 'foil', 'version', 'ausfuhrung', 'variante'],
+  rarity: ['Seltenheit', 'rarity', 'seltenheit'],
   condition: ['Zustand', 'card condition', 'condition', 'zustand'],
   grade: ['Bewertung (PSA usw.)', 'grade', 'grading', 'graded'],
   lang: ['Sprache', 'language', 'lang', 'card language', 'sprache'],
@@ -104,13 +105,17 @@ export function readRows({ rows }, columns) {
     const condition = words(r.condition).replace(/\b(1st edition|unlimited|reverse|holofoil|holo|foil)\b/g, '').trim();
     e.condition = american && condition === 'lp' ? 'EX' : CONDITIONS[condition] || 'NM';
     const language = words(r.lang);
-    e.game = /lorcana/i.test(r.game + ' ' + r.set) ? 'lorcana' : /magic|\bmtg\b/i.test(r.game) ? 'magic' : 'pokemon';
+    e.game = /lorcana/i.test(r.game + ' ' + r.set) ? 'lorcana' : /magic|\bmtg\b/i.test(r.game) ? 'magic' : /yu-?gi/i.test(r.game) ? 'yugioh' : 'pokemon';
+    // „LOB-EN005“ nennt Set, Sprache und Nummer in einem. Die Seltenheit steht mal unter „Rarity“, mal in der Ausführung.
+    const print = e.game === 'yugioh' && /^([a-z0-9]+)-(en|de|e|g)?([a-z]*\d+)$/i.exec(e.number || r.code);
+    if (print) { [, e.code] = print; e.set = ''; e.number = print[3]; }
+    if (e.game === 'yugioh') e.finish = r.rarity || r.finish;
     e.lang = LANGS[language] || (/japan/i.test(r.game + ' ' + r.set) ? 'ja' : '');
     const grade = /^(|ungraded|raw|none|no|false|n a|0)$/.test(words(r.grade)) ? '' : `Bewertung: ${r.grade}`;
     e.note = [grade, r.note].filter(Boolean).join('. ') || null;
     e.price = toCents(r.price); e.bought = toDay(r.bought); e.added = toDay(r.added);
     e.wish = yes(r.watch) && !(e.quantity > 0);
-    if (r.game && /yu-?gi|one piece|digimon|dragon ?ball|flesh|weiss|star wars|riftbound|sports?|union arena|gundam/i.test(r.game)) e.problem = 'Anderes Spiel';
+    if (r.game && /one piece|digimon|dragon ?ball|flesh|weiss|star wars|riftbound|sports?|union arena|gundam/i.test(r.game)) e.problem = 'Anderes Spiel';
     else if (language && !LANGS[language]) e.problem = `Sprache ${r.lang} gibt es hier nicht`;
     else if (!(e.quantity > 0) && !e.wish) e.problem = 'Anzahl ist 0';
     else if (e.quantity > 99999) e.problem = 'Anzahl ist zu groß';
@@ -222,6 +227,10 @@ export async function matchCards(entries, sets, loadCards, lang, extraNames = ne
 // Liefert die passende Ausführung. unsure: Die Datei nennt eine, die es im Katalog nicht gibt.
 export function chooseVariant(e, variants, variantName) {
   const exact = e.finish && variants.find(v => plain(variantName(v)) === plain(e.finish)); if (exact) return { variant: exact, unsure: false };
+  if (variants.some(v => RARITIES[v.finish])) {
+    const wanted = plain(e.finish).replace(/[^a-z0-9]+/g, ' ').trim(), hit = wanted && variants.filter(v => wanted.includes(v.finish.replaceAll('-', ' '))).sort((a, b) => b.finish.length - a.finish.length)[0];
+    return { variant: hit || [...variants].sort((a, b) => FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish))[0] || null, unsure: !hit && variants.length > 1 };
+  }
   const t = plain(`${e.finish} ${(e.name.match(/\([^)]*\)/g) || []).join(' ')}`), set = plain(e.set);
   const finish = /reverse/.test(t) ? 'reverse' : /non.?holo|normal|regular/.test(t) ? 'normal' : /holo|foil/.test(t) || yes(e.finish) ? variants.some(v => v.finish === 'foil') ? 'foil' : 'holo' : null;
   const first = /1st|first ed|1\. ?(auflage|edition)/.test(t + ' ' + set), shadowless = /shadowless|schattenlos/.test(t + ' ' + set);

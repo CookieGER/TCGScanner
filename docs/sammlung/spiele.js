@@ -1,17 +1,33 @@
 // Was die App über jedes Kartenspiel wissen muss. Zu welchem Spiel eine Karte oder ein Set gehört, steht
-// am Anfang der ID: „lor:“ ist Lorcana, „mtg:“ ist Magic, ohne Vorsatz oder mit „ja:“ ist es Pokémon.
+// am Anfang der ID: „lor:“ ist Lorcana, „mtg:“ ist Magic, „ygo:“ ist Yu-Gi-Oh!, ohne Vorsatz oder mit „ja:“ ist es Pokémon.
 export const GAMES = {
   pokemon: { name: 'Pokémon', market: 'Pokemon', langs: ['de', 'en', 'ja'], examples: { de: 'Glurak 4/102', en: 'Charizard 4/102', ja: 'Glurak SV2a' }, finishes: 'Normal, Holo und Reverse', exact: true },
   lorcana: { name: 'Lorcana', market: 'Lorcana', prefix: 'lor:', langs: ['de', 'en'], examples: { de: 'Elsa 42/204', en: 'Elsa 42/204' }, finishes: 'Normal und Foil' },
   // series: Reihenfolge der Gruppen in der Set-Liste. minor: Gruppen, die im Kalender fehlen.
   magic: { name: 'Magic', market: 'Magic', prefix: 'mtg:', langs: ['de', 'en'], examples: { de: 'Blitzschlag 117/331', en: 'Lightning Bolt 117/331' }, finishes: 'Normal und Foil', exact: true,
     series: ['Erweiterungen', 'Grundsets', 'Commander', 'Masters', 'Einsteigersets', 'Spaß-Sets', 'Themendecks', 'Sonderprodukte', 'Promos', 'Spielsteine'], minor: ['Sonderprodukte', 'Promos', 'Spielsteine'] },
+  yugioh: { name: 'Yu-Gi-Oh!', market: 'YuGiOh', prefix: 'ygo:', langs: ['de', 'en'], examples: { de: 'Dunkler Magier LOB-005', en: 'Dark Magician LOB-005' }, finishes: 'jeder Seltenheit',
+    series: ['Erweiterungen', 'Decks', 'Tins', 'Sonderprodukte', 'Speed Duel', 'Promos'], minor: ['Sonderprodukte', 'Promos'] },
 };
 export const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };
-export const FINISH = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', foil: 'Foil' };
+// Bei Yu-Gi-Oh! ist die Seltenheit die Ausführung. Die Kürzel vergibt tools/data/ygo.py, die Reihenfolge ist dieselbe.
+export const RARITIES = {
+  'common': 'Common', 'short-print': 'Short Print', 'super-short-print': 'Super Short Print', 'normal-parallel-rare': 'Normal Parallel Rare', 'duel-terminal-normal-parallel-rare': 'Duel Terminal Normal Parallel Rare',
+  'rare': 'Rare', 'duel-terminal-rare-parallel-rare': 'Duel Terminal Rare Parallel Rare', 'starfoil-rare': 'Starfoil Rare', 'mosaic-rare': 'Mosaic Rare', 'shatterfoil-rare': 'Shatterfoil Rare',
+  'super-rare': 'Super Rare', 'super-parallel-rare': 'Super Parallel Rare', 'duel-terminal-super-parallel-rare': 'Duel Terminal Super Parallel Rare', 'ultra-rare': 'Ultra Rare', 'ultra-parallel-rare': 'Ultra Parallel Rare',
+  'duel-terminal-ultra-parallel-rare': 'Duel Terminal Ultra Parallel Rare', 'gold-rare': 'Gold Rare', 'premium-gold-rare': 'Premium Gold Rare', 'platinum-rare': 'Platinum Rare', 'ultra-rare-pharaoh-s-rare': "Ultra Rare (Pharaoh's Rare)",
+  'secret-rare': 'Secret Rare', 'gold-secret-rare': 'Gold Secret Rare', 'extra-secret-rare': 'Extra Secret Rare', 'ultra-secret-rare': 'Ultra Secret Rare', 'ultimate-rare': 'Ultimate Rare',
+  'collector-s-rare': "Collector's Rare", 'prismatic-secret-rare': 'Prismatic Secret Rare', 'platinum-secret-rare': 'Platinum Secret Rare', 'quarter-century-secret-rare': 'Quarter Century Secret Rare', 'ghost-gold-rare': 'Ghost/Gold Rare',
+  'ghost-rare': 'Ghost Rare', 'starlight-rare': 'Starlight Rare', 'grand-master-rare': 'Grand Master Rare', '10000-secret-rare': '10000 Secret Rare',
+};
+export const FINISH = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', foil: 'Foil', ...RARITIES };
 export const FINISHES = Object.keys(FINISH);
 
 export const gameId = id => Object.keys(GAMES).find(g => GAMES[g].prefix && id?.startsWith(GAMES[g].prefix)) || 'pokemon';
+// Auf Yu-Gi-Oh!-Karten steht statt „5/126“ die Nummer LOB-DE005, der Mittelteil ist die Sprache.
+export const numberOf = c => { const code = /^ygo:(.+)-[^-]+$/.exec(c.card_id || ''); return code ? `${code[1].toUpperCase()}-${c.number}` : c.number + (c.official_count ? '/' + c.official_count : ''); };
+// Wer die Nummer von der Karte abtippt, soll sie finden: „LOB-DE005“ wird zu „LOB 005“, so stehen Set und Nummer im Katalog.
+export const queryOf = (q, game) => game === 'yugioh' ? q.replace(/\b([a-z0-9]{2,5})-(?:de|en|g(?=\d))?([a-z]*\d+)\b/gi, '$1 $2') : q;
 // Bildadressen von Scryfall lassen sich aus der Kennung bilden, das spart Platz in der Datenbank.
 // TCGdex liefert eine Basisadresse für mehrere Größen, andere Quellen die fertige Adresse eines Bilds.
 export const pictureUrl = (url, size = 'low') => url.startsWith('scryfall:') ? `https://cards.scryfall.io/${size === 'low' ? 'grid' : 'display'}/front/${url[9]}/${url[10]}/${url.slice(9)}.webp`

@@ -1,6 +1,6 @@
 // Decks: zusammenstellen, Regeln prüfen und sehen, was in der Sammlung fehlt.
-import { gameId } from './spiele.js?v=2';
-import { compare, gameOf, GAMES, parseList, sizeOf, writeList } from './deckregeln.js?v=3';
+import { gameId, queryOf } from './spiele.js?v=3';
+import { compare, gameOf, GAMES, parseList, sizeNow, sizeOf, writeList } from './deckregeln.js?v=4';
 
 const $ = id => document.getElementById(id);
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
@@ -15,7 +15,7 @@ export function initDecks(app) {
   // Deck: id, game_id, name, format, created_at, cards. ready: Die Datenbank kennt Decks.
   let decks = [], ready = false, openId = null, onlyMissing = false, notes = '';
   const current = () => decks.find(d => d.id === openId);
-  const total = d => sum(d.cards, c => c.quantity), keyOf = c => `${c.zone || 'main'} ${c.card_id} ${c.lang}`;
+  const total = sizeNow, keyOf = c => `${c.zone || 'main'} ${c.card_id} ${c.lang}`;
 
   let ownedFor = null, owned;
   function ownedOf(id) {
@@ -73,11 +73,11 @@ export function initDecks(app) {
     const d = current(); if (!d) { $('deck').close(); return; }
     const game = gameOf(d), { size, open } = sizeOf(d), n = total(d), l = lacking(d), problems = game.problems(d.cards, d.format, app.title);
     $('deck-title').textContent = d.name;
-    $('deck-count').textContent = `${n} von ${size} Karten, ${game.formats[d.format] || d.format}`;
+    $('deck-count').textContent = `${n} von ${size} Karten, ${game.formats[d.format] || d.format}${d.cards.length && n < sum(d.cards, c => c.quantity) ? `, dazu ${sum(d.cards, c => c.quantity) - n} im Extra und Side Deck` : ''}`;
     const lines = [...problems.map(p => el('li', 'bad', p.text)), ...(n > size && !open ? [el('li', 'bad', `${cards(n - size)} zu viel`)] : n && n < size ? [el('li', '', `Noch ${cards(size - n)} bis zum vollständigen Deck`)] : [])];
     if ((n === size || open && n > size) && !problems.length && d.cards.every(c => c.kind)) lines.push(el('li', 'good', 'Das Deck erfüllt die Regeln.'));
     $('deck-rules').replaceChildren(...lines);
-    $('deck-missing').hidden = !n;
+    $('deck-missing').hidden = !d.cards.length;
     $('deck-missing-count').textContent = l.count ? `Dir fehlen ${cards(l.count)}` : l.energy ? `Dir fehlen nur ${gameOf(d).basics?.[1] || 'Basis-Energien'}` : 'Du hast alle Karten';
     $('deck-missing-cost').textContent = [l.count && `Zusammen ab etwa ${money(l.cost)}${l.unpriced ? ', nicht jede hat einen Preis' : ''}, jeweils im günstigsten Druck.`,
       l.energy && (l.count ? `Dazu ${l.energy} ${(gameOf(d).basics || ['Basis-Energie', 'Basis-Energien'])[l.energy === 1 ? 0 : 1]}.` : `Es sind ${l.energy}.`)].filter(Boolean).join(' ');
@@ -85,10 +85,10 @@ export function initDecks(app) {
     $('deck-wish').textContent = wishable.length ? 'Fehlende auf die Wunschliste' : 'Fehlende stehen auf der Wunschliste';
     $('deck-show').hidden = !(l.count + l.energy); if ($('deck-show').hidden) onlyMissing = false;
     for (const b of $('deck-show').children) b.setAttribute('aria-pressed', String((b.dataset.show === 'missing') === onlyMissing));
-    $('deck-notes').textContent = notes; $('deck-share').hidden = !n;
+    $('deck-notes').textContent = notes; $('deck-share').hidden = !d.cards.length;
     const known = new Set(Object.keys(game.sections)), shown = l.rows.filter(c => !onlyMissing || c.missing);
-    $('deck-list').replaceChildren(...Object.entries({ ...game.sections, '': 'Weitere' }).flatMap(([kind, title]) => {
-      const mine = c => kind ? c.kind === kind : !known.has(c.kind), list = shown.filter(mine).sort((a, b) => (kind === 'pokemon' ? (a.dex_ids?.[0] ?? 1e9) - (b.dex_ids?.[0] ?? 1e9) : 0) || collator.compare(app.title(a), app.title(b)) || collator.compare(a.card_id, b.card_id));
+    $('deck-list').replaceChildren(...Object.entries({ ...game.sections, '': 'Weitere', ...(game.side && { side: game.side }) }).flatMap(([kind, title]) => {
+      const mine = c => kind === 'side' || c.zone === 'side' ? kind === c.zone : kind ? c.kind === kind : !known.has(c.kind), list = shown.filter(mine).sort((a, b) => (kind === 'pokemon' ? (a.dex_ids?.[0] ?? 1e9) - (b.dex_ids?.[0] ?? 1e9) : 0) || collator.compare(app.title(a), app.title(b)) || collator.compare(a.card_id, b.card_id));
       return list.length ? [el('section', '', el('h3', '', `${title} (${sum(d.cards.filter(mine), c => c.quantity)})`), ...list.map(c => line(d, c, problems)))] : [];
     }));
   }
@@ -102,8 +102,10 @@ export function initDecks(app) {
     less.dataset.step = `${keyOf(c)} -`; more.dataset.step = `${keyOf(c)} +`;
     less.onclick = () => change(d, c, -1); more.onclick = () => change(d, c, 1);
     const state = c.missing ? el('span', 'deck-state lacks', c.have ? `Du hast ${c.have} von ${c.quantity}` : c.quantity > 1 ? `Fehlt ${c.quantity}×` : 'Fehlt', ...(c.best_price != null && !gameOf(d).unlimited(c) ? [`, ab ${money(c.best_price)}`] : [])) : el('span', 'deck-state good', 'Vorhanden');
+    const swap = gameOf(d).side ? el('button', 'plain deck-swap', c.zone === 'side' ? 'Zurück ins Deck' : `Eine ins ${gameOf(d).side}`) : null;
+    if (swap) { swap.type = 'button'; swap.onclick = () => { const zone = c.zone === 'side' ? 'main' : 'side', by = zone === 'main' ? c.quantity : 1, there = d.cards.find(x => keyOf(x) === keyOf({ ...c, zone })); change(d, c, -by); change(d, there || { ...c, zone }, by); }; }
     return el('div', problems.some(p => p.hits(d.cards.find(x => keyOf(x) === keyOf(c)))) ? 'deck-line wrong' : 'deck-line', look, el('span', 'name', label), el('span', 'sub', `${app.setName(c)} ${app.numberOf(c)}${app.foreign(c)}`),
-      state, ...(elsewhere.length ? [el('span', 'sub', `Auch in ${elsewhere.join(', ')}`)] : []), el('span', 'deal-count', less, el('span', 'n', String(c.quantity)), more));
+      state, ...(elsewhere.length ? [el('span', 'sub', `Auch in ${elsewhere.join(', ')}`)] : []), el('span', 'deal-count', less, el('span', 'n', String(c.quantity)), more), ...(swap ? [swap] : []));
   }
   $('deck-show').onclick = e => { const b = e.target.closest('[data-show]'); if (b) { onlyMissing = b.dataset.show === 'missing'; drawDeck(); } };
 
@@ -208,7 +210,7 @@ export function initDecks(app) {
   // --- Deckliste zuordnen: erst über Set und Nummer, sonst über den Namen ---
   const same = t => app.words((t || '').replace(/[-–'’.]/g, ' ')).join(' ');
   async function match(text, format, game) {
-    const { lines, bad } = parseList(text), bySet = new Map();
+    const { lines, bad } = parseList(text, !!GAMES[game].side), bySet = new Map();
     const put = (code, id) => bySet.set(code, [...(bySet.get(code) || []), id]);
     // Unterreihen wie die Galarian Gallery (CRZ:GG) stehen in Listen als CRZ oder CRZ-GG.
     for (const s of app.sets()) if (s.abbreviation && gameId(s.id) === game && !s.id.startsWith('ja:')) { const code = s.abbreviation.toUpperCase(); for (const c of new Set([code, code.split(':')[0], code.replace(':', '-')])) put(c, s.id); }
@@ -217,8 +219,19 @@ export function initDecks(app) {
     const ids = [...new Set(lines.flatMap(l => l.set ? setIds(l.set) : []))], printed = new Map(), nr = (n, set) => PROMO_IDS.has(set) ? n.replace(/^\D*0*/, '') : n.toLowerCase().replace(/^([a-z]*)0+(?=\d)/, '$1');
     if (ids.length) for (const c of await pages(() => app.db.from('cards').select('id,set_id,number,card_texts(lang,name)').in('set_id', ids).order('id'))) printed.set(`${c.set_id} ${nr(c.number, c.set_id)}`, c);
     const byName = [], result = new Map();
-    const add = (l, id, langs) => { const lang = langs.includes('de') ? 'de' : langs[0], key = `${id} ${lang}`, r = result.get(key); if (r) r.quantity += l.quantity; else result.set(key, { zone: 'main', card_id: id, lang, quantity: l.quantity }); };
+    const add = (l, id, langs) => { const lang = langs.includes('de') ? 'de' : langs[0], zone = l.zone || 'main', key = `${zone} ${id} ${lang}`, r = result.get(key); if (r) r.quantity += l.quantity; else result.set(key, { zone, card_id: id, lang, quantity: l.quantity }); };
+    // Listen mit Kartennummern (YDK): Den Druck nennen sie nicht, es wird der neueste.
+    const plays = [...new Set(lines.flatMap(l => l.play || []))], prints = new Map();
+    for (let n = 0; n < plays.length; n += 50) for (const p of await pages(() => app.db.from('card_rules').select('card_id,play_key,cards(set_id,card_texts(lang))').in('play_key', plays.slice(n, n + 50)).order('card_id'))) prints.set(p.play_key, [...(prints.get(p.play_key) || []), p]);
+    const other = plays.filter(p => !prints.has(p)).map(p => p.replace(/^.*:/, 'alt:'));   // andere Motive derselben Karte
+    if (other.length) for (const p of await pages(() => app.db.from('card_rules').select('card_id,play_key,traits,cards(set_id,card_texts(lang))').overlaps('traits', other).order('card_id')))
+      for (const t of p.traits.filter(t => other.includes(t))) { const k = t.replace('alt:', `${game}:`); prints.set(k, [...(prints.get(k) || []), p]); }
+    const newest = new Map(app.sets().map(s => [s.id, s.release_date || '']));
     for (const l of lines) {
+      if (l.play) {
+        const p = (prints.get(l.play) || []).sort((a, b) => newest.get(b.cards.set_id)?.localeCompare(newest.get(a.cards.set_id)))[0];
+        if (p) add(l, p.card_id, p.cards.card_texts.map(t => t.lang)); else bad.push(`Nummer ${l.line}`); continue;
+      }
       const c = l.set && setIds(l.set).map(id => printed.get(`${id} ${nr(l.number, id)}`)).find(Boolean), first = t => same(t).replace(/^(basic|basis) /, '').split(' ')[0];
       if (c && c.card_texts.some(t => first(t.name) === first(l.name))) add(l, c.id, c.card_texts.map(t => t.lang)); else byName.push(l);
     }
@@ -259,7 +272,7 @@ export function initDecks(app) {
     $('deck-langs').hidden = !all; $('deck-pick-note').textContent = all && !q ? 'Suche nach Name, Set oder Nummer.' : 'Karten werden geladen …';
     try {
       let list = [], more = false;
-      if (all) { if (q) list = check(await app.db.rpc('search_cards', { p_query: q, p_lang: app.language(), ...(d.game_id === 'pokemon' ? {} : { p_game: d.game_id }), p_limit: 60, p_offset: 0 })); }
+      if (all) { if (q) list = check(await app.db.rpc('search_cards', { p_query: queryOf(q, d.game_id), p_lang: app.language(), ...(d.game_id === 'pokemon' ? {} : { p_game: d.game_id }), p_limit: 60, p_offset: 0 })); }
       else {
         const seen = new Set();
         for (const i of app.items()) if (gameId(i.card_id) === d.game_id && !seen.has(`${i.card_id} ${i.lang}`) && (!wanted.length || app.search(i, wanted))) { seen.add(`${i.card_id} ${i.lang}`); list.push(i); }

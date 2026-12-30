@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.19', date: '2026-12-30', title: 'Yu-Gi-Oh!', news: [
+    'Yu-Gi-Oh! ist da: über 36.000 Drucke auf Deutsch und Englisch. Jede Seltenheit eines Drucks zählt als eigene Ausführung, die meisten mit Cardmarket-Preis. Setnamen und Bilder gibt es nur auf Englisch.',
+    'Yu-Gi-Oh!-Karten scannen: Der Scanner erkennt das Motiv und liest Name und Nummer wie LOB-DE005. Die Seltenheit wählst du selbst.',
+    'Yu-Gi-Oh!-Decks mit Extra Deck, Side Deck und Verbotsliste. Decklisten als Text oder YDK lassen sich einfügen.',
+    'Preiskurven beginnen auch hier, sobald eine Karte in der Sammlung oder auf der Wunschliste liegt.'] },
   { version: '1.18', date: '2026-12-30', title: 'Magic', news: [
     'Magic: The Gathering ist da: über 100.000 Drucke auf Deutsch und Englisch, mit Bildern und Cardmarket-Preisen für Normal und Foil. Setnamen gibt es nur auf Englisch.',
     'Magic-Karten scannen: Der Scanner erkennt das Motiv und liest Name, Nummer und Setkürzel. Bei Karten ohne Setkürzel (vor 2015) wählst du den Druck aus.',

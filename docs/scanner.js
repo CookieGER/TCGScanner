@@ -16,6 +16,9 @@ const GAMES = {
   // (117/331 U, darunter 2X2 • DE), davor höchstens eine Nummer ohne Set. pictures: Alle Vergleichsbilder sind englisch.
   magic: { path: 'data/magic/', data: '?v=1', stored: 'scryfall:', picture: id => `https://cards.scryfall.io/grid/front/${id[0]}/${id[1]}/${id}.webp`, name: [0.05, 0.035, 0.76, 0.065],
     codes: [0.03, 0.915, 0.42, 0.065], both: true, pictures: 'en', top: 12, compare: true },
+  // Alle Drucke einer Karte teilen sich ein Motiv, den Druck nennt die Nummer unter dem Bild: LOB-DE005. Auf Pendelkarten steht
+  // sie unten links. Die Vergleichsbilder liegen geschützt, laden kann sie nur die App (seite.js).
+  yugioh: { path: 'data/yugioh/', data: '?v=1', stored: 'ygo:', name: [0.05, 0.04, 0.76, 0.075], codes: [[0.6, 0.69, 0.36, 0.07], [0.02, 0.895, 0.36, 0.07]], dashed: true, both: true, pictures: 'en', top: 12, compare: true },
 };
 export const CARD_W = 630, CARD_H = 880; // Kartenformat 63 x 88 mm
 export const MARGIN = 0.12;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite
@@ -62,15 +65,15 @@ const codeKey = t => t.toUpperCase().replace(/O|Q|D/g, '0').replace(/[IL|]/g, '1
 // Kennung eines Bilds, in 22 Zeichen verpackt
 const uuid = b => { const h = [...atob(b)].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 
-// Magic liefert seine Karten platzsparend: [Set, Nummer, Name, Zeile im Verzeichnis, Bild, gibt es auf Deutsch].
+// Magic und Yu-Gi-Oh! liefern ihre Karten platzsparend: [Set, Nummer, Name, Zeile im Verzeichnis, Bild, gibt es auf Deutsch].
 function unpack(meta) {
   if (!meta.packed) return meta;
-  const codes = Object.keys(meta.sets), cards = [], rest = [];
+  const codes = meta.codes || Object.keys(meta.sets), cards = [], rest = [], prefix = meta.prefix || 'mtg:';
   for (const [s, l, name, row, picture, german] of meta.packed) {
-    const [en, de] = meta.names[name], c = { id: `mtg:${codes[s]}-${l}`, l, s: 'mtg:' + codes[s], e: en, h: de || undefined, n: german ? de || en : undefined };
+    const [en, de] = meta.names[name], c = { id: `${prefix}${codes[s]}-${meta.prefix ? l.toLowerCase() : l}`, l, s: prefix + codes[s], e: en, h: de || undefined, n: german ? de || en : undefined };
     if (row == null) rest.push(c); else cards.push({ ...c, v: [row], im: picture });
   }
-  return { ...meta, sets: Object.fromEntries(Object.entries(meta.sets).map(([k, [e, o]]) => ['mtg:' + k, { e, o, k: k.toUpperCase() }])), cards, rest, ja: [] };
+  return { ...meta, sets: Object.fromEntries(Object.entries(meta.sets).map(([k, [e, o]]) => [prefix + k, { e, o, k: k.toUpperCase() }])), cards, rest, ja: [] };
 }
 
 function distance(a, b) { // Levenshtein
@@ -200,8 +203,8 @@ export class Scanner {
     this.images ||= [...this.meta.cards, ...this.meta.ja.filter(c => c.im)].map(c => c.im || c.ie); return this.images[row];
   }
   // Bildadresse, wie sie auch in der Datenbank steht.
-  stored(card) { return !card.im ? null : this.game.stored ? this.game.stored + uuid(card.im) : this.game.images + card.im; }
-  picture(row) { const im = this.image(row); return this.game.stored ? this.game.picture(uuid(im)) : this.game.images + im + this.game.size; }
+  stored(card) { return !card.im ? null : this.game.stored ? this.game.stored + (typeof card.im === 'number' ? card.im : uuid(card.im)) : this.game.images + card.im; }
+  picture(row) { const im = this.image(row); return this.game.picture ? this.game.picture(uuid(im)) : this.game.stored ? this.game.stored + im : this.game.images + im + this.game.size; }
 
   async text(card, [x, y, w, h], width, params, light = this.game.light) {
     const c = document.createElement('canvas'); c.width = width; c.height = Math.round(h * card.height * width / (w * card.width));
@@ -215,6 +218,7 @@ export class Scanner {
   // Liest Angaben wie 006/165 unten links und unten rechts auf der Karte.
   async readNumber(card, raw = []) {
     if (this.game.line) return this.readLine(card, raw);
+    if (this.game.dashed) return this.readPrint(card, raw);
     if (this.game.codes) return this.readCodes(card, raw);
     const found = [], add = (n, of) => { if (this.totals.has(of) && !found.some(z => z.n === n && z.of === of)) found.push({ n, of }); };
     for (const x of [0.02, 0.55]) {
@@ -254,6 +258,46 @@ export class Scanner {
     const t = await this.text(card, [0.04, 0.925, 0.92, 0.055], 1500, { tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/' }, true); raw.push(t);
     // Ohne Sprachkürzel ist es wohl eine Karte von vor 2015: Nummer und Gesamtzahl stehen irgendwo in der Zeile.
     return [...found, ...[...t.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)].filter(m => +m[1] <= +m[2] && this.totals.has(+m[2])).map(m => ({ n: +m[1], of: +m[2] }))];
+  }
+  // Yu-Gi-Oh!: LOB-DE005, dunkel oder hell gedruckt. Die Schrift ist klein und liegt dicht unter dem Bildrahmen, deshalb wird
+  // zuerst ihre Zeile gesucht. Welche Karte gemeint ist, entscheidet printOf, wenn Bild und Name feststehen.
+  async readPrint(card, raw) {
+    const found = [], seen = new Set();
+    for (const at of this.game.codes) for (const row of this.textRows(card, at)) for (const light of [false, true]) {
+      const t = (await this.text(card, row, 900, { tessedit_pageseg_mode: '7', tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' }, light)).trim(); raw.push(t);
+      const text = t.replace(/[^A-Z0-9]/g, ''); if (text.length < 6 || text.length > 16 || seen.has(text)) continue;
+      seen.add(text); found.push({ text, lang: { DE: 'de', EN: 'en' }[/(DE|EN)[A-Z]{0,2}[0-9OISBZ]{2,3}$/.exec(text)?.[1]] });
+      if (/^[A-Z0-9]{2,5}(DE|EN)[A-Z]{0,2}\d{2,3}$/.test(text)) return [found.at(-1)];
+    }
+    return found;
+  }
+  // Die zwei Streifen im Feld, die am ehesten eine einzelne Textzeile sind: viele senkrechte Kanten, darüber und darunter wenige.
+  textRows(card, [x, y, w, h]) {
+    const W = 330, H = Math.round(h * card.height * W / (w * card.width)), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(card, x * card.width, y * card.height, w * card.width, h * card.height, 0, 0, W, H); evenOut(g, W, H, false, 14);
+    const d = g.getImageData(0, 0, W, H).data, sum = [0], line = Math.round(0.017 * H / h), edge = Math.round(0.004 * H / h), out = [];
+    for (let j = 0; j < H; j++) { let n = 0; for (let i = 2; i < W - 2; i++) n += Math.min(60, Math.abs(d[4 * (j * W + i + 2)] - d[4 * (j * W + i - 2)])); sum.push(sum[j] + n / W); }
+    const mean = (a, b) => { a = Math.max(0, a); b = Math.min(H, b); return b > a ? (sum[b] - sum[a]) / (b - a) : 0; };
+    const score = []; for (let j = 0; j + line <= H; j++) score.push([mean(j, j + line) - (mean(j - edge, j) + mean(j + line, j + line + edge)) / 2, j]);
+    for (const [, j] of score.sort((a, b) => b[0] - a[0])) if (out.every(o => Math.abs(o - j) > line * 0.6)) { out.push(j); if (out.length === 2) break; }
+    return out.map(j => [x, y + (j - edge) / H * h, w, (line + 2 * edge) / H * h]);
+  }
+  // Vergleicht das Gelesene mit den Nummern aller Drucke derselben Karte. Es zählt nur ein eindeutiger Treffer.
+  printOf(names, scores, first, numbers) {
+    const top = names[first] >= 0.8 ? first : names.indexOf(Math.max(...names)), base = names[top] >= 0.8 ? top : scores[first] > 0.5 ? first : -1, hit = this.cards.map(() => false); if (base < 0) return hit;
+    const name = this.cards[base].n, plain = t => codeKey(t);
+    for (const z of numbers) {
+      const read = plain(z.text), near = [];
+      this.cards.forEach((c, i) => {
+        if (c.n !== name) return;
+        const set = this.sets[c.s].k, codes = c.l[0] === 'E' && c.l.length > 3 ? [set + c.l] : [set + 'DE' + c.l, set + 'EN' + c.l, set + c.l];
+        // Ganz alte Drucke nennen keine Sprache (LOB-005), dafür gilt nur genaue Übereinstimmung.
+        near.push([Math.min(...codes.map(k => { const d = distance(read, plain(k)); return d && k === set + c.l ? 9 : d; })), i]);
+      });
+      near.sort((a, b) => a[0] - b[0]);
+      if (near[0]?.[0] <= (read.length > 7 ? 2 : 0) && !(near[1]?.[0] <= near[0][0] + (near[0][0] ? 1 : 0))) hit[near[0][1]] = true;
+    }
+    return hit;
   }
   parseCodes(t) {
     const words = t.toUpperCase().split(/[^A-Z0-9/|]+/).filter(Boolean), nums = new Set(), sets = new Set(); let lang;
@@ -331,9 +375,9 @@ export class Scanner {
 
   // Liefert Treffer, sicherster zuerst. sure = Nummer und zusätzlich Bild oder Name nennen dieselbe Karte.
   rank(scores, names, numbers, top = this.game.top || 8) {
-    const hit = !numbers.length ? this.cards.map(() => false) : this.game.codes ? this.cards.map(c => { const n = digits(c.l), s = this.sets[c.s]; return numbers.some(z => z.n === n && (z.set ? z.set === s.k : z.of === s.o)); })
-      : this.cards.map(c => numbers.some(z => (z.of ?? null) === (this.sets[c.s].o ?? null) && z.n === parseInt(c.l, 10) && (!z.set || z.set === this.sets[c.s].k)));
     let first = 0; for (let i = 1; i < scores.length; i++) if (scores[i] > scores[first]) first = i;
+    const hit = !numbers.length ? this.cards.map(() => false) : this.game.dashed ? this.printOf(names, scores, first, numbers) : this.game.codes ? this.cards.map(c => { const n = digits(c.l), s = this.sets[c.s]; return numbers.some(z => z.n === n && (z.set ? z.set === s.k : z.of === s.o)); })
+      : this.cards.map(c => numbers.some(z => (z.of ?? null) === (this.sets[c.s].o ?? null) && z.n === parseInt(c.l, 10) && (!z.set || z.set === this.sets[c.s].k)));
     const val = scores.map((s, i) => s + NAME * names[i] + (hit[i] ? NUMBER : 0));
     // Von gleich guten Drucken steht der neueste vorn, so liegen sie im Verzeichnis.
     const order = []; for (let i = 0; i < val.length; i++) if (order.length < top || val[i] > val[order.at(-1)]) { let p = order.length; while (p && val[order[p - 1]] < val[i]) p--; order.splice(p, 0, i); if (order.length > top) order.pop(); }
@@ -364,7 +408,7 @@ export class Scanner {
     for (const [card] of crops) {
       try {
         if (this.lang !== 'ja') { const t = await this.readName(card); read += t + '\n'; this.nameMatch(t).forEach((s, i) => { if (s > name[i]) name[i] = s; }); }
-        for (const z of await this.readNumber(card)) if (!numbers.some(q => q.n === z.n && q.of === z.of && q.set === z.set)) numbers.push(z);
+        for (const z of await this.readNumber(card)) if (!numbers.some(q => q.n === z.n && q.of === z.of && q.set === z.set && q.text === z.text)) numbers.push(z);
       } catch (e) { console.warn('Texterkennung', e); }
       const [a, b] = this.rank(sum, name, numbers, 2);
       if (a.sure || a.score - b.score > 0.15) break;                                              // reicht schon

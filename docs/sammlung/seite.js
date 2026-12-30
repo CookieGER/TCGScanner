@@ -1,8 +1,9 @@
 // Prüfliste für viele Karten auf einmal: eine ganze Binderseite oder eine Serie einzeln fotografierter Karten.
 import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=3';
-import { MARGIN } from '../capture.js?v=5';
+import { MARGIN } from '../capture.js?v=6';
 import { readStand, saveStand } from './geraet.js?v=1';
 import { prepareCard } from '../align.js?v=1';
+import { isPrivate, picture as privatePicture } from './bilder.js?v=1';
 
 const $ = id => document.getElementById(id);
 
@@ -19,8 +20,9 @@ export function initPage(tools, scan) {
     if (!scanner.game.compare) return null;   // Die Quelle erlaubt nur das Anzeigen der Bilder.
     if (!pictures.has(row)) {
       if (pictures.size > 600) pictures.clear();
-      pictures.set(row, fetch(scanner.picture(row), { signal: AbortSignal.timeout?.(6000) })
-        .then(async r => r.ok ? prepareCard(await createImageBitmap(await r.blob())) : null).catch(() => { pictures.delete(row); return null; }));
+      const url = scanner.picture(row), slow = AbortSignal.timeout?.(6000);
+      pictures.set(row, (isPrivate(url) ? privatePicture(url) : fetch(url, { signal: slow }).then(r => r.ok ? r.blob() : null))
+        .then(async blob => blob ? prepareCard(await createImageBitmap(blob)) : null).catch(() => { pictures.delete(row); return null; }));
     }
     return pictures.get(row);
   }

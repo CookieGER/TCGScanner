@@ -4,6 +4,8 @@
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py lorcana   Lorcana-Karten samt Deckregeln von LorcanaJSON übernehmen
   python sync.py magic     Magic-Karten samt Deckregeln von Scryfall übernehmen (im Zeitplan nur montags)
+  python sync.py ygo       Yu-Gi-Oh!-Karten samt Deckregeln von YGOPRODeck übernehmen (im Zeitplan nur montags)
+  python sync.py pictures  fehlende Kartenbilder von Yu-Gi-Oh! ablegen, braucht SUPABASE_URL und SUPABASE_SECRET_KEY
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
   python sync.py products  Produktnamen von Cardmarket für Wants-Listen auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
@@ -16,12 +18,14 @@ import base64
 import datetime as dt
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -31,18 +35,24 @@ from pathlib import Path
 
 import psycopg
 import psycopg.rows
+from PIL import Image
 
 import lorcana as lorcana_data
 import magic as magic_data
+import ygo as ygo_data
 
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
 ASSETS = 'https://assets.tcgdex.net'
 PRICE_FILES = os.environ.get('PRICE_FILE_URL', 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_{}.json')
 # Nummer bei Cardmarket und wie viele Produkte die Datei mindestens haben muss.
-PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500), 'magic': (1, 90000)}
+PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500), 'magic': (1, 90000), 'yugioh': (3, 60000)}
 # Bei Spielen mit sehr vielen Karten entsteht ein Preisverlauf nur für Karten in Sammlungen und Wunschlisten.
 # Aktuelle Preise gibt es für alle. Sonst reicht der kostenlose Platz der Datenbank nicht.
-OWNED_HISTORY = ['magic']
+OWNED_HISTORY = ['magic', 'yugioh']
+YGO = os.environ.get('YGO_URL', 'https://db.ygoprodeck.com/api/v7')
+YGO_PICTURES = os.environ.get('YGO_PICTURES_URL', 'https://images.ygoprodeck.com/images/cards')
+SUPABASE = os.environ.get('SUPABASE_URL', '')
+PICTURE_MINUTES = 30
 SCRYFALL = os.environ.get('SCRYFALL_URL', 'https://api.scryfall.com')
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
@@ -437,14 +447,81 @@ def lorcana(conn):
 
 def magic(conn):
     """Die Massendatei hat über 200 MB, und neue Sets stehen Wochen vorher darin. Einmal pro Woche genügt."""
-    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' and dt.date.today().weekday() != 0 \
-            and conn.execute("select exists (select 1 from public.sets where game_id = 'magic')").fetchone()[0]:
+    if only_mondays(conn, 'magic'):
         return print('Magic wird montags aufgefrischt.')
     parts = magic_data.rows(scryfall_cards(), get_json(f'{SCRYFALL}/sets')['data'])
     if len(parts[2]) < 95000:
         sys.exit(f'Magic wirkt unvollständig ({len(parts[2])} Karten), Abbruch.')
     print(f'Magic: {len(parts[0])} Sets, {len(parts[2])} Karten, {store_catalog(conn, *parts)} neu oder geändert')
 
+
+def only_mondays(conn, game):
+    return os.environ.get('GITHUB_EVENT_NAME') == 'schedule' and dt.date.today().weekday() != 0 \
+        and conn.execute('select exists (select 1 from public.sets where game_id = %s)', [game]).fetchone()[0]
+
+
+# --- Yu-Gi-Oh! ----------------------------------------------------------------
+
+def ygo(conn):
+    if only_mondays(conn, 'yugioh'):
+        return print('Yu-Gi-Oh! wird montags aufgefrischt.')
+    number, least = PRICE_GAMES['yugioh']
+    products = get_json(PRODUCT_FILE.format(number))['products']
+    guide = get_json(PRICE_FILES.format(number))['priceGuides']
+    cards = get_json(f'{YGO}/cardinfo.php?misc=yes')['data']
+    german = get_json(f'{YGO}/cardinfo.php?language=de')['data']
+    if min(len(products), len(guide)) < least or len(cards) < 14000 or len(german) < 11000:
+        sys.exit(f'Yu-Gi-Oh! wirkt unvollständig ({len(cards)} Karten, {len(german)} deutsche), Abbruch.')
+    parts = ygo_data.rows(cards, german, get_json(f'{YGO}/cardsets.php'), products, guide)
+    print(f'Yu-Gi-Oh!: {len(parts[0])} Sets, {len(parts[2])} Karten, {sum(v[7] is not None for v in parts[4])} von '
+          f'{len(parts[4])} Ausführungen mit Preis, {store_catalog(conn, *parts)} neu oder geändert')
+
+
+def pictures(conn):
+    """Legt fehlende Yu-Gi-Oh!-Bilder verkleinert im geschützten Speicher ab. YGOPRODeck erlaubt kein Verlinken und möchte,
+    dass jedes Bild nur einmal geholt wird. Was in einem Lauf nicht fertig wird, folgt im nächsten."""
+    secret = (os.environ.get('SUPABASE_SECRET_KEY') or '').strip()
+    if not secret:
+        return print('::notice::SUPABASE_SECRET_KEY fehlt, Yu-Gi-Oh! bleibt ohne Kartenbilder.')
+    if not conn.execute('''select exists (select 1 from storage.buckets where id = 'karten') and exists (select 1 from pg_policies
+            where schemaname = 'storage' and policyname = 'kartenbilder lesen')''').fetchone()[0]:
+        sys.exit('Die Ablage "karten" ist nicht eingerichtet (siehe Migration 0018), Abbruch.')
+    wanted = {r[0][4:] for r in conn.execute("select distinct image_url from public.card_texts where image_url like 'ygo:%'")}
+    stored = {r[0][4:-5] for r in conn.execute("select name from storage.objects where bucket_id = 'karten' and name like 'ygo/%'")}
+    conn.commit()
+    todo, end, failed = sorted(wanted - stored, key=int, reverse=True), time.monotonic() + PICTURE_MINUTES * 60, []
+    pace, turn = threading.Lock(), [time.monotonic()]
+
+    def copy(number):
+        with pace:   # höchstens zehn Bilder je Sekunde
+            turn[0] = max(turn[0] + .1, time.monotonic())
+            wait = turn[0] - time.monotonic()
+        time.sleep(wait)
+        if time.monotonic() > end or len(failed) >= 50:
+            return False
+        try:
+            req = urllib.request.Request(f'{YGO_PICTURES}/{number}.jpg', headers={'User-Agent': 'tcg-catalog-sync'})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                image = Image.open(io.BytesIO(r.read())).convert('RGB')
+            out = io.BytesIO()
+            image.resize((360, round(image.height * 360 / image.width)), Image.LANCZOS).save(out, 'WEBP', quality=70)
+            req = urllib.request.Request(f'{SUPABASE}/storage/v1/object/karten/ygo/{number}.webp', data=out.getvalue(), method='POST', headers={
+                'apikey': secret, 'Authorization': f'Bearer {secret}', 'Content-Type': 'image/webp', 'x-upsert': 'true',
+                'Cache-Control': 'max-age=31536000', 'User-Agent': 'tcg-catalog-sync'})
+            urllib.request.urlopen(req, timeout=60).close()
+            return True
+        except (OSError, ValueError) as e:
+            failed.append(f'{number}: {e}')
+            return False
+
+    with ThreadPoolExecutor(12) as pool:
+        done = sum(pool.map(copy, todo))
+    print(f'Kartenbilder: {done} neu abgelegt, {len(todo) - done} fehlen noch')
+    if failed:
+        print(f'::warning::{len(failed)} Bilder ließen sich nicht ablegen, zum Beispiel {failed[0]}')
+
+
+# --- Magic, Download ----------------------------------------------------------
 
 def scryfall_cards():
     bulk = next(b for b in get_json(f'{SCRYFALL}/bulk-data')['data'] if b['type'] == 'all_cards')
@@ -534,8 +611,8 @@ def product_names(conn):
         expansion = EXPANSIONS.get(set_id, set_name)
         # Namen mit „&“ erkennt das Einfügefeld nicht als Erweiterung, Namen wie „Boss's Orders - Ghetsis“ lehnt es
         # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist.
-        # Für Lorcana ist keine Schreibweise mit Erweiterung belegt, dort bleibt es beim Namen.
-        exact = expansion and not set_id.startswith('lor:') and '&' not in expansion and ' - ' not in p['bare'] \
+        # Für Lorcana und Yu-Gi-Oh! ist keine Schreibweise mit Erweiterung belegt, dort bleibt es beim Namen.
+        exact = expansion and not set_id.startswith(('lor:', 'ygo:')) and '&' not in expansion and ' - ' not in p['bare'] \
             and len(meanings[p['idExpansion'], p['bare']]) == 1 and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
         rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
                          prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)
@@ -852,7 +929,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

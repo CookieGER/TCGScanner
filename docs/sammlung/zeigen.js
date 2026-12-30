@@ -1,12 +1,12 @@
 // Öffentliche Ansicht einer Sammlung (zeigen.html#<Kennwort>), ohne Anmeldung und nur zum Ansehen.
 // Lädt die App absichtlich nicht mit: Die Seite kennt nur, was shared_collection herausgibt, auch wenn der Besucher selbst angemeldet ist.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { pictureUrl } from './spiele.js?v=2';
+import { FINISH, numberOf, pictureUrl } from './spiele.js?v=3';
 import { initSheets } from './fenster.js?v=1';
 
 const $ = id => document.getElementById(id);
 const CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
-const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' }, FINISH = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo' };
+const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const money = c => c == null ? 'kein Preis' : eur.format(c / 100);
@@ -16,7 +16,6 @@ function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls)
 
 const translation = c => c.lang === 'ja' && c.other_names?.[0] || '', title = c => translation(c) || c.name;
 const setName = c => (c.lang === 'ja' && c.abbreviation ? c.abbreviation + ' ' : '') + (c.set_name || c.set_id);
-const numberOf = c => c.number + (c.official_count ? '/' + c.official_count : '');
 const variantName = v => !v.finish ? '' : [FINISH[v.finish] || v.finish, v.foil && v.foil + '-Folie', v.subtype, ...(v.stamps || []), v.size !== 'Standard' && v.size].filter(Boolean).join(', ');
 
 let data = null, scope = 'all', run = 0;
@@ -80,7 +79,7 @@ function draw() {
 }
 function face(c, size) {
   const f = el('div', 'face'), fallback = () => f.replaceChildren(el('span', '', c.name), ...(translation(c) ? [el('span', '', translation(c))] : []));
-  if (!c.image_url) fallback();
+  if (!c.image_url || c.image_url.startsWith('ygo:')) fallback();   // diese Bilder sehen nur Angemeldete
   else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; i.src = pictureUrl(c.image_url, size); f.append(i); }
   return f;
 }
