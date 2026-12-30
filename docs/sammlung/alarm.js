@@ -58,7 +58,7 @@ export function initAlarm(app) {
     $('alarm-open').hidden = !ready; if (!ready) return;
     const on = isOn(); $('alarm-on').textContent = on ? 'An' : 'Aus';
     const denied = supported && Notification.permission === 'denied', home = navigator.standalone === false;
-    $('alarm-state').textContent = on ? 'Dieses Gerät bekommt Mitteilungen.'
+    $('alarm-state').textContent = on ? 'Dieses Gerät bekommt Mitteilungen, auch bei neuen Freundschaftsanfragen.'
       : home ? 'Auf dem iPhone gehen Mitteilungen nur, wenn die App auf dem Home-Bildschirm liegt: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Öffne sie danach von dort und schalte den Alarm hier ein.'
         : !supported ? 'Dieser Browser kann keine Mitteilungen anzeigen. Auf dem iPhone brauchst du mindestens iOS 16.4.'
           : denied ? 'Mitteilungen sind für diese App gesperrt. Erlaube sie in den Einstellungen des Geräts unter „Mitteilungen“ und öffne die App neu.'
@@ -112,7 +112,9 @@ export function initAlarm(app) {
     if (!settings.wishes) return ['Der Alarm für Wunschpreise ist aus. ', link('Ändern')];
     return isOn() ? ['Du bekommst eine Mitteilung, sobald der Preis erreicht ist.'] : ['Auf Wunsch meldet sich dieses Gerät, sobald der Preis erreicht ist. ', link('Preisalarm einschalten')];
   }
-  function link(text) { const b = el('button', 'plain', text); b.type = 'button'; b.onclick = () => { $('wish').close(); $('card').close(); open(); }; return b; }
+  function link(text) { const b = el('button', 'plain', text); b.type = 'button'; b.onclick = () => { for (const id of ['wish', 'card', 'friends']) $(id).close(); open(); }; return b; }
+  // Zeile im Fenster „Freunde“
+  const friendHint = () => !ready || isOn() ? [] : ['Dieses Gerät kann dir neue Anfragen melden. ', link('Mitteilungen einschalten')];
 
-  return { load, reset, forget, wishHint };
+  return { load, reset, forget, wishHint, friendHint };
 }

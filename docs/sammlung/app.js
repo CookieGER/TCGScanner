@@ -3,15 +3,15 @@ import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
 import { initOrder } from './ordnung.js?v=15';
 import { initBackup } from './sicherung.js?v=12';
-import { initFriends } from './freunde.js?v=8';
+import { initFriends } from './freunde.js?v=9';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
-import { initAlarm } from './alarm.js?v=2';
+import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=28';
+import { initVersions } from './versionen.js?v=29';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
@@ -21,6 +21,7 @@ import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=4';
 import { initSetBinders } from './setbinder.js?v=9';
 import { initSealed } from './versiegelt.js?v=2';
+import { initComputer } from './computer.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -723,7 +724,7 @@ const profile = initProfile({
 });
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, profile, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user?.id, profile, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, alarmHint: () => alarm.friendHint(), words, search: matches,
   openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
 });
 const deal = initDeal({
@@ -764,6 +765,7 @@ const calendar = initCalendar({
 initCounter({ el, game: () => game, playable });
 setGame(game);
 initSheets();
+initComputer({ toast });
 initDevice(() => { updateReady = true; $('update').hidden = false; });
 $('update').lastElementChild.onclick = () => location.reload();
 initVersions({ el, toast });

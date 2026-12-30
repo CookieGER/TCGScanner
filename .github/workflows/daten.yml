@@ -115,6 +115,6 @@ jobs:
       # GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung am Repository ab.
       - name: Zeitplan aktiv halten
         if: ${{ !cancelled() }}
-        run: for w in daten.yml preisalarm.yml; do gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$w/enable"; done
+        run: for w in daten.yml preisalarm.yml anfragen.yml; do gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$w/enable"; done
         env:
           GH_TOKEN: ${{ github.token }}
