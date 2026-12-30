@@ -1,6 +1,7 @@
 // Liest Kartenlisten aus anderen Apps (CSV) und ordnet jede Zeile einer Karte im Katalog zu.
 // Kennt weder Seite noch Datenbank, der Katalog kommt über loadCards herein.
 
+import { readableStamps } from './stempel.js?v=1';
 import { FINISHES, gameId, RARITIES } from './spiele.js?v=6';
 
 // --- Tabelle lesen -----------------------------------------------------------
@@ -226,7 +227,7 @@ export async function matchCards(entries, sets, loadCards, lang, extraNames = ne
 
 // Liefert die passende Ausführung. unsure: Die Datei nennt eine, die es im Katalog nicht gibt.
 export function chooseVariant(e, variants, variantName) {
-  const exact = e.finish && variants.find(v => plain(variantName(v)) === plain(e.finish)); if (exact) return { variant: exact, unsure: false };
+  const exact = e.finish && variants.find(v => plain(variantName(v)) === plain(readableStamps(e.finish))); if (exact) return { variant: exact, unsure: false };
   if (variants.some(v => RARITIES[v.finish])) {
     const wanted = plain(e.finish).replace(/[^a-z0-9]+/g, ' ').trim(), hit = wanted && variants.filter(v => wanted.includes(v.finish.replaceAll('-', ' '))).sort((a, b) => b.finish.length - a.finish.length)[0];
     return { variant: hit || [...variants].sort((a, b) => FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish))[0] || null, unsure: !hit && variants.length > 1 };
