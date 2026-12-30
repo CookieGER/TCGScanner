@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.9', date: '2026-12-30', title: 'Sammlung per Link zeigen', news: [
+    'Ein Link zeigt deine Sammlung auch Leuten ohne Konto (im Kontofenster), auf Wunsch mit Preisen und Wunschliste.',
+    'Der Link lässt sich jederzeit abschalten.'] },
   { version: '1.8', date: '2026-12-30', title: 'Freunde', news: [
     'Freunde hinzufügen (im Kontofenster) und die eigene Sammlung für sie freigeben, jederzeit widerrufbar.',
     'Beim Ansehen einer Karte und in jedem Set siehst du, ob ein Freund sie hat.',

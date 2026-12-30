@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <main id="login" hidden>
@@ -214,6 +214,7 @@
   <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <p>Angemeldet als <b id="who"></b></p>
   <button id="friends-open" type="button" hidden>Freunde</button>
+  <button id="share-open" type="button">Sammlung per Link zeigen</button>
   <button id="backup-open">Sicherung und Import</button>
   <details id="password-box"><summary>Passwort ändern</summary>
     <form id="password-form">
@@ -251,6 +252,27 @@
     <p class="error" id="friend-error" role="alert"></p>
     <p id="friend-note" class="quiet" role="status"></p>
     <div id="friend-list" class="stack"></div>
+  </div>
+</dialog>
+
+<dialog id="share" aria-labelledby="share-title">
+  <div class="stack">
+    <header class="top"><h2 id="share-title">Sammlung per Link zeigen</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p>Wer den Link hat, sieht deine Karten ohne Konto, immer auf dem aktuellen Stand. Ändern kann dort niemand etwas.</p>
+    <p class="error" id="share-error" role="alert"></p>
+    <form id="share-form" class="stack" hidden>
+      <label>Name auf der Seite (freiwillig)<input id="share-name" type="text" maxlength="40" autocomplete="off"></label>
+      <label class="variant"><input id="share-prices" type="checkbox"><span>Preise und Gesamtwert zeigen</span></label>
+      <label class="variant"><input id="share-wishes" type="checkbox"><span>Wunschliste zeigen</span></label>
+    </form>
+    <div id="share-off" class="stack" hidden><button id="share-create" type="button" class="primary act">Link erstellen</button></div>
+    <div id="share-on" class="stack" hidden>
+      <label>Dein Link<input id="share-url" type="text" readonly></label>
+      <button id="share-send" type="button" class="primary act">Link teilen</button>
+      <a id="share-view" class="button" target="_blank" rel="noopener">Ansehen, was andere sehen</a>
+      <button id="share-remove" type="button" class="danger act">Link abschalten</button>
+    </div>
+    <p class="quiet">Zu sehen sind Anzahl, Zustand, Sprache und was du zum Tauschen vorgemerkt hast. Kaufpreise, Notizen, Ordner, Wunschpreise und deine E-Mail-Adresse bleiben bei dir.</p>
   </div>
 </dialog>
 
@@ -301,6 +323,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

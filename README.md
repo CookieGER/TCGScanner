@@ -59,6 +59,15 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Der Abgleich vergleicht Wunschlisten mit dem Bestand der anderen Seite und zeigt zusätzlich Tauschkarten, die drüben fehlen. Sprache und gewünschte Ausführung müssen passen.
 - Freundschaften und Freigaben stehen nicht in der Sicherung, sonst könnte ein alter Stand eine zurückgenommene Freigabe wiederherstellen.
 
+### Sammlung per Link
+
+`docs/sammlung/teilen.js` ist das Fenster im Konto, `docs/sammlung/zeigen.html` mit `zeigen.js` die öffentliche Ansicht ohne Anmeldung.
+
+- Je Person gibt es höchstens einen Link (`share_links`). Abschalten löscht ihn, ein neuer bekommt ein neues Kennwort. Das Kennwort vergibt die Datenbank. Es steht hinter dem `#` und landet deshalb nicht in Serverprotokollen.
+- Ohne Anmeldung ist nur die Funktion `shared_collection` aufrufbar, und nur ein gültiges Kennwort liefert etwas. Sie zählt jede Angabe einzeln auf. Neue Spalten der Sammlung bleiben also privat, bis man sie dort einträgt.
+- Preise und Wunschliste sind anfangs aus. Sind die Preise aus, verlassen sie die Datenbank gar nicht erst.
+- Der Link steht nicht in der Sicherung, aus demselben Grund wie die Freundschaften.
+
 ### Sicherung und Import
 
 `docs/sammlung/sicherung.js` ist das Fenster dazu, `docs/sammlung/import.js` liest fremde CSV-Dateien und ordnet die Zeilen dem Katalog zu.
@@ -97,7 +106,7 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 - Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
 - Nach 90 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
-- Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, und für Freunde, denen sie freigegeben wurde.
+- Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, für Freunde, denen sie freigegeben wurde, und über einen Link, den die Person selbst erstellt.
 
 Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.
 

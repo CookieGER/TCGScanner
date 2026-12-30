@@ -186,3 +186,11 @@ details .pair{margin-bottom:12px}
 #friend-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 #friend[open]{min-height:min(92dvh,640px)}#friend-list{gap:18px}#friend-list section{gap:6px}#friend-list h3{font-size:18px;color:var(--ink)}
 #friend-list .page{content-visibility:auto;contain-intrinsic-height:auto 230px}
+
+/* Sammlung per Link: Fenster in der App und öffentliche Seite (zeigen.html) */
+.button{display:grid;place-items:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--raised);color:var(--ink);text-align:center;text-decoration:none}
+#share-url{text-overflow:ellipsis}
+#shown-head{display:grid;gap:4px}#shown-head p{font-size:17px}
+#shown-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;max-width:560px}
+#shown-image{width:min(100%,46dvh*63/88);margin:auto}#shown-image .face{border-radius:12px}#card-facts dd{font-size:16px;overflow-wrap:anywhere}
+#shown-foot{display:grid;gap:4px;padding-top:10px;font-size:13px}#shown-prices:empty{display:none}

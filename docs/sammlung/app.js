@@ -4,9 +4,10 @@ import { initTrend } from './verlauf.js?v=4';
 import { initOrder } from './ordnung.js?v=6';
 import { initBackup } from './sicherung.js?v=3';
 import { initFriends } from './freunde.js?v=1';
+import { initShare } from './teilen.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=2';
+import { initVersions } from './versionen.js?v=3';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -529,6 +530,7 @@ const friends = initFriends({
   get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
   changed: () => { drawCollection(); markOwned(); },
 });
+initShare({ get db() { return db; }, userId: () => user.id, check, message, toast });
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf, language: () => lang });
 setLang(lang);
 initSheets();
