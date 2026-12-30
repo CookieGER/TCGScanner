@@ -3,11 +3,11 @@ import { initScan } from './scan.js?v=13';
 import { initTrend } from './verlauf.js?v=7';
 import { initOrder } from './ordnung.js?v=15';
 import { initBackup } from './sicherung.js?v=12';
-import { initFriends } from './freunde.js?v=8';
+import { initFriends } from './freunde.js?v=9';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
-import { initAlarm } from './alarm.js?v=2';
+import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
@@ -724,7 +724,7 @@ const profile = initProfile({
 });
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, profile, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user?.id, profile, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, alarmHint: () => alarm.friendHint(), words, search: matches,
   openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
 });
 const deal = initDeal({

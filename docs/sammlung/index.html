@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <link rel="stylesheet" id="computer" href="computer.css?v=1" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -125,7 +125,7 @@
     <button data-tab="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.8-9 4.8-9-4.8zM3 12.2l9 4.8 9-4.8M3 16.4l9 4.8 9-4.8"/></svg>Decks</button>
     <button id="scan-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>Scannen</button>
     <button data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Suchen</button>
-    <button data-tab="profile"><span id="tab-portrait"></span>Profil</button>
+    <button data-tab="profile"><span id="tab-portrait"></span>Profil<span id="tab-asks" class="asks" hidden></span></button>
   </nav>
   <div id="pick-bar" role="group" aria-label="Auswahl" hidden>
     <span id="pick-count" role="status"></span>
@@ -501,6 +501,7 @@
     <header class="top"><h2 id="friends-title">Freunde</h2><button type="button" class="plain" data-close>Schließen</button></header>
     <p class="error" id="friends-error" role="alert"></p>
     <div id="friends-list" class="stack"></div>
+    <p id="friends-alarm" class="quiet"></p>
     <details><summary>Freund hinzufügen</summary>
       <form id="friend-form" class="stack">
         <label>Dein Name, wie ihn Freunde sehen<input id="friend-name" type="text" maxlength="40" autocomplete="given-name"></label>

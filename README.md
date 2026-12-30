@@ -183,6 +183,7 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 - Wer sehen darf, entscheidet allein `friends_sharing_with_me`.
 - Der Abgleich vergleicht Wunschlisten mit dem Bestand der anderen Seite und zeigt zusätzlich Tauschkarten, die drüben fehlen. Sprache und gewünschte Ausführung müssen passen.
 - In der Set-Ansicht gilt eine Karte als tauschbar, wenn sie mir fehlt und ein Freund sie auf der Tauschliste oder in derselben Ausführung und Sprache mindestens doppelt hat. Mit Master-Set zählt jede Ausführung einzeln.
+- Neue Anfragen meldet `.github/workflows/anfragen.yml` tagsüber halbstündlich als Mitteilung (`sync.py requests`), an Geräte, die im Preisalarm eingeschaltet sind. Jede Anfrage höchstens einmal.
 - Freundschaften und Freigaben stehen nicht in der Sicherung, sonst könnte ein alter Stand eine zurückgenommene Freigabe wiederherstellen.
 
 ### Tauschrechner

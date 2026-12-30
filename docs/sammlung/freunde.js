@@ -5,7 +5,7 @@ import { portrait } from './profil.js?v=4';
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
-// app: db, items(), wishes(), el, check, message, money, cards(zahl), toast, pocket, openCard, variantName, numberOf, title, setName, langs, search(karte, wörter), words(text), openDeal(id), changed()
+// app: db, items(), wishes(), el, check, message, money, cards(zahl), toast, pocket, openCard, variantName, numberOf, title, setName, langs, search(karte, wörter), words(text), openDeal(id), alarmHint(), changed()
 export function initFriends(app) {
   const { el, check, cards, money } = app;
   // people: Zeilen aus friend_list. Bei Freunden mit Freigabe kommen items, wishes und have (Karte -> Anzahl) dazu.
@@ -33,7 +33,7 @@ export function initFriends(app) {
         p.items = items.filter(i => i.friend_id === p.friend_id); p.wishes = wishes.filter(w => w.friend_id === p.friend_id);
         p.have = count(p.items);
       }
-      people = list; setProfile(profile[0]); ready = true; app.changed();
+      people = list; setProfile(profile[0]); ready = true; app.changed(); openIfAsked();
       if ($('friends').open) drawFriends();
       if (open) { open = sharing().find(p => p.friend_id === open.friend_id) || null; open ? await loadOpen() : $('friend').close(); }
     } catch (e) {
@@ -143,6 +143,13 @@ export function initFriends(app) {
     $('account-dialog').close(); $('friends-error').textContent = ''; $('friend-email').value = ''; $('friends').querySelector('details').open = !people.length;
     drawFriends(true); $('friends').showModal(); $('friends').scrollTop = 0; load();
   }
+  // Ein Tipp auf die Mitteilung öffnet die App mit #freunde.
+  function openIfAsked() {
+    if (location.hash !== '#freunde' || !ready) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    document.querySelectorAll('dialog[open]').forEach(d => d.close()); openFriends();
+  }
+  addEventListener('hashchange', () => { if (location.hash === '#freunde' && app.userId()) load(); });
   $('friends-open').onclick = $('friend-ask').onclick = openFriends;
 
   function drawFriends(first = false) {
@@ -166,7 +173,7 @@ export function initFriends(app) {
           el('label', 'variant', c, el('span', '', `Meine Sammlung für ${p.name} freigeben`)), gone);
       }
       return box;
-    })); drawMe();
+    })); drawMe(); $('friends-alarm').replaceChildren(...app.alarmHint());
   }
   function drawMe() {
     const b = button('', 'person', () => { $('friends').close(); app.profile.open(); });
@@ -207,7 +214,10 @@ export function initFriends(app) {
 
   // Wird mit jeder Zeichnung der Sammlung aufgerufen.
   function draw(scope) {
-    const asking = people.filter(p => p.state === 'incoming');
+    const asking = people.filter(p => p.state === 'incoming'), n = asking.length;
+    // Zähler am Punkt „Profil“ und in der Zeile „Freunde“
+    $('tab-asks').hidden = !n; $('tab-asks').textContent = n || ''; $('tab-asks').setAttribute('aria-label', `${n} ${n === 1 ? 'Freundschaftsanfrage' : 'Freundschaftsanfragen'}`);
+    $('friends-state').classList.toggle('asking', !!n);
     $('friends-open').hidden = !ready; $('friends-state').textContent = asking.length ? `${asking.length} ${asking.length === 1 ? 'Anfrage' : 'Anfragen'}` : friends().map(p => p.name).join(', ');
     $('friend-ask').hidden = !asking.length;
     $('friend-ask').textContent = asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;

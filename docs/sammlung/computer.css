@@ -12,6 +12,7 @@ input,select,button{min-height:42px}
 #tabs button:hover{background:var(--cover);color:var(--ink)}#tabs [aria-current]{background:var(--raised);color:var(--ink)}#tabs [aria-current] svg{color:var(--accent)}
 #tabs #scan-open{order:2;background:none;color:var(--quiet);border-radius:10px;font-weight:600}#tabs #scan-open:hover{background:var(--cover);color:var(--ink)}
 #tabs [data-tab=profile]{order:3;margin-top:auto}
+#tabs .asks{position:static;order:1;margin-left:auto;box-shadow:none}
 #side-brand{display:flex;align-items:center;gap:10px;padding:0 10px 18px;font:700 17px/1.2 var(--display)}#side-brand img{width:32px;height:32px;border-radius:8px}
 #side-scopes{display:grid;gap:1px;margin:2px 0 8px 22px;padding-left:10px;border-left:1px solid #33446c}
 #tabs #side-scopes button{min-height:34px;font-weight:500;font-size:14.5px}#tabs #side-scopes [aria-pressed=true]{color:var(--accent);font-weight:600}
