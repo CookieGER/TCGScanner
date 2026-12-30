@@ -123,6 +123,10 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 
 Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
 
+#### Serien-Scan
+
+Der Modus „Serie“ nimmt Karte für Karte auf und erkennt nebenher (`resolveFrames` in `binder.js`), auch mehrere ausgewählte Fotos auf einmal. Geprüft wird am Ende in derselben Liste wie bei Binderseiten. Die Serie liegt bis zum Übernehmen auf dem Gerät (`geraet.js`) und übersteht einen Neustart der App. Beim Abmelden wird sie gelöscht.
+
 ## Scanner-Test
 
 `docs/` enthält eine Testseite (`docs/index.html`) ohne Build-Schritt. Sie erkennt Karten direkt im Browser:

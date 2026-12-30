@@ -1,5 +1,6 @@
 // Kamerabilder und Fotos auf den Ausschnitt zuschneiden, den der Scanner erwartet: Karte plus Rand.
 import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=5';
+export { MARGIN };
 
 // Startet die Rückkamera im Video-Element. alive() sagt, ob das Bild noch gebraucht wird, wenn die Kamera bereit ist.
 // Für eine ganze Seite zählt jede Einzelheit, dafür fein in 4K.

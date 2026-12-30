@@ -1,19 +1,21 @@
 // Scannen in der Sammlung: Kamera, Treffer, dann das normale Kartenfenster zum Hinzufügen.
 const $ = id => document.getElementById(id);
-const HINTS = { card: 'Karte in den Rahmen legen', page: 'Ganze Seite in den Rahmen nehmen' };
+const HINTS = { card: 'Karte in den Rahmen legen', page: 'Ganze Seite in den Rahmen nehmen', series: 'Karte für Karte fotografieren, geprüft wird am Ende' };
 
-// Entweder eine Karte nach der anderen oder eine ganze Binderseite (seite.js).
+// Drei Arten: eine Karte und gleich speichern, eine ganze Binderseite oder eine Serie, beide mit Prüfliste (seite.js).
 // tools: openCard(karte), pocket(karte, anzahl, unterzeile, preis, onclick), el, ownedCount(id, sprache), numberOf(karte), language()
 export function initScan(tools) {
   const { openCard, pocket, el, ownedCount, numberOf, language } = tools;
-  let capture, scanner, loading, results = [], run = 0, busy = false, added = 0, whole = false, page, choosing = null;
+  let capture, scanner, loading, results = [], run = 0, busy = false, added = 0, mode = 'card', page, choosing = null;
   const video = $('scan-video'), dialog = $('scan'), hint = t => { $('scan-hint').textContent = t; };
-  const ready = () => HINTS[whole ? 'page' : 'card'];
+  const ready = () => HINTS[mode];
   const controls = () => {
-    for (const b of $('scan-mode').children) { b.setAttribute('aria-pressed', String((b.dataset.mode === 'page') === whole)); b.disabled = busy; }
-    $('scan-shot').setAttribute('aria-label', whole ? 'Binderseite scannen' : 'Karte scannen'); dialog.classList.toggle('whole', whole);
-    $('scan-shot').disabled = busy || !scanner || !video.srcObject;
-    $('scan-file').disabled = busy || !scanner; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
+    for (const b of $('scan-mode').children) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = busy; }
+    $('scan-shot').setAttribute('aria-label', mode === 'page' ? 'Binderseite scannen' : 'Karte scannen'); dialog.classList.toggle('whole', mode === 'page'); $('scan-file').multiple = mode === 'series';
+    const full = mode === 'series' && page?.waiting >= 6;                      // Bilder brauchen Speicher, bei Rückstand kurz warten
+    $('scan-shot').disabled = busy || !scanner || !video.srcObject || full;
+    $('scan-file').disabled = busy || !scanner;
+    const n = mode === 'series' && page?.series || 0; $('scan-review').hidden = !n; $('scan-review').textContent = `${tools.cards(n)} prüfen`; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
   };
   // Während eine Seite noch erkannt wird, darf die Auswahl die Sprache des Scanners nicht verstellen.
   const within = (lang, work) => { const before = scanner.lang; scanner.setLang(lang); try { return work(); } finally { scanner.setLang(before); } };
@@ -38,7 +40,7 @@ export function initScan(tools) {
   async function camera() {
     const mine = run; capture ||= await import('../capture.js?v=3');
     if (mine !== run) return;
-    try { await capture.startCamera(video, () => mine === run, whole); return ''; } catch (e) {
+    try { await capture.startCamera(video, () => mine === run, mode === 'page'); return ''; } catch (e) {
       if (mine !== run) return;
       capture.stopCamera(video);
       return e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt. Nutze unten „Foto“.' : 'Keine Kamera gefunden. Nutze unten „Foto“.';
@@ -47,6 +49,7 @@ export function initScan(tools) {
 
   async function open() {
     const mine = ++run; busy = false; added = 0; results = []; count(); controls();
+    if (mode === 'series') seriesReady().catch(e => console.error(e));
     dialog.showModal(); hint(scanner ? ready() : 'Scanner wird geladen …');
     try {
       const [problem] = await Promise.all([camera().finally(controls), load()]);
@@ -59,17 +62,32 @@ export function initScan(tools) {
 
   // Karte oder ganze Seite. Die Seite braucht ein feineres Kamerabild, deshalb startet die Kamera neu.
   $('scan-mode').onclick = async e => {
-    const next = e.target.closest('[data-mode]')?.dataset.mode; if (!next || busy || whole === (next === 'page')) return;
-    whole = next === 'page'; const mine = ++run; if (scanner) hint(ready()); controls();
-    const problem = await camera(); if (mine !== run) return;
+    const next = e.target.closest('[data-mode]')?.dataset.mode; if (!next || busy || mode === next) return;
+    const fine = mode === 'page' || next === 'page'; mode = next; const mine = ++run; if (scanner) hint(ready()); controls();
+    if (mode === 'series') await seriesReady().catch(e => console.error(e));
+    const problem = fine || !video.srcObject ? await camera() : ''; if (mine !== run) return;
     hint(problem || (scanner ? ready() : 'Scanner wird geladen …')); controls();
     if (!scanner) load().then(() => { if (mine === run) { hint(problem || ready()); controls(); } }).catch(() => { if (mine === run) hint('Der Scanner konnte nicht geladen werden. Prüfe dein Internet und öffne ihn noch einmal.'); });
   };
+  // Die Prüfliste lädt erst, wenn sie gebraucht wird.
+  const list = async () => page ||= (await import('./seite.js?v=1')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: () => load().then(() => scanner) });
+  async function seriesReady() { await (await list()).restore(); controls(); }
+  // Aufnehmen und sofort weiter, erkannt wird nebenher.
+  async function shootSeries(get) {
+    const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
+    try {
+      await seriesReady(); for await (const frames of get()) { if (mine !== run) return; page.add(frames); }
+      dialog.classList.remove('shot'); void dialog.offsetWidth; dialog.classList.add('shot'); if (mine === run) hint('Aufgenommen. Nächste Karte?');
+    } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
+    if (mine === run) { busy = false; controls(); }
+  }
+  $('scan-review').onclick = () => page.review();
+  // Offene Karten einer Serie erst zeigen. Schließen heißt dort: später weitermachen, die Liste bleibt.
+  $('scan-done').onclick = () => { if (mode === 'series' && page?.series) page.review(true); else dialog.close(); };
   async function scanPage(get) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
-      page ||= (await import('./seite.js?v=1')).initPage(tools, { toCard, choose, hint, saved });
-      const found = await page.open(scanner, get, () => mine === run); if (mine !== run) return;
+      const found = await (await list()).open(scanner, get, () => mine === run); if (mine !== run) return;
       hint(found ? ready() : 'Keine Karten gefunden. Geh näher heran und achte auf Spiegelungen.');
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; controls(); }
@@ -77,7 +95,7 @@ export function initScan(tools) {
   async function scan(get) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
-      const frames = await get(); if (mine !== run) return;
+      const frames = await get(); await page?.idle(); if (mine !== run) return;
       hint('Karte wird erkannt …'); await new Promise(r => setTimeout(r, 30));
       scanner.setLang(language());
       const found = await scanner.identify(frames); if (mine !== run) return;
@@ -86,8 +104,10 @@ export function initScan(tools) {
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; controls(); }
   }
-  $('scan-shot').onclick = () => whole ? scanPage(() => capture.pageFromVideo(video, $('scan-frame'))) : scan(() => capture.burst(video, $('scan-frame')));
-  $('scan-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) whole ? scanPage(() => createImageBitmap(f)) : scan(async () => [await capture.fromFile(f)]); };
+  $('scan-shot').onclick = () => mode === 'series' ? shootSeries(async function* () { yield await capture.burst(video, $('scan-frame')); }) : mode === 'page' ? scanPage(() => capture.pageFromVideo(video, $('scan-frame'))) : scan(() => capture.burst(video, $('scan-frame')));
+  $('scan-file').onchange = e => { const all = [...e.target.files], f = all[0]; e.target.value = ''; if (!f) return;
+    if (mode === 'series') return shootSeries(async function* () { for (const x of all) { while (page.waiting >= 6) await new Promise(r => setTimeout(r, 200)); yield [await capture.fromFile(x)]; } });
+    mode === 'page' ? scanPage(() => createImageBitmap(f)) : scan(async () => [await capture.fromFile(f)]); };
 
   const pick = r => { openCard(toCard(r)); $('card-other').hidden = false; };
   const tile = r => {
@@ -126,7 +146,7 @@ export function initScan(tools) {
   // Nach dem Speichern zurück zur Kamera. Liefert false, wenn gerade nicht gescannt wird.
   function saved(text, quantity) {
     if (!dialog.open) return false;
-    $('hits').close(); added += quantity; count(); hint(`${text}. Nächste ${whole ? 'Seite' : 'Karte'}?`); return true;
+    $('hits').close(); added += quantity; count(); hint(`${text}. Nächste ${mode === 'page' ? 'Seite' : 'Karte'}?`); return true;
   }
   return { open, saved };
 }

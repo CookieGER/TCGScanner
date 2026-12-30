@@ -1,5 +1,5 @@
 // Findet auf einem Foto alle Karten: Binderseite mit beliebig vielen Fächern, auch leeren, schräg oder in Toploadern.
-import { warp } from './rectify.js?v=4';
+import { findCard, warp } from './rectify.js?v=4';
 import { align, grey, prepare, title, titleFit } from './align.js?v=1';
 
 const CW = 63, CH = 88, LONG = 800, K = 4; // Kartenmaß in mm, lange Seite des Arbeitsbilds, Verkleinerung für die grobe Suche
@@ -267,6 +267,28 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   const printed = l === 'ja' ? l : print || scanner.printedLang(results[0].card, read);
   const shown = document.createElement('canvas'); shown.width = 315; shown.height = 440; shown.getContext('2d').drawImage(card, 0, 0, 315, 440); free(card);
   return { results: results.map(r => ({ ...r, pool: r.lang, lang: r === results[0] ? printed : r.lang })), known, picture: shown, read, numbers: numbers[l] };
+}
+
+// Eine einzelne Karte im Kamerarahmen, ohne dass jemand auf das Ergebnis wartet (Serien-Scan).
+// frames: Bilder aus capture.js, margin: Rand um den Rahmen relativ zur Kartenbreite.
+export async function resolveFrames(scanner, frames, lang, picture, margin) {
+  let best = null;
+  for (const src of frames) {
+    const z = LONG / src.height, w = Math.round(src.width * z), cw = src.width / (1 + 2 * margin), ch = cw * CH / CW, x = src.width / 2, y = src.height / 2;
+    const guide = s => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * s * cw / 2, y + j * s * ch / 2]), edge = findCard(src, margin, CW / CH);
+    const quads = [...(edge ? [edge] : []), guide(1), guide(0.92), guide(1.06)], photo = prepare(grey(src, w, LONG), w, LONG, cw * z / CW), checked = {};
+    const vectors = quads.slice(0, 2).map(q => { const card = cutCard(src, q, 315, 440), v = scanner.vectors(card); free(card); return v; });
+    const rows = scanner.closest(vectors, 8), pictures = await Promise.all(rows.map(picture)); let top = { match: 0, quad: quads[0] };
+    rows.forEach((row, i) => { if (pictures[i]) for (const q of quads) { const r = align(photo, pictures[i], q.map(p => [p[0] * z, p[1] * z])); if (!r || r.score <= (checked[row] || 0)) continue; checked[row] = r.score; if (r.score > top.match) top = { match: r.score, quad: r.score > 0.58 ? r.quad.map(p => [p[0] / z, p[1] / z]) : quads[0] }; } });
+    if (!best || top.match > best.c.match) best = { src, c: { ...top, checked, vectors: vectors[0], flat: 99, tries: quads.slice(1, 2) } };
+    if (top.match >= MATCH) break;
+    await new Promise(r => setTimeout(r));
+  }
+  const { src, c } = best, card = cutCard(src, c.quad, 315, 440); c.vectors = scanner.vectors(card); free(card);
+  const found = await resolveCard(scanner, src, c, lang, picture); if (c.match >= MATCH || found.results[0].sure) return found;
+  scanner.setLang(lang); const plain = await scanner.identify(frames), [first] = plain.results; // bisheriger Weg: alle Bilder gemittelt
+  if (!first.sure && found.known) return found;
+  return { ...found, known: first.sure || first.name >= 0.8 || first.score > 0.5, results: plain.results.map((r, i) => ({ ...r, pool: lang, lang: i ? lang : plain.lang })) };
 }
 
 // Entzerrt eine Karte. Schneidet vorher ihren Bereich aus, sonst läge jedes Mal das ganze Foto im Speicher.
