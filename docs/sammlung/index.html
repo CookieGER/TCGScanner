@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <main id="login" hidden>
@@ -41,7 +41,7 @@
     <div id="offline" class="notice" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
     <button id="friend-ask" type="button" aria-haspopup="dialog" hidden></button>
     <div id="scopes" class="lines" role="group" aria-label="Ansicht" hidden>
-      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
+      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="sealed">Versiegelt</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
     <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
     <div id="tools">
@@ -60,6 +60,7 @@
     <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
     <div id="binders" hidden></div>
     <div id="folders" hidden></div>
+    <div id="sealed-own" class="stack" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
@@ -78,6 +79,7 @@
       <progress id="set-bar" aria-label="Gesammelt"></progress>
       <div id="set-switches"><button id="set-master" type="button" class="toggle" role="switch">Master-Set</button><button id="have-extra" type="button" class="toggle" role="switch" hidden>Sonderdrucke</button></div>
     </section>
+    <div id="search-what" class="segments" role="group" aria-label="Was suchst du?" hidden><button type="button" data-what="cards">Karten</button><button type="button" data-what="sealed">Versiegelt</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="set-mode"><span class="quiet"></span><button type="button" class="plain"></button></div>
     <div id="have" class="segments" role="group" aria-label="Karten im Set" hidden>
@@ -85,11 +87,13 @@
       <button type="button" data-have="have">Habe ich</button>
       <button type="button" data-have="missing">Fehlt</button>
     </div>
+    <div id="sealed-kinds" class="segments scroll" role="group" aria-label="Art des Produkts"></div>
     <p id="search-note" class="quiet" role="status"></p>
     <div id="set-hits"></div>
     <div id="results" class="page"></div>
     <button id="more" hidden>Mehr anzeigen</button>
     <div id="sets"></div>
+    <div id="sealed-find" class="stack" hidden><div id="sealed-results" class="stack"></div><button id="sealed-more" type="button" hidden>Mehr anzeigen</button></div>
   </main>
 
   <main id="view-decks" hidden>
@@ -215,6 +219,35 @@
       <button id="wish-open" type="button" hidden></button>
       <button id="save" class="primary"></button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="sealed" aria-labelledby="sealed-name">
+  <form id="sealed-form" class="stack">
+    <header class="top"><h2 id="sealed-name"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="sealed-head"><div id="sealed-art"></div>
+      <div class="stack tight"><p id="sealed-about"></p><dl id="sealed-prices"></dl><p id="sealed-owned" class="quiet"></p></div>
+    </div>
+    <p id="sealed-original" class="quiet"></p>
+    <div class="pair">
+      <div><span id="sealed-qty">Anzahl</span><div class="stepper" role="group" aria-labelledby="sealed-qty">
+        <button type="button" id="sealed-minus" aria-label="Eins weniger">−</button>
+        <input id="sealed-quantity" type="text" inputmode="numeric" pattern="[0-9]*" aria-labelledby="sealed-qty" required>
+        <button type="button" id="sealed-plus" aria-label="Eins mehr">+</button></div></div>
+      <label id="sealed-lang-row">Sprache<select id="sealed-lang"></select></label>
+    </div>
+    <details id="sealed-history" open hidden><summary>Preisverlauf</summary><div id="sealed-trend" class="trend" hidden></div></details>
+    <details id="sealed-extra"><summary>Kaufpreis und Notiz</summary>
+      <div class="pair">
+        <label>Kaufpreis je Stück (€)<input id="sealed-paid" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <label>Gekauft am<input id="sealed-date" type="date"></label>
+      </div>
+      <label>Notiz<textarea id="sealed-note" rows="2"></textarea></label>
+    </details>
+    <a id="sealed-market" class="button" target="_blank" rel="noopener">Foto und Angebote bei Cardmarket</a>
+    <button id="sealed-remove" type="button" class="danger" hidden></button>
+    <p id="sealed-source" class="quiet"></p>
+    <div class="bar"><p class="error" id="sealed-error" role="alert"></p><button id="sealed-save" class="primary"></button></div>
   </form>
 </dialog>
 
@@ -557,6 +590,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=26"></script>
+<script type="module" src="app.js?v=27"></script>
 </body>
 </html>

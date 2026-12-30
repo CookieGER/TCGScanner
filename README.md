@@ -91,6 +91,17 @@ Yu-Gi-Oh!:
 - Die Sammlungskurve bewertet die heutigen Karten mit den Preisen von damals. Eine neu eingetragene Karte lässt sie also nicht springen.
 - Auch im Verlauf gilt der bereinigte Preis. `sync.py` speichert ihn beim Abruf in `price_history.price` und `price_foil`.
 
+### Versiegelte Produkte
+
+`docs/sammlung/versiegelt.js` enthält Suche, Bestand und Fenster, `tools/data/sealed.py` bereitet die Daten auf (`sync.py sealed`, täglich).
+
+- Quelle sind die freien Produktlisten von Cardmarket (`products_nonsingles_N.json`) und dieselben Preisdateien wie bei den Karten. `CATEGORIES` legt fest, was in die App kommt. Münzen, Sammelposten, leere Tins und Sets aus Einzelkarten bleiben draußen.
+- Das Set ergibt sich aus der Erweiterungsnummer, die Karten und Produkte bei Cardmarket teilen. Daraus entsteht bei Pokémon die deutsche Bezeichnung (`title`), sonst bleibt die englische.
+- `price_of` prüft den Trend gegen Durchschnitt und günstigstes Angebot. Einen 30-Tage-Schnitt gibt es für diese Produkte nicht. Widersprechen sich die Angaben um mehr als das Zehnfache, bleibt der Preis leer.
+- Einen Verlauf gibt es nur für Produkte, die jemand besitzt (`sealed_price_history`), beginnend mit dem Preis beim Eintragen.
+- Produktfotos sind nicht frei verfügbar. Die App zeichnet die Art des Produkts und verlinkt die Seite bei Cardmarket.
+- Ordner, Wünsche, Tausch, Freunde, Link-Ansicht und Preisalarm kennen versiegelte Produkte nicht.
+
 ### Statistik
 
 `docs/sammlung/statistik.js` rechnet im Browser aus den geladenen Einträgen, ohne eigene Abfrage.
@@ -178,11 +189,11 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 
 `docs/sammlung/sicherung.js` ist das Fenster dazu, `docs/sammlung/import.js` liest fremde CSV-Dateien und ordnet die Zeilen dem Katalog zu.
 
-- Die Sicherungsdatei (JSON) enthält Karten, Ordner, Decks, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
+- Die Sicherungsdatei (JSON) enthält Karten, versiegelte Produkte, Ordner, Decks, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
 - Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht. Dafür ist die Datei da.
 - Wiederherstellen und Import laufen über `collection_load`, ganz oder gar nicht. Vorher entsteht immer eine Sicherung.
 - Die Spalten von Collectr und TCGplayer sind bekannt. Bei anderen Apps werden sie am Namen erkannt oder von Hand zugeordnet. Abweichende Setnamen stehen in `ALIAS`.
-- Bewertungen wie PSA 9 landen in der Notiz, andere Spiele und versiegelte Produkte werden übersprungen und aufgelistet.
+- Bewertungen wie PSA 9 landen in der Notiz, andere Spiele und versiegelte Produkte werden beim CSV-Import übersprungen und aufgelistet.
 
 ### Scannen
 

@@ -8,7 +8,7 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const when = t => new Date(t).toLocaleString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const rowsText = n => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Zeile' : 'Zeilen'}`;
 
-// app: db, el, check, message, cards, toast, variantName, numberOf, face, refresh, items(), folderNames(item), sets(), userId()
+// app: db, sealed() (versiegelt.js), el, check, message, cards, toast, variantName, numberOf, face, refresh, items(), folderNames(item), sets(), userId()
 export function initBackup(app) {
   const { el, check, cards } = app;
   const message = e => e instanceof Hint ? e.message : ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e?.code) ? 'Die Datenbank ist dafür noch nicht aktualisiert.' : app.message(e);
@@ -67,6 +67,9 @@ export function initBackup(app) {
   $('backup-table').onclick = () => busy($('backup-table'), async () => {
     const rows = app.items().map(i => [i.name, i.set_name || i.set_id, app.numberOf(i), app.variantName(i), LANGS[i.lang] || i.lang, i.condition, i.quantity, i.trade_quantity || 0,
       euro(i.purchase_price), i.purchase_date, euro(i.price), euro(i.price == null ? null : i.price * i.quantity), app.folderNames(i).join(', '), i.note, i.created_at.slice(0, 10)]);
+    const stock = app.sealed(), setNames = new Map(app.sets().map(s => [s.id, s.name]));
+    rows.push(...stock.items().map(i => [i.title, setNames.get(i.set_id), '', `Versiegelt: ${stock.kindName(i)}`, stock.langs[i.lang], '', i.quantity, 0,
+      euro(i.purchase_price), i.purchase_date, euro(i.price), euro(i.price == null ? null : i.price * i.quantity), '', i.note, i.created_at.slice(0, 10)]));
     await deliver(`kartensammlung-${today()}.csv`, 'text/csv', csv([['Name', 'Set', 'Nummer', 'Ausführung', 'Sprache', 'Zustand', 'Anzahl', 'Zum Tauschen',
       'Kaufpreis', 'Gekauft am', 'Preis heute', 'Wert heute', 'Ordner', 'Notiz', 'Hinzugefügt am'], ...rows]));
   });
@@ -97,23 +100,23 @@ export function initBackup(app) {
     delete $('load-go').dataset.armed; if (!$('load').open) $('load').showModal(); $('load').scrollTop = 0;
   }
   function drawGo() {
-    const { count, wishes, decks, replace } = plan(); delete $('load-go').dataset.armed;
-    $('load-go').disabled = !count && !wishes && !decks && !replace;
-    $('load-go').textContent = replace ? `Durch diesen Stand ersetzen (${cards(count)})` : count ? `${cards(count)} importieren` : wishes ? `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} importieren` : decks ? `${decks} ${decks === 1 ? 'Deck' : 'Decks'} importieren` : 'Nichts zu importieren';
+    const { count, wishes, decks, sealed, replace } = plan(); delete $('load-go').dataset.armed;
+    $('load-go').disabled = !count && !wishes && !decks && !sealed && !replace;
+    $('load-go').textContent = replace ? `Durch diesen Stand ersetzen (${cards(count)})` : count ? `${cards(count)} importieren` : wishes ? `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} importieren` : decks ? `${decks} ${decks === 1 ? 'Deck' : 'Decks'} importieren` : sealed ? 'Versiegelte Produkte importieren' : 'Nichts zu importieren';
   }
   const sum = list => list.reduce((n, i) => n + i.quantity, 0);
   const owned = () => new Set(app.items().map(i => `${i.card_id} ${i.lang} ${i.variant_key}`));
 
   function showBackup(data, title) {
     table = null; preview('Wiederherstellen');
-    const items = data.items || [], filled = app.items().length > 0;
-    $('load-summary').textContent = `${title}: ${cards(sum(items))}, ${(data.folders || []).length} Ordner, ${data.decks ? `${data.decks.length} ${data.decks.length === 1 ? 'Deck' : 'Decks'}, ` : ''}Wunschliste mit ${cards((data.wishes || []).length)}.`;
+    const items = data.items || [], filled = app.items().length > 0 || app.sealed().count() > 0, closed = sum(data.sealed || []);
+    $('load-summary').textContent = `${title}: ${cards(sum(items))}, ${(data.folders || []).length} Ordner, ${data.decks ? `${data.decks.length} ${data.decks.length === 1 ? 'Deck' : 'Decks'}, ` : ''}${closed ? `${closed} ${closed === 1 ? 'versiegeltes Produkt' : 'versiegelte Produkte'}, ` : ''}Wunschliste mit ${cards((data.wishes || []).length)}.`;
     $('load-options').hidden = !filled;
     options([['load-mode', filled]]); $('load-mode').value = 'replace';
     plan = () => {
       if (!filled || $('load-mode').value === 'replace') return { data, replace: filled, count: sum(items) };
       const have = owned(), fresh = items.filter(i => !have.has(`${i.card_id} ${i.lang || 'de'} ${i.variant_key}`));
-      return { data: { ...data, items: fresh }, replace: false, count: sum(fresh), wishes: (data.wishes || []).length, decks: (data.decks || []).length };
+      return { data: { ...data, items: fresh }, replace: false, count: sum(fresh), wishes: (data.wishes || []).length, decks: (data.decks || []).length, sealed: closed };
     };
     drawGo();
   }

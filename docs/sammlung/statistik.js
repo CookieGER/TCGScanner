@@ -5,7 +5,7 @@ const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const share = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 0 });
 const part = (n, all) => !all ? '' : n && n / all < 0.01 ? 'unter 1 %' : share.format(n / all);
 
-// app: items(), el, money, cards(zahl), setName, row(zeile) und change(vorher, jetzt) aus verlauf.js, filterBy(feld, wert)
+// app: items(), sealed() (Bestand aus versiegelt.js), el, money, cards(zahl), setName, row(zeile) und change(vorher, jetzt) aus verlauf.js, filterBy(feld, wert)
 export function initStats(app) {
   const { el, money, cards } = app;
   let view = 'trend', by = 'value';
@@ -30,7 +30,7 @@ export function initStats(app) {
     const list = [...same.values()].sort((a, b) => b.i.price - a.i.price).slice(0, TOP);
     if (!list.length) return [];
     const together = sum(list, s => s.i.price * s.n);
-    return [title('Wertvollste Karten'), note(`Zusammen ${money(together)}, das sind ${part(together, worth)} vom Wert der Sammlung.`), ...list.map(app.row)];
+    return [title('Wertvollste Karten'), note(`Zusammen ${money(together)}, das sind ${part(together, worth)} vom Wert aller Karten.`), ...list.map(app.row)];
   }
 
   function spread(name, field, items, keyOf, nameOf) {
@@ -50,20 +50,32 @@ export function initStats(app) {
     return el('section', '', title(name), ...rows);
   }
 
+  function closed(cardWorth) {
+    const stock = app.sealed(), worth = stock.worth(), bought = stock.items().filter(i => i.purchase_price != null && i.price != null);
+    if (!stock.count()) return [];
+    const out = [title('Versiegelte Produkte'), note(`${stock.products(stock.count())}, zusammen ${money(worth)}, das sind ${part(worth, worth + cardWorth)} vom Gesamtwert.`)];
+    if (bought.length) {
+      const total = app.change(sum(bought, i => i.purchase_price * i.quantity), sum(bought, i => i.price * i.quantity)); total.classList.add('figure');
+      const n = sum(bought, i => i.quantity); out.push(total, note(`Seit dem Kauf. ${n === stock.count() ? 'Alle Produkte sind dabei.' : `Gerechnet mit ${n} von ${stock.products(stock.count())}, bei den anderen fehlt der Kaufpreis oder der heutige Preis.`}`));
+    }
+    return [el('section', '', ...out)];
+  }
+
   function draw() {
     const items = app.items(), stats = view === 'stats';
     for (const b of $('value-parts').children) b.setAttribute('aria-pressed', String(b.dataset.part === view));
     $('value-trend').hidden = stats; $('value-stats').hidden = !stats;
     if (!stats || !$('value').open) return;
-    if (!items.length) { $('value-stats').replaceChildren(); return; }
-    const worth = sum(items, i => (i.price || 0) * i.quantity), top = best(items, worth);
+    const worth = sum(items, i => (i.price || 0) * i.quantity);
+    if (!items.length) { $('value-stats').replaceChildren(...closed(worth)); return; }
+    const top = best(items, worth);
     const choice = el('div', 'segments', ...[['value', 'Nach Wert'], ['n', 'Nach Anzahl']].map(([k, text]) => {
       const b = el('button', '', text); b.type = 'button'; b.setAttribute('aria-pressed', String(by === k));
       b.onclick = () => { by = k; draw(); $('value-stats').querySelector('.segments [aria-pressed=true]').focus(); }; return b;
     }));
     choice.setAttribute('role', 'group'); choice.setAttribute('aria-label', 'Verteilung berechnen');
-    $('value-stats').replaceChildren(el('section', '', ...profit(items)), ...(top.length ? [el('section', '', ...top)] : []),
-      el('section', '', title('Verteilung'), choice, note('Tippe auf eine Zeile, um ihre Karten zu sehen.')),
+    $('value-stats').replaceChildren(el('section', '', ...profit(items)), ...(top.length ? [el('section', '', ...top)] : []), ...closed(worth),
+      el('section', '', title('Verteilung der Karten'), choice, note('Tippe auf eine Zeile, um ihre Karten zu sehen.')),
       spread('Sets', 'set-filter', items, i => i.set_id, app.setName),
       spread('Seltenheit', 'rarity-filter', items, i => i.rarity || '', i => !i.rarity ? UNKNOWN : i.rarity === 'Keine' ? 'Ohne Seltenheit' : i.rarity));
   }
