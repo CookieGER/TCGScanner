@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.30.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
+    'Die MEP-Promos haben jetzt Bilder, und der Scanner erkennt sie. Bisher fehlten dort alle Bilder.',
+    'Rund 30 MEP-Promos, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, zum Beispiel Nidorina 101.',
+    'Auch bei älteren Promos und einigen Trainer Kits sind fehlende Bilder ergänzt, bei neuen Promos zudem Preise.'] },
   { version: '1.30', date: '2026-12-30', title: 'Ansicht für den Computer', news: [
     'Im Browser am Computer steht das Menü jetzt links, und die Karten nutzen die ganze Breite.',
     'Eine geöffnete Karte erscheint neben der Übersicht. Du klickst einfach auf die nächste oder nimmst die Pfeiltasten.',

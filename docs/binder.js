@@ -249,7 +249,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   // Der Namenszug auf dem Vergleichsbild ist deutsch, der auf der Karte nicht (oder umgekehrt).
   let doubt = false, print = null; const plainly = results;
   if (matched) {
-    const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.game.pictures || scanner.image(row).slice(0, 2);
+    const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.pictureLang(row);
     const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n);
     if (fit != null && first.lang === 'ja' && from !== 'ja') { if (fit > 0.55) { const there = ['de', 'en'].map(l => rankIn(l, [])).find(r => r[0].match >= MATCH); if (there) results = there; } }
     else if (fit != null && fit < 0.47 && from === (first.lang === 'ja' ? 'ja' : 'de')) {

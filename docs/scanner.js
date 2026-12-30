@@ -7,7 +7,7 @@ const url = p => new URL(p, import.meta.url).href;
 // Je Spiel ein eigenes Verzeichnis. data hochzählen, wenn sich dessen Dateien ändern. images: Anfang der Bildadressen,
 // name: Feld mit dem Kartennamen. compare: Vergleichsbilder dürfen geladen und Pixel für Pixel verglichen werden.
 const GAMES = {
-  pokemon: { path: 'data/', data: '?v=4', images: 'https://assets.tcgdex.net/', size: '/low.webp', texts: true, name: [0.13, 0.025, 0.62, 0.085], compare: true },
+  pokemon: { path: 'data/', data: '?v=5', images: 'https://assets.tcgdex.net/', size: '/low.webp', texts: true, name: [0.13, 0.025, 0.62, 0.085], compare: true },
   // Der Name steht mit seinem Zusatz in zwei Zeilen unter dem Motiv, die Nummer nennt auch Sprache und Set: 42/204 • DE • 7.
   lorcana: { path: 'data/lorcana/', data: '?v=1', images: 'https://api.lorcana.ravensburger.com/images/', size: '', name: [0.03, 0.53, 0.94, 0.1], line: [0.02, 0.936, 0.34, 0.054], light: true, compare: false,
     // Orte sind quer bedruckt.
@@ -203,9 +203,12 @@ export class Scanner {
     if (this.meta.rows) return this.images[row].im;
     this.images ||= [...this.meta.cards, ...this.meta.ja.filter(c => c.im)].map(c => c.im || c.ie); return this.images[row];
   }
+  // Sprache auf dem Vergleichsbild.
+  pictureLang(row) { const im = this.image(row); return this.game.pictures || (im.startsWith('pkm:') ? im.startsWith('pkm:en-') ? 'en' : 'de' : im.slice(0, 2)); }
   // Bildadresse, wie sie auch in der Datenbank steht.
-  stored(card) { return !card.im ? null : this.game.stored ? this.game.stored + (typeof card.im === 'number' || card.o ? card.im : uuid(card.im)) : this.game.images + card.im; }
-  picture(row) { const im = this.image(row); return this.game.picture ? this.game.picture(uuid(im)) : this.game.stored ? this.game.stored + im : this.game.images + im + this.game.size; }
+  stored(card) { return !card.im ? null : card.im.startsWith?.('pkm:') ? card.im : this.game.stored ? this.game.stored + (typeof card.im === 'number' || card.o ? card.im : uuid(card.im)) : this.game.images + card.im; }
+  // Bilder mit „pkm:“ liegen in der eigenen Ablage, weil TCGdex sie nicht hat (Promos).
+  picture(row) { const im = this.image(row); if (im.startsWith('pkm:')) return im; return this.game.picture ? this.game.picture(uuid(im)) : this.game.stored ? this.game.stored + im : this.game.images + im + this.game.size; }
 
   async text(card, [x, y, w, h], width, params, light = this.game.light) {
     const c = document.createElement('canvas'); c.width = width; c.height = Math.round(h * card.height * width / (w * card.width));

@@ -1,13 +1,13 @@
-// Kartenbilder, die nur Angemeldete sehen dürfen. Für Yu-Gi-Oh! gibt es keine Quelle, die man verlinken darf, deshalb
-// liegen eigene Kopien im geschützten Speicher von Supabase (Bereich „karten“). Einmal geladene bleiben auf dem Gerät.
+// Kartenbilder, die nur Angemeldete sehen dürfen. Für Yu-Gi-Oh! und manche Pokémon-Promos gibt es keine Quelle, die man
+// verlinken darf, deshalb liegen eigene Kopien im geschützten Speicher von Supabase (Bereich „karten“). Einmal geladene bleiben auf dem Gerät.
 const FOLDER = 'https://karten.invalid/', CACHE = 'bilder-1', loaded = new Map();
 let storage = null;
 export const usePictures = db => { storage = db.storage.from('karten'); };
-export const isPrivate = url => /^ygo:(\d+|of-[a-z0-9]+-\d+)$/.test(url || '');
+export const isPrivate = url => /^(ygo:(\d+|of-[a-z0-9]+-\d+)|pkm:(en-)?[a-z]+-[A-Z]*\d+)$/.test(url || '');
 
 // Liefert das Bild als Blob oder null.
 export function picture(url) {
-  const path = `ygo/${url.slice(4)}.webp`;
+  const path = `${url.slice(0, 3)}/${url.slice(4)}.webp`;
   if (!loaded.has(url)) loaded.set(url, (async () => {
     const cache = await globalThis.caches?.open(CACHE).catch(() => null), known = await cache?.match(FOLDER + path);
     if (known) return known.blob();

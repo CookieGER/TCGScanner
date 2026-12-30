@@ -13,7 +13,7 @@ Danach kommen Englisch und Japanisch dazu:
 6. `node index.mjs` noch einmal.
 7. `python3 languages.py build` ergänzt `docs/data`. Danach `DATA` in `docs/scanner.js` hochzählen.
 
-Für neue Karten in diesen beiden Sprachen reichen die Schritte 5 bis 7. `languages.py` braucht `numpy` und `tools/data/requirements.txt`.
+Für neue Karten reichen die Schritte 5 bis 7, auch für deutsche und für Promos, deren Bild erst später kam. `languages.py` braucht `numpy` und `tools/data/requirements.txt`.
 
 # Lorcana
 
