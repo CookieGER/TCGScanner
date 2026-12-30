@@ -1,0 +1,41 @@
+// Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
+// mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
+export const VERSIONS = [
+  { version: '1.7', date: '2026-12-30', title: 'Sofort da, auch ohne Netz', news: [
+    'Die App startet sofort mit deinem letzten Stand und lässt sich ohne Internet ansehen.',
+    'Scanner und Kartenbilder bleiben auf dem Gerät und werden nicht jedes Mal neu geladen.',
+    'Liegt eine neue Version bereit, sagt dir die App Bescheid.',
+    'Am Computer und Tablet liegen mehrere Ordnerseiten nebeneinander.',
+    'Diese Versionshistorie.'] },
+  { version: '1.6', date: '2026-12-30', title: 'Aufgeräumt', news: [
+    'Der Wert steht als Kachel mit kleiner Kurve oben, ein Tipp öffnet den Verlauf.',
+    'Karten, Ordner, Wünsche und Tausch sind feste Ansichten, Ordner zeigen ihre wertvollsten Karten.',
+    'Sortieren und Filtern in einem Fenster, Fenster lassen sich wegwischen.',
+    'Speichern geht deutlich schneller.'] },
+  { version: '1.5', date: '2026-12-30', title: 'Englisch und Japanisch', news: [
+    'Englische und japanische Karten in Suche, Sammlung und Scanner.'] },
+  { version: '1.4', date: '2026-12-30', title: 'Sicherung und Import', news: [
+    'Sammlung als Datei sichern und wiederherstellen, dazu eine automatische Sicherung jede Nacht.',
+    'Import aus Collectr, TCGplayer, Sparkl und anderen Apps.'] },
+  { version: '1.3', date: '2026-12-30', title: 'Preisentwicklung', news: [
+    'Kurven für die ganze Sammlung und für jede Karte.', 'Liste der größten Veränderungen.'] },
+  { version: '1.2', date: '2026-12-30', title: 'Mehr Ordnung', news: [
+    'Ordner, Wunschliste mit Wunschpreis und Tauschliste.', 'Mehrere Karten auf einmal einsortieren.', 'Fehlende Karten eines Sets anzeigen.'] },
+  { version: '1.1', date: '2026-12-30', title: 'Scanner', news: ['Karten mit der Kamera erkennen und gleich hinzufügen.'] },
+  { version: '1.0', date: '2026-12-30', title: 'Die Sammlung', news: [
+    'Anmeldung, Kartensuche, Sammlung mit Cardmarket-Preisen, Sortieren und Filtern.'] },
+];
+
+export function initVersions({ el, toast }) {
+  const $ = id => document.getElementById(id), now = VERSIONS[0].version;
+  const day = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('versions-open').textContent = `Version ${now}, was ist neu?`;
+  $('versions-open').onclick = () => {
+    $('versions-list').replaceChildren(...VERSIONS.map(v => el('section', '', el('h3', '', `${v.version} ${v.title}`), el('p', 'quiet', day(v.date)), el('ul', '', ...v.news.map(n => el('li', '', n))))));
+    $('versions').showModal(); $('versions').scrollTop = 0;
+  };
+  try {
+    const before = localStorage.getItem('version'); localStorage.setItem('version', now);
+    if (before && before !== now) toast(`Neue Version ${now}. Was neu ist, steht im Konto.`);
+  } catch { /* privater Modus */ }
+}

@@ -1,9 +1,11 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=3';
-import { initTrend } from './verlauf.js?v=3';
-import { initOrder } from './ordnung.js?v=4';
+import { initTrend } from './verlauf.js?v=4';
+import { initOrder } from './ordnung.js?v=5';
 import { initBackup } from './sicherung.js?v=3';
 import { initSheets } from './fenster.js?v=1';
+import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
+import { initVersions } from './versionen.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -17,7 +19,7 @@ const cards = n => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Karte' : 'Karten'}
 const numberOf = c => c.number + (c.official_count ? '/' + c.official_count : '');
 
 function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
-const message = e => !navigator.onLine || /fetch|network|load failed/i.test(e?.message || '') ? 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.' : `Das hat nicht geklappt: ${e?.message || e}`;
+const message = e => !navigator.onLine || /fetch|network|load failed/i.test(e?.message || e || '') ? 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.' : `Das hat nicht geklappt: ${e?.message || e}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
 let toastTimer;
 // Als Popover liegt der Hinweis auch über offenen Fenstern.
@@ -32,6 +34,7 @@ const title = c => translation(c) || c.name;
 const foreign = c => c.lang === 'en' || c.lang === 'ja' ? `, ${LANGS[c.lang].toLowerCase()}` : '';
 const setName = c => (c.lang === 'ja' && c.abbreviation ? c.abbreviation + ' ' : '') + (c.set_name || c.set_id);
 
+let updateReady = false;
 let db, user = null, items = [], sets = [], sortBy = 'new', showOnly = '';
 try { sortBy = localStorage.getItem('sortierung') || 'new'; } catch { /* privater Modus */ }
 
@@ -54,15 +57,25 @@ for (const b of document.querySelectorAll('.langs [data-lang]')) b.onclick = () 
 if (SUPABASE_URL && SUPABASE_KEY) {
   db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   // Innerhalb des Rückrufs darf supabase-js nicht erneut aufgerufen werden, daher setTimeout.
-  db.auth.onAuthStateChange((_event, session) => setTimeout(() => enter(session?.user || null)));
+  db.auth.onAuthStateChange((event, session) => setTimeout(() => {
+    // Ohne Netz lässt sich eine abgelaufene Anmeldung nicht erneuern. Sie gilt weiter, bis Supabase sie verwirft.
+    if (!session && event !== 'SIGNED_OUT' && rememberedUser()) return;
+    if (session && session.user.id === user?.id) { if (!fresh && !loading) refresh(); return; }
+    enter(session?.user || null);
+  }));
 } else {
   $('login').hidden = false; $('login-error').textContent = 'Die Datenbank ist noch nicht verbunden.';
   $('login-form').querySelector('button').disabled = true;
 }
 
+function rememberedUser() {
+  try { return JSON.parse(localStorage.getItem(`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`))?.user || null; } catch { return null; }
+}
+
 async function enter(next) {
   if (next && next.id === user?.id) return;
-  user = next; items = []; sets = []; order.reset();
+  if (!next) clearStand();
+  user = next; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -70,7 +83,15 @@ async function enter(next) {
   $('worth').textContent = '–'; $('value-open').disabled = true; $('empty').hidden = $('scopes').hidden = $('tools').hidden = $('summary').hidden = $('folder-head').hidden = $('offline').hidden = true; trend.load([]);
   if (!user) return;
   $('password').value = ''; $('who').textContent = user.email; tab('collection');
-  await refresh();
+  settled = refresh();
+  // Bis die Datenbank antwortet, steht der letzte Stand vom Gerät da.
+  const stand = await readStand(user.id);
+  if (stand && user?.id === next.id && !fresh) {
+    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order);
+    redrawAll(stand.history); drawOffline();
+    // Abfragen ohne Netz geben erst nach vielen Sekunden auf. Der Hinweis kommt früher und verschwindet bei Erfolg.
+    setTimeout(() => { if (!fresh && loading && user?.id === next.id) { loadError ||= message('Load failed'); drawOffline(); } }, 4000);
+  }
 }
 
 $('login-form').onsubmit = async e => {
@@ -97,27 +118,46 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
 
 // --- Sammlung ----------------------------------------------------------------
 
-let refreshRun = 0;
+let settled = Promise.resolve();  // Der letzte Abruf
+let refreshRun = 0, fresh = false, setsFresh = false, loading = 0, standTime = null, loadError = '';
+// Vergleicht zwei Stände, damit ein unveränderter nicht neu gezeichnet wird.
+const print = () => JSON.stringify([items, order.snapshot(), sets.length], (_, v) => v instanceof Set ? [...v].sort() : v);
+function redrawAll(history) {
+  drawCollection(); trend.load(items, history); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+}
+let standTimer;
+function keepStand() {
+  clearTimeout(standTimer); const owner = user?.id;
+  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
+}
+function drawOffline() {
+  $('offline').hidden = !loadError;
+  $('offline').firstElementChild.textContent = loadError && standTime ? `Keine Verbindung zur Datenbank. Du siehst den Stand vom ${new Date(standTime).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} Uhr, Änderungen brauchen Internet.` : loadError;
+}
 async function refresh() {
-  const owner = user?.id, run = ++refreshRun;
+  const owner = user?.id, run = ++refreshRun; loading++;
   try {
+    if (!navigator.onLine) throw new Error('Load failed');
     const all = [];
     for (let from = 0; ; from += 1000) {
       const part = check(await db.from('collection_view').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999));
       all.push(...part); if (part.length < 1000) break;
     }
     const arrange = await order.load(all);
-    const loaded = sets.length ? sets : check(await db.from('sets').select('id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
+    const loaded = setsFresh ? sets : check(await db.from('sets').select('id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
       .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }) }));
     if (owner !== user?.id || run !== refreshRun) return;  // Ein neuerer Abruf ist unterwegs.
-    items = all; $('offline').hidden = true; sets = loaded; arrange();
-    drawCollection(); trend.load(items); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+    const before = fresh || standTime ? print() : '';
+    items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
+    if (print() !== before) redrawAll();
+    keepStand();
   } catch (e) {
     if (owner !== user?.id || run !== refreshRun) return;
-    $('offline').firstElementChild.textContent = message(e); $('offline').hidden = false;
-  }
+    loadError = message(e); drawOffline();
+  } finally { loading--; }
 }
 
+addEventListener('online', () => { if (user && !fresh && !loading) settled = refresh(); });
 $('offline').lastElementChild.onclick = async e => { e.target.disabled = true; await refresh(); e.target.disabled = false; };
 
 // Holt nach dem Speichern nur den einen Eintrag neu. Beim Scannen vieler Karten lüde sonst jede die ganze Sammlung.
@@ -128,8 +168,7 @@ async function refreshOne(id, extra) {
     if (owner !== user?.id) return;
     if (!row || run !== refreshRun) return refresh();
     Object.assign(row, extra); const n = items.findIndex(i => i.id === id);
-    items = n < 0 ? [row, ...items] : items.with(n, row);
-    drawCollection(); trend.load(items); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+    items = n < 0 ? [row, ...items] : items.with(n, row); redrawAll(); keepStand();
   } catch { await refresh(); }
 }
 
@@ -183,7 +222,7 @@ function drawCollection() {
   $('binder').replaceChildren(...groups.flatMap(g => {
     const pages = [];
     for (let n = 0; n < g.list.length; n += 9) pages.push(el('div', 'page', ...g.list.slice(n, n + 9).map(binderPocket)));
-    return g.title ? [el('section', '', el('h2', '', g.title), ...pages)] : pages;
+    return g.title ? [el('section', pages.length > 1 ? 'wide' : '', el('h2', '', g.title), ...pages)] : pages;
   }));
 }
 // Der Suchtext eines Eintrags ändert sich nicht, deshalb wird er nur einmal gebaut.
@@ -417,7 +456,6 @@ function cents(t) {
   return /^\d{1,7}(\.\d{0,2})?$/.test(t) ? Math.round(parseFloat(t) * 100) : NaN;
 }
 
-let settled = Promise.resolve();  // Der Abruf nach dem letzten Speichern
 $('card-form').onsubmit = async e => {
   e.preventDefault();
   const price = cents($('purchase-price').value), quantity = Number($('quantity').value);
@@ -428,7 +466,8 @@ $('card-form').onsubmit = async e => {
   if (!$('card-error').textContent && Number.isNaN(trade)) { $('order').open = true; $('card-error').textContent = 'Zum Tauschen kannst du höchstens so viele Karten vormerken, wie du hast.'; }
   if ($('card-error').textContent) return;
   // Erst den Stand nach dem letzten Speichern abwarten: Dieselbe Karte zweimal gescannt zählt so zusammen.
-  $('save').disabled = true; await settled;
+  $('save').disabled = true; if (!fresh) settled = refresh(); await settled;
+  if (!fresh) { $('card-error').textContent = loadError || message('Load failed'); $('save').disabled = false; return; }
   const v = chosenVariant(), row = {
     card_id: card.card_id, lang: card.lang, variant_key: v.variant_key, quantity, condition: $('condition').value,
     purchase_price: price, purchase_date: $('purchase-date').value || null, note: $('note').value.trim() || null,
@@ -481,6 +520,11 @@ initBackup({
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf, language: () => lang });
 setLang(lang);
 initSheets();
+initDevice(() => { updateReady = true; $('update').hidden = false; });
+$('update').lastElementChild.onclick = () => location.reload();
+initVersions({ el, toast });
+// Wer auf diesem Gerät angemeldet war, sieht seine Sammlung sofort. Die Anmeldung wird nebenher geprüft.
+if (db && rememberedUser()) enter(rememberedUser());
 $('scan-open').onclick = $('empty-scan').onclick = scan.open;
 
 // Nach längerer Pause neu laden, damit Preise und Änderungen vom anderen Gerät ankommen.
