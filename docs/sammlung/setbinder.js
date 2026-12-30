@@ -77,7 +77,7 @@ export function initSetBinders(app) {
     $('binders').hidden = app.scope() !== 'folders' || !ready;
     if (!$('binders').hidden) {
       const add = el('button', 'folder add', '+ Neuer Set-Binder'); add.type = 'button'; add.onclick = () => create();
-      $('binders').replaceChildren(...binders.map(b => {
+      $('binders').replaceChildren(...binders.filter(b => !app.view() || gameId(b.set_id) === app.view()).map(b => {
         const p = progress.get(b.id), front = covers.draw(b), bar = el('progress'); bar.max = p?.total || 1; bar.value = p?.owned || 0; bar.setAttribute('aria-label', 'Gesammelt');
         const tile = el('button', 'folder', front, el('span', 'name', nameOf(b)), el('span', 'sub', `${b.master ? 'Master-Set' : 'Jede Karte'}${p ? `, ${p.owned} von ${p.total}` : ''}`), bar);
         tile.type = 'button'; tile.onclick = () => show(b.id); return tile;
@@ -92,16 +92,20 @@ export function initSetBinders(app) {
   const pressed = (id, key) => [...$(id).children].find(b => b.getAttribute('aria-pressed') === 'true').dataset[key];
   for (const id of ['binder-kind', 'binder-pockets']) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { for (const o of $(id).children) o.setAttribute('aria-pressed', String(o === b)); $('binder-error').textContent = ''; } };
   function fillSets(lang, chosen) {
-    const of = app.sets().flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ id: s.id, series: t.series_name || 'Weitere', name: app.setName({ ...s, set_id: s.id, set_name: t.name, lang }) })));
+    const game = $('binder-game').value, of = app.sets().filter(s => gameId(s.id) === game).flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ id: s.id, series: t.series_name || 'Weitere', name: app.setName({ ...s, set_id: s.id, set_name: t.name, lang }) })));
     const begun = new Set(app.items().filter(i => i.lang === lang).map(i => i.set_id)), groups = new Map([['Angefangen', of.filter(s => begun.has(s.id))]]);
     for (const s of of) groups.set(s.series, [...(groups.get(s.series) || []), s]);
     $('binder-set').replaceChildren(...[...groups].filter(([, l]) => l.length).map(([label, l]) => { const g = el('optgroup', '', ...l.map(s => new Option(s.name, s.id))); g.label = label; return g; }));
     if (of.some(s => s.id === chosen)) $('binder-set').value = chosen;
   }
+  function fillLangs(chosen) {
+    const langs = GAMES[$('binder-game').value].langs; $('binder-lang').replaceChildren(...langs.map(l => new Option(app.langs[l], l))); $('binder-lang').value = langs.includes(chosen) ? chosen : langs[0];
+  }
+  $('binder-game').onchange = () => { fillLangs($('binder-lang').value); fillSets($('binder-lang').value); };
   function create(set_id, lang = app.language(), master = true) {
     editing = null; $('binder-edit-title').textContent = 'Neuer Set-Binder'; $('binder-save').textContent = 'Binder anlegen'; $('binder-remove').hidden = true; $('binder-error').textContent = '';
-    $('binder-look').hidden = true; $('binder-which').hidden = false; $('binder-lang').replaceChildren(...Object.entries(app.langs).filter(([l]) => app.sets().some(s => s.set_texts.some(t => t.lang === l))).map(([l, n]) => new Option(n, l)));
-    $('binder-lang').value = lang; fillSets(lang, set_id); press('binder-kind', 'master', master); press('binder-pockets', 'pockets', 9); $('binder-edit').showModal();
+    $('binder-look').hidden = true; $('binder-which').hidden = false; const game = set_id ? gameId(set_id) : app.view() || app.game(), some = [...new Set([...app.myGames(), game])];
+    $('binder-game').replaceChildren(...some.map(g => new Option(GAMES[g].name, g))); $('binder-game').value = game; $('binder-game-row').hidden = some.length < 2; fillLangs(lang); fillSets($('binder-lang').value, set_id); press('binder-kind', 'master', master); press('binder-pockets', 'pockets', 9); $('binder-edit').showModal();
   }
   $('binder-lang').onchange = () => fillSets($('binder-lang').value, $('binder-set').value);
   $('binder-change').onclick = () => {
@@ -121,7 +125,7 @@ export function initSetBinders(app) {
       if (!saved.length) throw new Error('Den Binder gibt es nicht mehr.');
       binders = id ? binders.map(b => b.id === id ? saved[0] : b) : [...binders, saved[0]];
       if (id) { left.delete(id); page = 0; }
-      $('binder-edit').close(); show(saved[0].id); load();
+      $('binder-edit').close(); if (!id) app.reveal(gameId(saved[0].set_id)); show(saved[0].id); load();
     } catch (err) { $('binder-error').textContent = err?.code === '23505' ? 'Diesen Binder gibt es schon.' : app.message(err); }
     $('binder-save').disabled = false;
   };

@@ -14,7 +14,10 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch
 - Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und Statistik.
 - Die Leiste unten führt zu Sammlung, Decks, Suchen und Profil (`VIEWS` in `app.js`), der Scanner öffnet sich als Fenster darüber.
 - In der Sammlung wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
-- Spiel und Sprache stecken überall in einem Knopf (`.pool-open`), das Fenster `#pool` ändert beides für Suche und Scanner.
+- Das Spiel wählt man in der Wert-Kachel, bei „Decks“ und bei „Suchen“ in der Überschrift (`.switch`, Fenster `#which`). `view` gilt für Sammlung und Decks und kennt „Alle Spiele“, `game` gilt für Suche und Scanner und ist immer genau eines. `view` stellt `game` mit um, nicht umgekehrt.
+- Zur Wahl stehen die Spiele, von denen es schon etwas gibt, und die unter „Meine Spiele“ gewählten (`profiles.games`). Bei nur einem Spiel fehlt die Auswahl überall.
+- Kommt eine Karte aus einem anderen Spiel dazu, springt `view` auf „Alle Spiele“, damit sie zu sehen ist.
+- Die Sprache steht im Knopf `.pool-open`, im Scanner zusammen mit dem Spiel.
 - Unter „Suchen“ sind die Serien zugeklappt, bis auf die neueste. Was man auf- oder zuklappt, merkt sich das Gerät.
 - `profil.js` verwaltet Name und Profilbild. Das Bild wird auf dem Gerät auf 192 × 192 Punkte verkleinert und steht als JPEG in `profiles.avatar`.
 - Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.

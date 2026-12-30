@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=35">
-<link rel="stylesheet" id="computer" href="computer.css?v=2" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
+<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" id="computer" href="computer.css?v=3" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
 <main id="login" hidden>
@@ -30,13 +30,16 @@
 <div id="app" hidden>
   <main id="view-collection">
     <header class="top">
+      <div id="value-tile">
       <button id="value-open" type="button" aria-haspopup="dialog" disabled>
-        <span class="quiet">Wert der Sammlung</span>
+        <span id="value-label" class="quiet">Wert der Sammlung</span>
         <span id="worth">–</span>
         <span id="worth-change"></span>
         <span id="spark" aria-hidden="true"></span>
         <span id="value-more" class="quiet" aria-hidden="true">Verlauf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
       </button>
+      <button id="view-game" type="button" class="switch" data-which="view" aria-haspopup="dialog" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
+      </div>
       </header>
     <div id="update" class="notice" role="status" hidden><p>Eine neue Version der App ist da.</p><button type="button">Jetzt laden</button></div>
     <div id="offline" class="notice" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
@@ -63,6 +66,12 @@
     <div id="folders" hidden></div>
     <div id="sealed-own" class="stack" hidden></div>
     <div id="binder"></div>
+    <section id="start" aria-labelledby="start-title" hidden>
+      <h1 id="start-title">Welche Spiele sammelst du?</h1>
+      <p class="quiet">Die App richtet sich danach. Ändern kannst du es jederzeit unter „Profil“.</p>
+      <div id="start-games" class="pick-list" role="group" aria-labelledby="start-title"></div>
+      <button id="start-go" type="button" class="primary" disabled>Weiter</button>
+    </section>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
       <p>Scanne eine Karte mit der Kamera oder suche sie nach Name, Nummer oder Set.</p>
@@ -98,7 +107,7 @@
   </main>
 
   <main id="view-decks" hidden>
-    <header class="top"><h1>Decks</h1><button id="match-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 12h14M12 5.5v3.4M10.3 7.2h3.4M10.3 16.8h3.4"/></svg>Punkte zählen</button></header>
+    <header class="top"><h1 id="decks-title">Decks</h1><button id="match-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 12h14M12 5.5v3.4M10.3 7.2h3.4M10.3 16.8h3.4"/></svg>Punkte zählen</button></header>
     <div id="decks"></div>
   </main>
 
@@ -111,6 +120,7 @@
     </div>
     <div class="menu">
       <button id="alarm-open" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20.5h4"/></svg><span class="name">Preisalarm</span><span class="sub" id="alarm-on"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="games-open" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="10" height="14" rx="1.8"/><path d="m16 5.5 3.4.9a1.7 1.7 0 0 1 1.2 2.1L18 18"/></svg><span class="name">Meine Spiele</span><span class="sub" id="games-now"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <button id="backup-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V15"/></svg><span class="name">Import und Backup</span><span class="sub"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <div class="menu">
@@ -156,10 +166,27 @@
   <div class="stack">
     <header class="top"><h2 id="pool-title">Welche Karten?</h2></header>
     <div id="pool-games"></div>
-    <p class="quiet">Sprache der Karten</p>
+    <p id="pool-lang" class="quiet">Sprache der Karten</p>
     <div id="pool-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
     <p class="quiet">Beim Scannen erkennt die App die Sprache meist selbst. Deine Auswahl gilt, wenn sie unsicher ist.</p>
     <button type="button" data-close>Fertig</button>
+  </div>
+</dialog>
+
+<dialog id="which" aria-labelledby="which-title">
+  <div class="stack">
+    <header class="top"><h2 id="which-title">Welches Spiel?</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="which-list" class="pick-list"></div>
+    <button id="which-edit" type="button" class="plain">Meine Spiele ändern</button>
+  </div>
+</dialog>
+
+<dialog id="my-games" aria-labelledby="my-games-title">
+  <div class="stack">
+    <header class="top"><h2 id="my-games-title">Meine Spiele</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p class="quiet">Welche Spiele sammelst du? Bei nur einem Spiel verschwindet die Auswahl aus der App.</p>
+    <div id="my-games-list" class="pick-list" role="group" aria-labelledby="my-games-title"></div>
+    <button id="my-games-save" type="button" class="primary">Speichern</button>
   </div>
 </dialog>
 
@@ -169,6 +196,7 @@
   <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Glurak 4/102" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
   <p id="hits-note" class="quiet" role="status"></p>
   <div id="hits-list" class="page"></div>
+  <button id="hits-game" type="button" class="plain" hidden>Gehört die Karte zu einem anderen Spiel?</button>
 </dialog>
 
 <dialog id="page" aria-labelledby="page-title">
@@ -280,7 +308,6 @@
       <button type="button" class="chip" data-show="double">Doppelte</button><button type="button" class="chip" data-show="loose">Ohne Ordner</button><button type="button" class="chip" data-show="unpriced">Ohne Preis</button></div></fieldset>
     <label>Set<select id="set-filter"></select></label>
     <label>Seltenheit<select id="rarity-filter"></select></label>
-    <label id="game-filter-row">Spiel<select id="game-filter"></select></label>
     <label id="lang-filter-row">Sprache<select id="lang-filter"></select></label>
     <button id="filters-folder" type="button" hidden>Als automatischen Ordner speichern</button>
     <div class="bar"><button id="filters-done" type="button" class="primary" data-close></button></div>
@@ -370,7 +397,7 @@
   <div class="stack">
     <header class="top"><h2 id="deck-pick-title">Karten hinzufügen</h2></header>
     <div id="deck-from" class="segments" role="group" aria-label="Woher"><button type="button" data-from="own">Meine Karten</button><button type="button" data-from="all">Alle Karten</button></div>
-    <div id="deck-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <div id="deck-langs" class="segments" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
     <input id="deck-query" type="search" placeholder="Name, Set, Nummer" aria-label="Karten für das Deck suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <p id="deck-pick-note" class="quiet" role="status"></p>
     <div id="deck-cards"></div>
@@ -408,7 +435,7 @@
 <dialog id="binder-edit" aria-labelledby="binder-edit-title">
   <form id="binder-form" class="stack">
     <header class="top"><h2 id="binder-edit-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
-    <div id="binder-which" class="stack"><label>Sprache<select id="binder-lang"></select></label><label>Set<select id="binder-set" required></select></label></div>
+    <div id="binder-which" class="stack"><label id="binder-game-row">Spiel<select id="binder-game"></select></label><label>Sprache<select id="binder-lang"></select></label><label>Set<select id="binder-set" required></select></label></div>
     <div class="stack tight"><span class="quiet" id="binder-kind-label">Was gehört hinein?</span>
       <div id="binder-kind" class="segments" role="group" aria-labelledby="binder-kind-label"><button type="button" data-master="true">Master-Set</button><button type="button" data-master="false">Jede Karte einmal</button></div>
       <span class="quiet">Im Master-Set hat jede Ausführung ihr eigenes Fach, also Normal, Holo und Reverse.</span></div>
@@ -656,6 +683,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=40"></script>
+<script type="module" src="app.js?v=41"></script>
 </body>
 </html>

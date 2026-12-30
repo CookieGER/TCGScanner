@@ -22,7 +22,7 @@ input,select,button{min-height:42px}
 /* Kopf der Sammlung: Wert, Suche und Filter in einer Zeile */
 #scopes{display:none}
 #app>#view-collection{grid-template-columns:minmax(260px,340px) minmax(0,1fr);align-items:center;column-gap:20px}#view-collection>*{grid-column:1/-1}
-#view-collection>.top{grid-column:1}#tools{grid-column:2!important;grid-row:1;max-width:none}#value-open{flex:1}
+#view-collection>.top{grid-column:1}#tools{grid-column:2!important;grid-row:1;max-width:none}#value-tile{flex:1}
 
 /* Karten füllen die Breite, statt in Neunerseiten zu stehen */
 #binder,#binder section,#binder section.wide{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}#binder section{grid-column:1/-1}#binder .page{display:contents}

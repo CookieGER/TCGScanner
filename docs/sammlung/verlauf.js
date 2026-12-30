@@ -101,6 +101,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   }
   const total = chart($('trend-chart'), 'Wert der Sammlung'), single = chart($('card-trend'), 'Preis der Karte'), sealed = chart($('sealed-trend'), 'Preis des Produkts');
   const since = last => range == null ? 0 : last - range * DAY;
+  let game = '';   // Leer steht für alle Spiele
   function drawAll() { drawTotal(); drawCard(); drawProduct(); }
 
   // --- Ganze Sammlung ---
@@ -108,15 +109,15 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   async function drawTotal() {
     const mine = ++run, last = Math.max(0, ...items.map(i => i.price_day ? ms(i.price_day) : 0));
     if (!last) { current = null; total.hide(); movers(); return; }
-    const from = iso(since(last));
+    const from = iso(since(last)), key = game ? `${from} ${game}` : from;
     total.busy(true);
     try {
-      if (!cache.has(from)) {
-        const store = cache, data = (await rpc('collection_price_history', { p_from: from }))[0];
-        store.set(from, data);
+      if (!cache.has(key)) {
+        const store = cache, data = (await rpc('collection_price_history', { p_from: from, ...(game && { p_game: game }) }))[0];
+        store.set(key, data);
       }
       if (mine !== run) return;
-      current = cache.get(from);
+      current = cache.get(key);
       if (current.item_ids.length) total.draw(current.days, current.totals, 0, last); else total.hide();
     } catch (e) {
       if (mine !== run) return;
@@ -191,7 +192,8 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   return {
     product,
     // history: gespeicherte Kurven vom Gerät, solange die Datenbank noch nicht geantwortet hat.
-    load(list, history) { items = list; cache = new Map(history); drawTotal(); },
+    load(list, history, which = '') { items = list; game = which; cache = new Map(history); drawTotal(); },
+    show(list, which) { items = list; game = which; drawTotal(); },
     history: () => cache, row, change,
     card,
     clearCard() { cardRun++; shownCard = null; $('card-history').hidden = true; single.hide(); },
