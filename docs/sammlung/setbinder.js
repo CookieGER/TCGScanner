@@ -1,17 +1,17 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt. Den Inhalt berechnet die App aus Katalog und Sammlung.
 import { gameId, GAMES } from './spiele.js?v=6';
-import { initWants } from './cardmarket.js?v=7';
+import { initWants } from './cardmarket.js?v=8';
 
 const $ = id => document.getElementById(id);
 const NOT_READY = ['PGRST205', 'PGRST202', '42P01'];
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 const COLUMNS = { 4: 2, 9: 3, 12: 4 };
 
-// app: db, items(), sets(), wishes(), scope(), language(), langs, finishes (Reihenfolge), el, check, message, money, cards(zahl), toast, face, title, setName, numberOf, variantName, openCard, refresh, changed
+// app: db, items(), sets(), wishes(), scope(), language(), langs, finishes (Reihenfolge), el, check, message, money, cents, cards(zahl), toast, face, title, setName, numberOf, variantName, openCard, refresh, changed
 export function initSetBinders(app) {
   const { el, check, money, cards } = app;
-  const wants = initWants({ get db() { return app.db; }, wishes: app.wishes, check, message: app.message, money, cards, toast: app.toast, el, refresh: app.refresh, label: c => `${app.title(c)} ${c.number}` });
+  const wants = initWants({ get db() { return app.db; }, wishes: app.wishes, check, message: app.message, money, cents: app.cents, cards, toast: app.toast, el, refresh: app.refresh, label: c => `${app.title(c)} ${c.number}` });
   let binders = [], progress = new Map(), ready = false, openId = null, page = 0, run = 0;
   const contents = new Map(), left = new Map();   // Karten je Set und Sprache, zuletzt offene Seite je Binder
   const current = () => binders.find(b => b.id === openId);

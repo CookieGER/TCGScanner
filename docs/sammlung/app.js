@@ -11,14 +11,14 @@ import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=24';
+import { initVersions } from './versionen.js?v=25';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=4';
-import { initSetBinders } from './setbinder.js?v=7';
+import { initSetBinders } from './setbinder.js?v=8';
 import { initSealed } from './versiegelt.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -712,7 +712,7 @@ const decks = initDecks({
   changed: () => { decks.draw(); keepStand(); },
 });
 const setBinders = initSetBinders({
-  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
+  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cents, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
   changed: () => { drawCollection(); $('set-binder').hidden = !setBinders.ready; keepStand(); },
 });
 $('wish-market').onclick = () => setBinders.exportWishes(order.wishes);

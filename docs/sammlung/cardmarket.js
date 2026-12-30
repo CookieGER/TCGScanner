@@ -1,4 +1,4 @@
-import { gameId, GAMES } from './spiele.js?v=6';
+import { gameId, GAMES, RARITIES } from './spiele.js?v=6';
 
 // Zeilen für Wants-Listen bei Cardmarket. Dort gibt es je Liste ein Feld „Deckliste hinzufügen“, eine Karte je Zeile.
 //
@@ -41,41 +41,69 @@ export function writeLines(found, exact) {
 
 const $ = id => document.getElementById(id);
 
+// Seltenheiten einer Karte. Bei Yu-Gi-Oh! ist das die Ausführung. Ohne Ausführung nennt der Katalog dort alle, getrennt mit „ / “.
+const NONE = 'Ohne Angabe', BASIC = ['Häufig', 'Gewöhnlich', 'Common', 'Ungewöhnlich', 'Nicht ganz so häufig', 'Selten', 'Rare'];
+export const raritiesOf = c => RARITIES[c.finish] ? [RARITIES[c.finish]] : !c.rarity || c.rarity === 'Keine' ? [NONE] : gameId(c.card_id) === 'yugioh' ? c.rarity.split(' / ') : [c.rarity];
+// Auswahl zum Antippen: erst die gewöhnlichen Seltenheiten, dann die übrigen nach Durchschnittspreis. [Name, Anzahl]
+export function rarityChoices(cards) {
+  const by = new Map(); for (const c of cards) for (const r of raritiesOf(c)) by.set(r, [...(by.get(r) || []), c]);
+  const cost = l => { const p = l.filter(c => c.price != null); return p.length ? p.reduce((n, c) => n + c.price, 0) / p.length : Infinity; };
+  const rank = ([r, l]) => r === NONE ? [2, 0] : BASIC.includes(r) ? [0, BASIC.indexOf(r)] : [1, cost(l)];
+  return [...by].map(e => [e, rank(e)]).sort(([, a], [, b]) => a[0] - b[0] || (a[1] === b[1] ? 0 : a[1] - b[1])).map(([[r, l]]) => [r, l.length]);
+}
+// Ohne gewählte Seltenheit gelten alle. Mit Preisgrenze fallen Karten ohne bekannten Preis heraus, sie könnten teuer sein.
+export const pickCards = (cards, rarities, max) => cards.filter(c => (!rarities.size || raritiesOf(c).some(r => rarities.has(r))) && (max == null || c.price != null && c.price <= max));
+
 // Fenster „Wantliste“: fehlende Karten auf die Wunschliste setzen oder als Text für Cardmarket kopieren.
-// app: db, wishes(), check, message, money, cards(zahl), toast, el, refresh
+// app: db, wishes(), check, message, money, cents, cards(zahl), toast, el, refresh
 export function initWants(app) {
   const { check, money, cards } = app;
-  // choices: [{ label, cards }] mit Karten { card_id, lang, variant_key oder null, price }. wishable: Es sind Lücken, keine Wünsche.
+  // choices: [{ label, cards }] mit Karten { card_id, lang, variant_key oder null, price, rarity, finish }. wishable: Es sind Lücken, keine Wünsche.
   let choices = [], at = 0, wishable = false, exact = true, found = null, run = 0;
-  const chosen = () => choices[at].cards, game = () => gameId(chosen()[0]?.card_id || '');
+  const rarities = new Set(); let max = null;   // Auswahl nach Seltenheit und Preis je Karte
+  const base = () => choices[at].cards, chosen = () => pickCards(base(), rarities, max), game = () => gameId(base()[0]?.card_id || '');
   const same = (w, c) => w.card_id === c.card_id && w.lang === c.lang, covers = (w, c) => same(w, c) && (!w.variant_key || w.variant_key === c.variant_key);
   // Nur Wünsche ohne eigene Angaben lassen sich gesammelt wieder streichen.
   const bare = () => app.wishes().filter(w => w.max_price == null && !w.note && chosen().some(c => same(w, c) && (w.variant_key || null) === c.variant_key));
 
   function open(title, list, gaps, first = 0) {
-    choices = list; at = first; wishable = gaps; found = null; exact = true; $('wants-title').textContent = title; $('wants-error').textContent = '';
+    choices = list; at = first; wishable = gaps; found = null; exact = true; clear(); $('wants-title').textContent = title; $('wants-error').textContent = '';
     $('wants-range').hidden = list.length < 2;
-    $('wants-range').replaceChildren(...list.map((c, n) => { const b = app.el('button', '', c.label); b.type = 'button'; b.onclick = () => { at = n; pick(); }; return b; }));
+    $('wants-range').replaceChildren(...list.map((c, n) => { const b = app.el('button', '', c.label); b.type = 'button'; b.onclick = () => { const before = game(); at = n; if (game() !== before) clear(); pick(); }; return b; }));
     pick(); $('wants').showModal(); $('wants').scrollTop = 0;
   }
+  function clear() { rarities.clear(); max = null; $('wants-max').value = ''; $('wants-max').removeAttribute('aria-invalid'); }
+  function drawPick() {
+    const list = rarityChoices(base()); for (const r of rarities) if (!list.some(([name]) => name === r)) list.push([r, 0]);
+    const chip = (text, on, act) => { const b = app.el('button', 'chip', text); b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.onclick = () => { const n = [...$('wants-rarity').children].indexOf(b); act(); draw(); $('wants-rarity').children[n]?.focus({ preventScroll: true }); }; return b; };
+    $('wants-pick').hidden = base().length < 2 && !rarities.size && max == null;
+    $('wants-rarity').hidden = list.length < 2;
+    $('wants-rarity').replaceChildren(chip('Alle', !rarities.size, () => rarities.clear()), ...list.map(([r, n]) => chip(`${r} ${n}`, rarities.has(r), () => rarities.delete(r) || rarities.add(r))));
+  }
+  $('wants-max').oninput = () => {
+    const value = app.cents($('wants-max').value), wrong = Number.isNaN(value);
+    $('wants-max').setAttribute('aria-invalid', String(wrong)); if (!wrong) { max = value; draw(); }
+  };
   function pick() { $('wants-error').textContent = ''; found = null; draw(); lookUp(); }
   async function lookUp() {
-    const mine = ++run; if (!chosen().length) return;
-    try { const next = await loadLines(app.db, check, chosen()); if (mine === run) { found = next; draw(); } }
+    const mine = ++run; if (!base().length) return;
+    try { const next = await loadLines(app.db, check, base()); if (mine === run) { found = next; draw(); } }
     catch (e) { if (mine === run) $('wants-text').textContent = ['PGRST205', '42P01'].includes(e?.code) ? 'Die Liste für Cardmarket gibt es, sobald die Datenbank aktualisiert ist.' : app.message(e); }
   }
   function draw() {
-    const list = chosen(), open = list.filter(c => !app.wishes().some(w => covers(w, c))), unpriced = list.filter(c => c.price == null).length;
+    drawPick();
+    const list = chosen(), all = base().length, less = list.length < all, open = list.filter(c => !app.wishes().some(w => covers(w, c))), unpriced = list.filter(c => c.price == null).length;
     for (const [n, b] of [...$('wants-range').children].entries()) b.setAttribute('aria-pressed', String(n === at));
-    $('wants-sum').textContent = !list.length ? 'Hier fehlt nichts.' : `${wishable ? `${cards(list.length)} ${list.length === 1 ? 'fehlt' : 'fehlen'}` : cards(list.length)}, zusammen etwa ${money(list.reduce((n, c) => n + (c.price || 0), 0))}${unpriced ? `. ${unpriced} davon ohne Preis` : ''}`;
+    $('wants-sum').textContent = !all ? wishable ? 'Hier fehlt nichts.' : 'Hier steht keine Karte.' : !list.length ? 'Keine Karte passt zu deiner Auswahl.' : `${less ? `${list.length} von ${cards(all)} ausgewählt` : wishable ? `${cards(list.length)} ${list.length === 1 ? 'fehlt' : 'fehlen'}` : cards(list.length)}, zusammen etwa ${money(list.reduce((n, c) => n + (c.price || 0), 0))}${unpriced ? `. ${unpriced} davon ohne Preis` : ''}`;
     $('wants-wish').hidden = !wishable || !list.length; $('wants-wish').disabled = !open.length;
-    $('wants-wish').textContent = !open.length ? 'Steht alles auf der Wunschliste' : open.length < list.length ? `Restliche ${open.length} auf die Wunschliste` : 'Auf die Wunschliste';
+    $('wants-wish').textContent = !open.length ? 'Steht alles auf der Wunschliste' : open.length < list.length ? `Restliche ${open.length} auf die Wunschliste` : less ? `Diese ${cards(open.length)} auf die Wunschliste` : 'Auf die Wunschliste';
     $('wants-unwish').hidden = !wishable || !bare().length; $('wants-unwish').textContent = `${cards(bare().length)} von der Wunschliste nehmen`;
     $('wants-market').hidden = !list.length; $('wants-print').hidden = !GAMES[game()].exact; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
     for (const b of $('wants-print').children) b.setAttribute('aria-pressed', String((b.dataset.print === 'exact') === exact));
     $('wants-copies').replaceChildren(); $('wants-notes').replaceChildren(); $('wants-preview').hidden = $('wants-direct').hidden = true; $('wants-text').textContent = found ? '' : 'Namen bei Cardmarket werden geladen …';
-    if (!found) return;
-    const named = !GAMES[game()].exact, { parts, count, loose, reverse, foil, unknown } = writeLines(found, exact && !named), notes = [];
+    if (!found || !list.length) return;
+    const wanted = new Set(list), lines = found.filter(f => wanted.has(f.card));
+    const named = !GAMES[game()].exact, { parts, count, loose, reverse, foil, unknown } = writeLines(lines, exact && !named), notes = [];
     $('wants-copies').replaceChildren(...parts.map((text, n) => {
       const b = app.el('button', 'primary', parts.length > 1 ? `Teil ${n + 1} von ${parts.length} kopieren` : 'Liste kopieren'); b.type = 'button';
       b.onclick = async () => {
@@ -94,7 +122,7 @@ export function initWants(app) {
     if (unknown.length) notes.push(`${cards(unknown.length)} ohne Zuordnung zu Cardmarket ${unknown.length === 1 ? 'fehlt' : 'fehlen'} in der Liste: ${unknown.slice(0, 8).map(app.label).join(', ')}${unknown.length > 8 ? ` und ${unknown.length - 8} weitere` : ''}`);
     $('wants-notes').replaceChildren(...notes.map(t => app.el('li', '', t)));
     // Erkennt Cardmarket eine Zeile nicht, führt der Link zur Karte selbst. Dort steht ein Knopf für die Wants-Liste.
-    const direct = new Map(found.filter(f => f.product).map(f => [f.product.product_id, f.card]));
+    const direct = new Map(lines.filter(f => f.product).map(f => [f.product.product_id, f.card]));
     $('wants-direct').hidden = !direct.size;
     $('wants-links').replaceChildren(...[...direct].map(([id, c]) => { const a = app.el('a', '', app.label(c)); a.href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Products?idProduct=${id}`; a.target = '_blank'; a.rel = 'noopener'; return app.el('li', '', a); }));
     if (!count) $('wants-text').textContent = 'Zu diesen Karten kennen wir keine Produkte bei Cardmarket.';
