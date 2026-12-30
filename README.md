@@ -9,6 +9,13 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-K
 - Konten legt man in Supabase unter Authentication an. „Allow new users to sign up“ muss ausgeschaltet sein.
 - Der Wert einer Karte ist der Cardmarket-Trend. Weicht er mehr als das Zehnfache vom 30-Tage-Schnitt ab, zählt der Schnitt.
 
+### Aufbau der Oberfläche
+
+- Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und größte Veränderungen.
+- Darunter wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
+- Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.
+- Nach dem Speichern einer Karte lädt die App nur diesen Eintrag neu (`refreshOne`), nicht die ganze Sammlung.
+
 ### Sprachen
 
 - Deutsche und englische Drucke sind dieselbe Karte mit derselben ID und demselben Preis, denn Cardmarket trennt sie nicht.

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main id="login" hidden>
@@ -29,45 +29,31 @@
 <div id="app" hidden>
   <main id="view-collection">
     <header class="top">
-      <div><h1 id="worth">–</h1><p id="worth-note" class="quiet"></p></div>
-      <button id="account" class="plain">Konto</button>
+      <button id="value-open" type="button" aria-haspopup="dialog" disabled>
+        <span class="quiet">Wert der Sammlung</span>
+        <span id="worth">–</span>
+        <span id="worth-change"></span>
+        <span id="spark" aria-hidden="true"></span>
+      </button>
+      <button id="account" type="button" aria-label="Konto und Sicherung"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></button>
     </header>
-    <section id="trend" aria-label="Preisentwicklung">
-      <div id="trend-chart" class="trend" hidden></div>
-      <div id="trend-actions"><button id="movers-open" class="plain" hidden>Größte Veränderungen</button><button id="trend-toggle" class="plain" aria-controls="trend-chart" hidden></button></div>
-    </section>
-    <div id="scopes" role="group" aria-label="Ansicht" hidden></div>
-    <div id="tools">
-      <input id="filter" type="search" placeholder="In der Sammlung suchen" aria-label="In der Sammlung suchen" autocomplete="off">
-      <div class="row">
-        <select id="sort" aria-label="Sortieren nach">
-          <option value="new">Neueste zuerst</option>
-          <option value="value">Wert, höchster zuerst</option>
-          <option value="name">Name</option>
-          <option value="set">Set und Nummer</option>
-          <option value="dex">Pokédex-Nummer</option>
-        </select>
-        <button id="filter-open" type="button" aria-expanded="false" aria-controls="filters">Filter</button>
-      </div>
-      <div id="filters" class="row" hidden>
-        <select id="set-filter" aria-label="Nach Set filtern"></select>
-        <select id="rarity-filter" aria-label="Nach Seltenheit filtern"></select>
-        <select id="lang-filter" aria-label="Nach Sprache filtern" hidden></select>
-        <select id="show-filter" aria-label="Einträge eingrenzen">
-          <option value="">Alles zeigen</option>
-          <option value="double">Nur doppelte</option>
-          <option value="loose">Ohne Ordner</option>
-          <option value="unpriced">Ohne Preis</option>
-        </select>
-      </div>
+    <div id="offline" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
+    <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
+      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
-    <p id="filtered" class="quiet" role="status"></p>
-    <div id="scope-actions" hidden>
-      <button id="pick" class="plain" hidden>Auswählen</button>
-      <button id="scope-share" class="plain" hidden>Liste teilen</button>
-      <button id="scope-edit" class="plain" hidden>Ordner bearbeiten</button>
+    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button></div>
+    <div id="tools">
+      <input id="filter" type="search" placeholder="Name, Set, Nummer" aria-label="In der Sammlung suchen" autocomplete="off" enterkeyhint="search">
+      <button id="filter-open" type="button" aria-haspopup="dialog" aria-label="Sortieren und filtern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10m6 0h2M3 17h2m6 0h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="filter-count" class="count" hidden></span></button>
+    </div>
+    <div id="summary" hidden>
+      <p id="filtered" class="quiet" role="status"></p>
+      <button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button>
+      <button id="scope-share" type="button" class="plain" hidden>Teilen</button>
+      <button id="pick" type="button" class="plain" hidden>Auswählen</button>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
+    <div id="folders" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
       <h2>Noch keine Karten</h2>
@@ -80,7 +66,7 @@
 
   <main id="view-search" hidden>
     <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
-    <div class="langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <div class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="have" role="group" aria-label="Karten im Set" hidden>
       <button type="button" class="chip" data-have="">Alle</button>
@@ -88,15 +74,16 @@
       <button type="button" class="chip" data-have="missing">Fehlt</button>
     </div>
     <p id="search-note" class="quiet" role="status"></p>
+    <div id="set-hits"></div>
     <div id="results" class="page"></div>
     <button id="more" hidden>Mehr anzeigen</button>
     <div id="sets"></div>
   </main>
 
   <nav id="tabs">
-    <button data-tab="collection" aria-current="page">Sammlung</button>
-    <button id="scan-open">Scannen</button>
-    <button data-tab="search">Suchen</button>
+    <button data-tab="collection" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3.5" width="11" height="15" rx="2"/><path d="M5 7v11.5a2 2 0 0 0 2 2h8"/></svg>Sammlung</button>
+    <button id="scan-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>Scannen</button>
+    <button data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Suchen</button>
   </nav>
   <div id="pick-bar" role="group" aria-label="Auswahl" hidden>
     <span id="pick-count" role="status"></span>
@@ -109,7 +96,7 @@
 <dialog id="scan" aria-label="Karte scannen">
   <video id="scan-video" playsinline muted autoplay></video>
   <div id="scan-frame" aria-hidden="true"></div>
-  <div class="langs" role="group" aria-label="Sprache der Karte"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+  <div class="segments langs" role="group" aria-label="Sprache der Karte"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
   <p id="scan-hint" role="status"></p>
   <span id="scan-count" role="status"></span>
   <div id="scan-bar">
@@ -133,7 +120,6 @@
     <div id="card-head"><div id="card-image"></div>
       <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
     </div>
-    <div id="card-trend" class="trend" hidden></div>
     <label id="card-lang-row">Sprache<select id="card-lang"></select></label>
     <fieldset id="variants"><legend>Ausführung</legend><div></div></fieldset>
     <div class="pair">
@@ -143,6 +129,7 @@
         <button type="button" id="plus" aria-label="Eine mehr">+</button></div></div>
       <label>Zustand<select id="condition"></select></label>
     </div>
+    <details id="card-history" hidden><summary>Preisverlauf</summary><div id="card-trend" class="trend" hidden></div></details>
     <details id="extra"><summary>Kaufpreis und Notiz</summary>
       <div class="pair">
         <label>Kaufpreis je Karte (€)<input id="purchase-price" type="text" inputmode="decimal" placeholder="0,00"></label>
@@ -154,19 +141,38 @@
       <div id="card-folders" role="group" aria-label="Ordner"></div>
       <label>Davon zum Tauschen<input id="trade-quantity" type="text" inputmode="numeric" pattern="[0-9]*"></label>
     </details>
-    <p class="error" id="card-error" role="alert"></p>
-    <button id="save" class="primary"></button>
-    <button id="wish-open" type="button" hidden></button>
     <button id="remove" type="button" class="danger" hidden></button>
     <p id="price-note" class="quiet"></p>
+    <div class="bar">
+      <p class="error" id="card-error" role="alert"></p>
+      <button id="wish-open" type="button" hidden></button>
+      <button id="save" class="primary"></button>
+    </div>
   </form>
 </dialog>
 
-<dialog id="movers" aria-labelledby="movers-title">
-  <header class="top"><h2 id="movers-title">Größte Veränderungen</h2><button type="button" class="plain" data-close>Schließen</button></header>
-  <p id="movers-paid"></p>
-  <p id="movers-since" class="quiet"></p>
-  <div id="movers-list"></div>
+<dialog id="value" aria-labelledby="value-title">
+  <div class="stack">
+    <header class="top"><h2 id="value-title">Wert der Sammlung</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div><p id="value-now"></p><p id="value-note" class="quiet"></p></div>
+    <div id="trend-chart" class="trend" hidden></div>
+    <p id="movers-paid"></p>
+    <section id="movers" class="stack"><p id="movers-since" class="quiet"></p><div id="movers-list"></div></section>
+  </div>
+</dialog>
+
+<dialog id="filters" aria-labelledby="filters-title">
+  <div class="stack">
+    <header class="top"><h2 id="filters-title">Sortieren und filtern</h2><button type="button" class="plain" id="filters-reset">Zurücksetzen</button></header>
+    <fieldset id="sort"><legend>Sortieren</legend><div class="choices">
+      <button type="button" class="chip" data-sort="new">Neueste</button><button type="button" class="chip" data-sort="value">Wert</button><button type="button" class="chip" data-sort="name">Name</button><button type="button" class="chip" data-sort="set">Set</button><button type="button" class="chip" data-sort="dex">Pokédex</button></div></fieldset>
+    <fieldset id="show-filter"><legend>Nur zeigen</legend><div class="choices">
+      <button type="button" class="chip" data-show="double">Doppelte</button><button type="button" class="chip" data-show="loose">Ohne Ordner</button><button type="button" class="chip" data-show="unpriced">Ohne Preis</button></div></fieldset>
+    <label>Set<select id="set-filter"></select></label>
+    <label>Seltenheit<select id="rarity-filter"></select></label>
+    <label id="lang-filter-row">Sprache<select id="lang-filter"></select></label>
+    <div class="bar"><button id="filters-done" type="button" class="primary" data-close></button></div>
+  </div>
 </dialog>
 
 <dialog id="wish" aria-labelledby="wish-title">
@@ -203,13 +209,15 @@
 <dialog id="account-dialog" aria-labelledby="account-title">
   <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <p>Angemeldet als <b id="who"></b></p>
-  <form id="password-form">
-    <label>Neues Passwort<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
-    <button>Passwort ändern</button>
-    <p id="password-note" role="status"></p>
-  </form>
   <button id="backup-open">Sicherung und Import</button>
-  <button id="logout">Abmelden</button>
+  <details id="password-box"><summary>Passwort ändern</summary>
+    <form id="password-form">
+      <label>Neues Passwort<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button>Passwort ändern</button>
+      <p id="password-note" role="status"></p>
+    </form>
+  </details>
+  <button id="logout" class="danger">Abmelden</button>
 </dialog>
 
 <dialog id="backup" aria-labelledby="backup-title">
@@ -248,12 +256,12 @@
     <section id="load-check" class="stack"><h3 id="load-check-title"></h3><div id="load-check-list" class="stack"></div></section>
     <details id="load-missing"><summary id="load-missing-title"></summary><ul id="load-missing-list"></ul><button id="load-missing-save" type="button">Diese Zeilen als Datei speichern</button></details>
     <details id="load-columns"><summary>Spalten zuordnen</summary><div id="load-fields" class="stack"></div></details>
-    <div id="load-bar"><button id="load-go" class="primary"></button></div>
+    <div class="bar"><button id="load-go" class="primary"></button></div>
   </div>
 </dialog>
 
-<p id="toast" role="status"></p>
+<p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
