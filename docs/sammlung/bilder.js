@@ -3,7 +3,7 @@
 const FOLDER = 'https://karten.invalid/', CACHE = 'bilder-1', loaded = new Map();
 let storage = null;
 export const usePictures = db => { storage = db.storage.from('karten'); };
-export const isPrivate = url => /^ygo:\d+$/.test(url || '');
+export const isPrivate = url => /^ygo:(\d+|of-[a-z0-9]+-\d+)$/.test(url || '');
 
 // Liefert das Bild als Blob oder null.
 export function picture(url) {

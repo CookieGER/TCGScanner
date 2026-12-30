@@ -14,7 +14,7 @@ export const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };
 export const RARITIES = {
   'common': 'Common', 'short-print': 'Short Print', 'super-short-print': 'Super Short Print', 'normal-parallel-rare': 'Normal Parallel Rare', 'duel-terminal-normal-parallel-rare': 'Duel Terminal Normal Parallel Rare',
   'rare': 'Rare', 'duel-terminal-rare-parallel-rare': 'Duel Terminal Rare Parallel Rare', 'starfoil-rare': 'Starfoil Rare', 'mosaic-rare': 'Mosaic Rare', 'shatterfoil-rare': 'Shatterfoil Rare',
-  'super-rare': 'Super Rare', 'super-parallel-rare': 'Super Parallel Rare', 'duel-terminal-super-parallel-rare': 'Duel Terminal Super Parallel Rare', 'ultra-rare': 'Ultra Rare', 'ultra-parallel-rare': 'Ultra Parallel Rare',
+  'super-rare': 'Super Rare', 'super-parallel-rare': 'Super Parallel Rare', 'duel-terminal-super-parallel-rare': 'Duel Terminal Super Parallel Rare', 'ultra-rare': 'Ultra Rare', 'overframe-ultra-rare': 'Overframe Ultra Rare', 'ultra-parallel-rare': 'Ultra Parallel Rare',
   'duel-terminal-ultra-parallel-rare': 'Duel Terminal Ultra Parallel Rare', 'gold-rare': 'Gold Rare', 'premium-gold-rare': 'Premium Gold Rare', 'platinum-rare': 'Platinum Rare', 'ultra-rare-pharaoh-s-rare': "Ultra Rare (Pharaoh's Rare)",
   'secret-rare': 'Secret Rare', 'gold-secret-rare': 'Gold Secret Rare', 'extra-secret-rare': 'Extra Secret Rare', 'ultra-secret-rare': 'Ultra Secret Rare', 'ultimate-rare': 'Ultimate Rare',
   'collector-s-rare': "Collector's Rare", 'prismatic-secret-rare': 'Prismatic Secret Rare', 'platinum-secret-rare': 'Platinum Secret Rare', 'quarter-century-secret-rare': 'Quarter Century Secret Rare', 'ghost-gold-rare': 'Ghost/Gold Rare',
@@ -32,3 +32,19 @@ export const queryOf = (q, game) => game === 'yugioh' ? q.replace(/\b([a-z0-9]{2
 // TCGdex liefert eine Basisadresse für mehrere Größen, andere Quellen die fertige Adresse eines Bilds.
 export const pictureUrl = (url, size = 'low') => url.startsWith('scryfall:') ? `https://cards.scryfall.io/${size === 'low' ? 'grid' : 'display'}/front/${url[9]}/${url[10]}/${url.slice(9)}.webp`
   : /\.(webp|jpe?g|png|avif)(\?|$)/.test(url) ? url : `${url}/${size}.webp`;
+
+// Yu-Gi-Oh!-Karten, deren Motiv über den Rahmen hinausreicht, haben ein eigenes Bild. Dieselben Drucke stehen in tools/data/overframe.json:
+// unter own gibt es Ultra Rare mit und ohne Rahmen, unter ultra ist nur Secret Rare gerahmt, unter only keine Ausführung.
+const run = (set, a, b) => Array.from({ length: b - a + 1 }, (_, i) => `ygo:${set}-${String(a + i).padStart(3, '0')}`);
+const OVERFRAME = {
+  own: new Set([...run('mamo', 1, 18), ...run('mams', 1, 18), 'ygo:cori-081', 'ygo:betb-036', 'ygo:betb-044', 'ygo:betb-081']),
+  ultra: new Set(['ygo:cori-022', ...run('cori', 27, 29), 'ygo:betb-027', 'ygo:betb-028']),
+  only: new Set([...run('ra05', 141, 150), ...run('blgg', 137, 146), 'ygo:mamo-019', 'ygo:mamo-020', ...run('mams', 120, 125)]),
+};
+// Die Ausführung, die der Scanner bei einem Overframe vorschlägt.
+export const overframeKey = id => OVERFRAME.own.has(id) ? 'overframe-ultra-rare' : 'ultra-rare';
+// Das Bild einer Karte in ihrer Ausführung.
+export function artOf(c) {
+  const id = c.card_id, v = c.variant_key, free = OVERFRAME.only.has(id) || ['starlight-rare', 'grand-master-rare', overframeKey(id)].includes(v) && (OVERFRAME.own.has(id) || OVERFRAME.ultra.has(id));
+  return free ? `ygo:of-${id.slice(4)}` : c.image_url;
+}

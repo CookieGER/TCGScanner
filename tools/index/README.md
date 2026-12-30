@@ -38,5 +38,6 @@ Magic hat ein eigenes Verzeichnis in `docs/data/magic`. Mit leeren Arbeitsordner
 Yu-Gi-Oh! hat ein eigenes Verzeichnis in `docs/data/yugioh`. Mit leeren Arbeitsordnern:
 
 1. `python3 ygo.py load` lädt rund 2 GB Bilder, höchstens zehn je Sekunde.
+   Die Overframes aus `tools/data/overframe.json` kommen von Yugipedia, höchstens eins je Sekunde.
 2. `ART=.1,.17,.8,.55 node index.mjs`
 3. `python3 ygo.py build`, danach bei `yugioh` in `docs/scanner.js` die Nummer der Daten hochzählen.

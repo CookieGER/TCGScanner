@@ -5,14 +5,17 @@ Die Seltenheiten desselben Drucks sind seine Ausführungen, denn Cardmarket füh
 (ultra-rare) übersetzt die App in spiele.js.
 """
 import collections
+import hashlib
+import json
 import math
 import re
+from pathlib import Path
 
 PREFIX = 'ygo:'
 # Die Reihenfolge entscheidet, welches Produkt zu welcher Seltenheit gehört (siehe products_of).
 RARITIES = ['Common', 'Short Print', 'Super Short Print', 'Normal Parallel Rare', 'Duel Terminal Normal Parallel Rare', 'Rare',
             'Duel Terminal Rare Parallel Rare', 'Starfoil Rare', 'Mosaic Rare', 'Shatterfoil Rare', 'Super Rare', 'Super Parallel Rare',
-            'Duel Terminal Super Parallel Rare', 'Ultra Rare', 'Ultra Parallel Rare', 'Duel Terminal Ultra Parallel Rare', 'Gold Rare',
+            'Duel Terminal Super Parallel Rare', 'Ultra Rare', 'Overframe Ultra Rare', 'Ultra Parallel Rare', 'Duel Terminal Ultra Parallel Rare', 'Gold Rare',
             'Premium Gold Rare', 'Platinum Rare', "Ultra Rare (Pharaoh's Rare)", 'Secret Rare', 'Gold Secret Rare', 'Extra Secret Rare', 'Ultra Secret Rare',
             'Ultimate Rare', "Collector's Rare", 'Prismatic Secret Rare', 'Platinum Secret Rare', 'Quarter Century Secret Rare',
             'Ghost/Gold Rare', 'Ghost Rare', 'Starlight Rare', 'Grand Master Rare', '10000 Secret Rare']
@@ -22,6 +25,10 @@ CODE = re.compile(r'^([A-Z0-9]+)-(EN|E|)((?!PT)[A-Z]*\d+[A-Z]*)$')   # ohne port
 KINDS = [('Skill', 'skill', 'Fähigkeit'), ('Token', 'token', 'Spielmarke'), ('Spell', 'spell', 'Zauber'), ('Trap', 'trap', 'Falle')]
 EXTRA = ('fusion', 'synchro', 'xyz', 'link')
 ATTRIBUTES = {'DARK': 'Finsternis', 'LIGHT': 'Licht', 'EARTH': 'Erde', 'WATER': 'Wasser', 'FIRE': 'Feuer', 'WIND': 'Wind', 'DIVINE': 'Göttlich'}
+# Overframes: Das Motiv reicht über den Rahmen hinaus. Drucke unter „extra“ gibt es als Ultra Rare mit und ohne Rahmen, YGOPRODeck
+# trennt das nicht. Unter „ultra“ sind Ultra und Starlight Rare Overframes, unter „only“ alle Ausführungen. Dazu das Bild bei Yugipedia.
+OVERFRAMES = json.loads((Path(__file__).parent / 'overframe.json').read_text())
+OVERFRAME_PICTURES = {f'of-{code}': name for group in OVERFRAMES.values() for code, name in group.items()}
 LIMITS = {'Forbidden': 0, 'Banned': 0, 'Limited': 1, 'Semi-Limited': 2}
 
 
@@ -33,6 +40,26 @@ def key(name):
 def rarity_of(name):
     """Rang und Schreibweise. In dem Feld stehen gelegentlich Notizen wie „New artwork“, die keine Seltenheit sind."""
     return RANK.get((name or '').strip().lower())
+
+
+def overframe_url(picture):
+    name = OVERFRAME_PICTURES[picture]
+    h = hashlib.md5(name.encode()).hexdigest()
+    return f'https://img.yugipedia.com/{h[0]}/{h[:2]}/{name}'
+
+
+def with_overframes(cards):
+    out = []
+    for c in cards:
+        sets, known = c.get('card_sets') or [], set()
+        for s in list(sets):
+            m = CODE.match(s['set_code'])
+            code = m and f'{m[1]}-{m[3]}'.lower()
+            if code in OVERFRAMES['extra'] and code not in known:
+                known.add(code)
+                sets = [*sets, {**s, 'set_rarity': 'Overframe Ultra Rare'}]
+        out.append({**c, 'card_sets': sets} if known else c)
+    return out
 
 
 def products_of(cards, products, guide):
@@ -112,6 +139,7 @@ def german_names(cards, german, others):
 
 def rows(cards, names_de, set_list, products, guide):
     """Liefert sets, set_texts, cards, card_texts, card_variants und card_rules."""
+    cards = with_overframes(cards)
     pairs = products_of(cards, products, guide)
     dates = {s['set_name']: s.get('tcg_date') for s in set_list}
     prints, titles, by_id = {}, collections.defaultdict(collections.Counter), {}
@@ -137,7 +165,11 @@ def rows(cards, names_de, set_list, products, guide):
             editions = {}
             for _, s in found[cid]:
                 rank = rarity_of(s['set_rarity'])
-                product = pairs.get((s['set_name'], key(c['name']), rank[1])) if rank else None
+                label = rank[1] if rank else None
+                # Hier nennt Cardmarket die gewöhnliche Secret Rare vor dem Overframe in Ultra Rare.
+                if f'{code}-{number}'.lower() in OVERFRAMES['ultra']:
+                    label = {'Secret Rare': 'Ultra Rare', 'Ultra Rare': 'Secret Rare'}.get(label, label)
+                product = pairs.get((s['set_name'], key(c['name']), label)) if rank else None
                 old = editions.get(rank)
                 # Steht ein Druck in mehreren Listen (etwa Special Edition), zählt der Preis des Hauptsets.
                 if old is None or product and (not old[1] or titles[code][s['set_name']] > titles[code][old[0]]):

@@ -221,7 +221,8 @@ export async function resolveCard(scanner, src, c, lang, picture) {
     const scores = image.map((s, i) => s + (matched ? rowScore(scanner.cards[i]) : 0)); return scanner.rank(scores, names, numbers).map(r => ({ ...r, lang: l, match: rowScore(r.card) }));
   };
   const readAll = async l => { scanner.setLang(l); if (l !== 'ja' && !read) read = await scanner.readName(card); numbers[l] = await scanner.readNumber(card, digits); };
-  const twins = list => list.filter(r => r.card.id !== list[0].card.id && r.match > list[0].match - 0.05 && !r.number).length > 0;
+  const alike = (a, b) => a.card.id === b.card.id && a.card.o === b.card.o;
+  const twins = list => list.filter(r => !alike(r, list[0]) && r.match > list[0].match - 0.05 && !r.number).length > 0;
   // Sitzt genau eine Karte auf dem Bild, reicht der Name, um Deutsch und Englisch zu unterscheiden. Das spart Zeit.
   const plain = matched ? rankIn(lang, []) : null;
   try { if (plain && plain[0].match >= MATCH && !twins(plain)) { numbers[lang] = []; if (lang !== 'ja') read = await scanner.readName(card); } else await readAll(lang); } catch (e) { console.warn('Texterkennung', e); numbers[lang] = []; }
@@ -285,6 +286,9 @@ export async function resolveCard(scanner, src, c, lang, picture) {
     top.sure = !doubt && top.match >= MATCH && (top.number || !twins(results));
   // Nachdrucke teilen sich bei Magic das Motiv, dort muss zusätzlich feststehen, welcher Druck es ist.
   } else top.sure = top.name >= 0.8 && (top.number || top.match > 0.5 && !(scanner.game.codes && twins(results)));
+  // Mit und ohne Rahmen tragen beide dieselbe Nummer, da entscheidet nur das Bild.
+  const framed = results.find(r => r.card.id === top.card.id && r.card.o !== top.card.o);
+  if (framed && (matched ? framed.match > top.match - 0.05 : framed.score > top.score - 0.1)) top.sure = false;
   // Ohne Vergleichsbilder muss das Bildmodell klar für eine Karte sprechen. Nachdrucke mit gleichem Motiv liegen gleichauf und bleiben offen.
   if (!scanner.game.compare && !top.sure) {
     const ahead = top.score - Math.max(-1, ...results.slice(1).map(r => r.score));

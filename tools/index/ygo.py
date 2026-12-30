@@ -41,6 +41,16 @@ def load():
     for card_id, set_id, number, *_ in sorted(prints, key=lambda p: dates[p[1]], reverse=True):
         n = names[card_id]
         out.append([set_id[4:], number, n['en'], n.get('de'), rows.setdefault(n['image'], len(rows)), int(n['image']), int('de' in n)])
+    # Overframes sind eigene Einträge mit eigenem Bild. Gibt es einen Druck nur so, ersetzen sie den gewöhnlichen.
+    where, more = {f'{c[0]}-{c[1].lower()}': n for n, c in enumerate(out)}, {}
+    for group, codes in ygo_data.OVERFRAMES.items():
+        for code in codes:
+            entry = [*out[where[code]][:4], rows.setdefault(f'of-{code}', len(rows)), f'of-{code}', 1]
+            if group == 'only':
+                out[where[code]] = entry
+            else:
+                more[where[code]] = entry
+    out = [e for n, c in enumerate(out) for e in ([c, more[n]] if n in more else [c])]
     json.dump({'cards': out, 'sets': {s[4:]: [t, None] for s, t in titles.items()}}, open(SOURCE, 'w'))
     json.dump(list(rows), open('/tmp/data/manifest.json', 'w'))
     from PIL import Image
@@ -49,10 +59,10 @@ def load():
     def fetch(job):
         n, number = job
         with pace:
-            turn[0] = max(turn[0] + .1, time.monotonic())
+            turn[0] = max(turn[0] + (.1 if number.isdigit() else 1.1), time.monotonic())
             wait = turn[0] - time.monotonic()
         time.sleep(wait)
-        req = urllib.request.Request(f'{sync.YGO_PICTURES}/{number}.jpg', headers={'User-Agent': 'tcg-catalog-sync'})
+        req = urllib.request.Request(f'{sync.YGO_PICTURES}/{number}.jpg' if number.isdigit() else ygo_data.overframe_url(number), headers={'User-Agent': 'tcg-catalog-sync'})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 image = Image.open(io.BytesIO(r.read())).convert('RGB')
