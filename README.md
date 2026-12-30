@@ -146,6 +146,16 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 - Lorcana: mindestens 60 Karten, höchstens zwei Tintenfarben, höchstens vier gleiche. Ausnahmen stehen als Merkmal `max:N` an der Karte. Decklisten kommen im Format von Dreamborn.
 - Ein weiteres Spiel braucht einen Eintrag in `GAMES` (Deckgröße, Formate, Abschnitte, Prüfung) und eigene Zeilen in `card_rules`. Ein Side Deck bekommt es mit `side`.
 
+### Punktezähler
+
+`docs/sammlung/zaehler.js` zählt Punkte beim Spielen, zu öffnen unter „Decks“. `RULES` beschreibt je Spiel Startwert, Anzahl der Spieler, Schrittweiten und Ende.
+
+- Der Stand liegt nur im Speicher des Geräts (`punktestand`). Nach zwölf Stunden Pause beginnt ein neues Spiel mit denselben Einstellungen.
+- Schnelles Tippen gilt als eine Änderung und geht mit einem Schritt zurück. Auch ein versehentlich gestartetes neues Spiel lässt sich zurücknehmen.
+- Das Ende wird nur angezeigt, weiterzählen geht immer, weil einzelne Karten die Regeln ändern.
+- Commander-Schaden zieht zugleich Lebenspunkte ab. Es gibt ihn nur bei 40 Lebenspunkten.
+- Der Bildschirm bleibt an, solange der Zähler offen ist (auf dem Home-Bildschirm ab iOS 18.4).
+
 ### Freunde und Tauschabgleich
 
 `docs/sammlung/freunde.js` enthält Anfragen, Freigabe, den Bestand der Freunde und den Tauschabgleich.

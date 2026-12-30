@@ -1,7 +1,7 @@
 // Freunde: Anfragen, Freigabe der eigenen Sammlung, Bestand der Freunde und Tauschabgleich.
 const $ = id => document.getElementById(id);
 const SLIM = 'id,friend_id,card_id,variant_key,lang,quantity,trade_quantity,finish,subtype,stamps,foil,size';
-import { portrait } from './profil.js?v=2';
+import { portrait } from './profil.js?v=3';
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
@@ -44,9 +44,11 @@ export function initFriends(app) {
 
   // --- Marken an Karten und Zeile im Kartenfenster ---
   const who = c => sharing().filter(p => p.have.has(key(c)));
-  function mark(node, c) {
-    node.querySelector('.friend')?.remove(); const has = who(c); if (!has.length) return;
-    node.append(el('span', 'friend', has.map(p => `${p.name}: ${p.have.get(key(c))}`).join(', ')));
+  // Mit part zählen nur die Exemplare, die zu dieser Kachel gehören (Overframe oder gerahmt).
+  function mark(node, c, part) {
+    const n = p => part ? p.items.filter(part).reduce((s, i) => s + i.quantity, 0) : p.have.get(key(c));
+    node.querySelector('.friend')?.remove(); const has = who(c).filter(n); if (!has.length) return;
+    node.append(el('span', 'friend', has.map(p => `${p.name}: ${n(p)}`).join(', ')));
   }
   function describe(c) {
     return sharing().map(p => {
