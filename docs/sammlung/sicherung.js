@@ -97,9 +97,9 @@ export function initBackup(app) {
     delete $('load-go').dataset.armed; if (!$('load').open) $('load').showModal(); $('load').scrollTop = 0;
   }
   function drawGo() {
-    const { count, wishes, replace } = plan(); delete $('load-go').dataset.armed;
-    $('load-go').disabled = !count && !wishes && !replace;
-    $('load-go').textContent = replace ? `Durch diesen Stand ersetzen (${cards(count)})` : count ? `${cards(count)} importieren` : wishes ? `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} importieren` : 'Nichts zu importieren';
+    const { count, wishes, decks, replace } = plan(); delete $('load-go').dataset.armed;
+    $('load-go').disabled = !count && !wishes && !decks && !replace;
+    $('load-go').textContent = replace ? `Durch diesen Stand ersetzen (${cards(count)})` : count ? `${cards(count)} importieren` : wishes ? `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} importieren` : decks ? `${decks} ${decks === 1 ? 'Deck' : 'Decks'} importieren` : 'Nichts zu importieren';
   }
   const sum = list => list.reduce((n, i) => n + i.quantity, 0);
   const owned = () => new Set(app.items().map(i => `${i.card_id} ${i.lang} ${i.variant_key}`));
@@ -107,13 +107,13 @@ export function initBackup(app) {
   function showBackup(data, title) {
     table = null; preview('Wiederherstellen');
     const items = data.items || [], filled = app.items().length > 0;
-    $('load-summary').textContent = `${title}: ${cards(sum(items))}, ${(data.folders || []).length} Ordner, Wunschliste mit ${cards((data.wishes || []).length)}.`;
+    $('load-summary').textContent = `${title}: ${cards(sum(items))}, ${(data.folders || []).length} Ordner, ${data.decks ? `${data.decks.length} ${data.decks.length === 1 ? 'Deck' : 'Decks'}, ` : ''}Wunschliste mit ${cards((data.wishes || []).length)}.`;
     $('load-options').hidden = !filled;
     options([['load-mode', filled]]); $('load-mode').value = 'replace';
     plan = () => {
       if (!filled || $('load-mode').value === 'replace') return { data, replace: filled, count: sum(items) };
       const have = owned(), fresh = items.filter(i => !have.has(`${i.card_id} ${i.lang || 'de'} ${i.variant_key}`));
-      return { data: { ...data, items: fresh }, replace: false, count: sum(fresh), wishes: (data.wishes || []).length };
+      return { data: { ...data, items: fresh }, replace: false, count: sum(fresh), wishes: (data.wishes || []).length, decks: (data.decks || []).length };
     };
     drawGo();
   }

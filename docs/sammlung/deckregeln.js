@@ -1,0 +1,71 @@
+// Deckregeln je Spiel. Ein weiteres Spiel braucht hier einen Eintrag und in card_rules seine Angaben
+// (Regelname, Art, Merkmale, Formate), sonst ändert sich für Decks nichts.
+//
+// Karten: { quantity, rule_name, kind, traits, formats, zone, play_key }. problems() liefert Verstöße als
+// { text, hits(karte) }, dabei bekommt name(karte) den Namen, den die App anzeigt.
+const count = list => list.reduce((n, c) => n + c.quantity, 0);
+
+// Wie oft jeder Regelname vorkommt, unabhängig von Druck und Sprache
+function byName(cards) {
+  const names = new Map();
+  for (const c of cards) if (c.rule_name) names.set(c.rule_name, [...(names.get(c.rule_name) || []), c]);
+  return [...names.values()];
+}
+
+const pokemon = {
+  name: 'Pokémon', size: 60,
+  formats: { standard: 'Standard', expanded: 'Erweitert', free: 'Ohne Format' },
+  sections: { pokemon: 'Pokémon', trainer: 'Trainer', energy: 'Energie' },
+  unlimited: c => c.traits?.includes('basic_energy') || false,
+  allowed: (c, format) => format === 'free' || !c.formats || c.formats.includes(format),
+  problems(cards, format, name) {
+    const found = [], has = t => c => c.traits?.includes(t) || false, add = (text, hits = () => false) => found.push({ text, hits });
+    const banned = cards.filter(c => !this.allowed(c, format));
+    if (banned.length) add(`Im Format ${this.formats[format]} nicht erlaubt: ${[...new Set(banned.map(name))].join(', ')}`, c => banned.includes(c));
+    for (const same of byName(cards)) {
+      const most = has('prism')(same[0]) ? 1 : 4;
+      if (!this.unlimited(same[0]) && count(same) > most) add(`${name(same[0])}: höchstens ${most} erlaubt, im Deck sind ${count(same)}`, c => same.includes(c));
+    }
+    for (const [trait, text] of [['ace_spec', 'ASS-KLASSE-Karte'], ['radiant', 'Strahlendes Pokémon'], ['star', 'Pokémon ☆']]) {
+      if (count(cards.filter(has(trait))) > 1) add(`Nur eine Karte dieser Art je Deck: ${text}`, has(trait));
+    }
+    if (cards.length && !cards.some(has('basic')) && cards.every(c => c.kind)) add('Es fehlt mindestens ein Basis-Pokémon.');
+    return found;
+  },
+};
+
+export const GAMES = { pokemon };
+export const gameOf = deck => GAMES[deck.game_id] || pokemon;
+
+// Verteilt den Bestand auf die Zeilen des Decks: have je Zeile. Alle Drucke derselben Spielkarte zählen,
+// und kein Exemplar zählt doppelt, wenn das Deck zwei Drucke derselben Karte enthält.
+export function compare(cards, ownedOf) {
+  const left = new Map(), key = c => c.play_key || `${c.card_id} ${c.lang}`;
+  for (const c of cards) if (!left.has(key(c))) left.set(key(c), (c.prints || [c.card_id]).reduce((n, id) => n + ownedOf(id), 0));
+  return cards.map(c => {
+    const owned = left.get(key(c)), have = Math.min(owned, c.quantity); left.set(key(c), owned - have);
+    return { ...c, have, missing: c.quantity - have };
+  });
+}
+
+// --- Decklisten als Text, wie sie Pokémon TCG Live und Limitless ausgeben ---
+
+const ENERGY = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy' };
+export function parseList(text) {
+  const lines = [], bad = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^[\s*•-]+/, '').trim(), m = /^(\d{1,3})\s*[x×]?\s+(.+)$/i.exec(line);
+    // Überschriften wie „Pokémon: 12“ und „Total Cards: 60“ beginnen nicht mit einer Anzahl.
+    if (!m) { if (line && !/^[^:]{2,40}:\s*\d*$/.test(line) && !/^(pok[eé]mon|trainer|energ(y|ie))\b/i.test(line)) bad.push(line); continue; }
+    const quantity = Number(m[1]), rest = m[2].replace(/\s+PH$/, '').replace(/\{([GRWLPFDMY])\}/g, (_, l) => ENERGY[l]);
+    if (!quantity || quantity > 250) { bad.push(line); continue; }
+    const card = /^(.+?)\s+\(?([A-Za-z][A-Za-z0-9.-]{1,8}|\d+[A-Za-z][A-Za-z0-9]*)\)?\s+#?([A-Za-z]{0,5}\d{1,4}[a-z]?)(?:\/\d+)?$/.exec(rest);
+    lines.push(card ? { quantity, name: card[1], set: card[2].toUpperCase(), number: card[3], line } : { quantity, name: rest, line });
+  }
+  return { lines, bad };
+}
+export function writeList(deck, cards) {
+  const game = gameOf(deck), english = c => c.lang === 'de' ? c.other_names?.[0] || c.name : c.name;
+  const parts = Object.entries(game.sections).map(([kind, title]) => [kind === 'energy' ? 'Energy' : title, cards.filter(c => (c.kind || 'pokemon') === kind)]).filter(([, l]) => l.length);
+  return parts.map(([title, list]) => `${title}: ${count(list)}\n${list.map(c => `${c.quantity} ${english(c)} ${c.abbreviation || c.set_name || c.set_id} ${c.number.replace(/^0+(?=\d)/, '')}`).join('\n')}`).join('\n\n') + `\n\nTotal Cards: ${count(cards)}`;
+}

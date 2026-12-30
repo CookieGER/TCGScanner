@@ -45,6 +45,13 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
           PGSSLMODE: require
+      - name: Deckregeln
+        if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
+        run: /tmp/venv/bin/python tools/data/sync.py rules
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
       # Preise eines Tages lassen sich nicht nachholen, daher auch nach einem Katalogfehler.
       - name: Preise
         if: ${{ !cancelled() && steps.schema.outcome == 'success' }}

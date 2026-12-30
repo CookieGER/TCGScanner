@@ -2,6 +2,7 @@
 
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
+  python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
@@ -10,6 +11,7 @@ Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort i
 """
 import base64
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -39,10 +41,11 @@ REFRESH_PER_RUN = 2500   # bei täglichem Lauf ist jede Karte nach etwa zwei Woc
 KEEP_DAILY_DAYS = 90     # danach ein Wert pro Woche, außer für Karten in einer Sammlung
 
 
-def get_json(url, tries=5):
+def get_json(url, tries=5, body=None):
     for attempt in range(tries):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'tcg-catalog-sync'})
+            req = urllib.request.Request(url, headers={'User-Agent': 'tcg-catalog-sync', 'Content-Type': 'application/json'},
+                                         data=json.dumps(body).encode() if body else None)
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r)
         except (OSError, ValueError) as e:
@@ -404,6 +407,102 @@ def store_cards(conn, cards, english, products, names):
                 'cardmarket_product_id', 'price_column', 'single_finish'], variants)
 
 
+# --- Deckregeln --------------------------------------------------------------
+
+# In einer Abfrage lassen sich tausend Karten holen, daher werden die Angaben jeden Tag vollständig erneuert.
+# Die Seltenheit fehlt bei vielen japanischen Karten und würde dann die ganze Antwort scheitern lassen.
+RULE_FIELDS = 'id name hp category stage evolveFrom energyType legal{standard expanded}'
+MOVES = 'attacks{name} abilities{name}'
+FORMATS = ('standard', 'expanded')
+BASIC_ENERGY = re.compile(r'(?:Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy')
+JA_BASIC_ENERGY = re.compile(r'(?:基本)?(草|炎|水|雷|超|闘|悪|鋼|フェアリー)エネルギー')
+# Die ASS-KLASSE-Karten der Schwarz-&-Weiß-Zeit haben bei TCGdex keine eigene Seltenheit.
+OLD_ACE_SPECS = {'Computer Search', 'Crystal Edge', 'Crystal Wall', 'Dowsing Machine', 'G Booster', 'G Scope', 'Gold Potion',
+                 'Life Dew', 'Master Ball', 'Rock Guard', 'Scoop Up Cyclone', 'Scramble Switch', 'Victory Piece'}
+
+
+def rule_page(lang, page, size, moves=True):
+    query = (f'{{cards(filters:{{name:""}},pagination:{{page:{page},itemsPerPage:{size}}}) @locale(lang:"{lang}")'
+             f'{{{RULE_FIELDS} {MOVES if moves else ""}}}}}')
+    answer = get_json(API + '/graphql', body={'query': query})
+    if not answer.get('errors'):
+        return answer['data']['cards']
+    if 'Cannot return null' not in answer['errors'][0]['message'] or size == 1 and not moves:
+        raise RuntimeError(f"Deckregeln: {answer['errors'][0]['message']}")
+    if size == 1:
+        return rule_page(lang, page, 1, False)
+    # Eine einzelne Karte mit einer Lücke lässt die ganze Seite scheitern, daher in kleineren Teilen.
+    return [c for n in range(10) for c in rule_page(lang, (page - 1) * 10 + n + 1, size // 10, moves)]
+
+
+def rule_of(card, lang, ace_specs):
+    """(ID, Spielschlüssel, Regelname, Art, Merkmale, Formate) einer Karte.
+
+    Drucke mit gleichem Spielschlüssel sind im Spiel dieselbe Karte, auch mit anderem Bild. Bei Pokémon gehören
+    dazu KP, Attacken und Fähigkeiten, bei Trainer- und Energiekarten entscheidet der Name."""
+    prefix, name = (JA if lang == 'ja' else ''), card['name'].strip()
+    legal = {f for f in FORMATS if (card.get('legal') or {}).get(f)}
+    basic = BASIC_ENERGY.fullmatch(name) or JA_BASIC_ENERGY.fullmatch(name)
+    traits = []
+    if card['category'] == 'Energy' and basic and card.get('energyType') != 'Special':
+        kind, key, name, traits = 'energy', 'energy:' + basic[1].lower(), basic[1] + (' Energy' if lang == 'en' else 'エネルギー'), ['basic_energy']
+    elif card['category'] != 'Pokemon':
+        kind = card['category'].lower()
+        if card['id'] in ace_specs or name in OLD_ACE_SPECS and re.match(r'bw\d', card['id']):
+            traits.append('ace_spec')
+        # Manche ASS-KLASSE-Karte heißt wie eine ältere, gewöhnliche Karte.
+        key = f"{kind}:{'ace:' if traits else ''}{name}"
+    else:
+        kind = 'pokemon'
+        name = re.sub(r'\s*(δ|LV\.\s?X)', '', name).strip()   # zählen für die Vier-Karten-Regel nicht zum Namen
+        if card.get('stage') in ('Basic', 'Baby') or not card.get('stage') and not card.get('evolveFrom'):
+            traits.append('basic')
+        if name.startswith(('Radiant ', 'かがやく')):
+            traits.append('radiant')
+        if name.endswith(('★', '☆', ' Star')) and '◇' not in name:
+            traits.append('star')
+        moves = [sorted(re.sub(r'\W', '', m['name'] or '').lower() for m in card.get(k) or []) for k in ('attacks', 'abilities')]
+        key = f"pokemon:{card['name']}:{card.get('hp')}:{moves}" if any(moves) else f"pokemon:{card['id']}"
+    if '◇' in name:
+        traits.append('prism')
+    return prefix + card['id'], f"{prefix}{kind}:{hashlib.md5(key.encode()).hexdigest()}", prefix + name, kind, traits, legal
+
+
+def rules(conn):
+    ace_specs = {c['id'] for c in get_json(f"{API}/en/cards?rarity=eq:{urllib.parse.quote('ACE SPEC Rare')}")} \
+        | {c['id'] for c in get_json(f"{API}/ja/cards?rarity=eq:{urllib.parse.quote('ACE SPEC Rare')}")}
+    rows = []
+    with ThreadPoolExecutor(8) as pool:
+        for lang in ('en', 'ja'):
+            total = len(get_json(f'{API}/{lang}/cards'))
+            pages = pool.map(lambda p: rule_page(lang, p, 1000), range(1, total // 1000 + 2))
+            part = {c['id']: c for page in pages for c in page}
+            if len(part) < total * 0.98:
+                sys.exit(f'Deckregeln unvollständig ({lang}: {len(part)} von {total}), Abbruch.')
+            rows += [rule_of(c, lang, ace_specs) for c in part.values()]
+    # Ist ein Druck erlaubt, sind es auch ältere Drucke derselben Karte.
+    formats = {}
+    for _, key, _, _, _, legal in rows:
+        formats.setdefault(key, set()).update(legal)
+    if sum('standard' in f for f in formats.values()) < 500:
+        sys.exit('Deckregeln ohne spielbare Karten, Abbruch.')
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute('create temp table neu (card_id text primary key, play_key text, rule_name text, kind text, traits text[], formats text[]) on commit drop')
+        with cur.copy('copy neu from stdin') as copy:
+            for card_id, key, name, kind, traits, _ in rows:
+                copy.write_row([card_id, key, name, kind, traits, sorted(formats[key])])
+        cur.execute('''
+            insert into public.card_rules as r (card_id, play_key, rule_name, kind, traits, formats)
+            select n.* from neu n join public.cards c on c.id = n.card_id
+            on conflict (card_id) do update set play_key = excluded.play_key, rule_name = excluded.rule_name,
+              kind = excluded.kind, traits = excluded.traits, formats = excluded.formats
+            where (r.play_key, r.rule_name, r.kind, r.traits, r.formats) is distinct from
+              (excluded.play_key, excluded.rule_name, excluded.kind, excluded.traits, excluded.formats)''')
+        changed = cur.rowcount
+    without = conn.execute('select count(*) from public.cards c where not exists (select 1 from public.card_rules r where r.card_id = c.id)').fetchone()[0]
+    print(f"Deckregeln: {changed} geändert, {without} Karten ohne Angaben")
+
+
 # --- Preise -----------------------------------------------------------------
 
 FIELDS = ['trend', 'low', 'avg1', 'avg7', 'avg30',
@@ -586,7 +685,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'migrate': migrate, 'catalog': catalog, 'rules': rules, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

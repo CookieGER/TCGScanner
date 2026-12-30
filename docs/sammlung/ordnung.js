@@ -1,12 +1,12 @@
 // Ordnung in der Sammlung: Ordner, Wunschliste, Tauschliste und Mehrfachauswahl.
 const $ = id => document.getElementById(id);
-const FIXED = ['all', 'folders', 'wish', 'trade'];
+const FIXED = ['all', 'folders', 'wish', 'trade', 'decks'];
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
 // app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items()
 export function initOrder(app) {
   const { el, check, message, money } = app;
-  // scope: all, folders (Übersicht der Ordner), wish, trade oder die ID des offenen Ordners
+  // scope: all, folders (Übersicht der Ordner), wish, trade, decks (decks.js) oder die ID des offenen Ordners
   let folders = [], wishes = [], ready = false, scope = 'all', picking = false, picked = new Set();
   const folder = () => folders.find(f => f.id === scope);
 
@@ -47,7 +47,7 @@ export function initOrder(app) {
 
   // --- Auswahl der Ansicht ---
   const source = () => scope === 'wish' ? wishes : scope === 'trade' ? app.items().filter(i => i.trade_quantity)
-    : scope === 'folders' ? [] : scope === 'all' ? app.items() : contents(folder());
+    : scope === 'folders' || scope === 'decks' ? [] : scope === 'all' ? app.items() : contents(folder());
   const units = i => scope === 'trade' ? i.trade_quantity : i.quantity;
 
   // --- Automatische Ordner: Regeln statt fester Karten, Preise in Cent ---
@@ -76,7 +76,7 @@ export function initOrder(app) {
     $('folders').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
-    $('scope-empty').hidden = scope === 'all' || scope === 'folders' || !!source().length;
+    $('scope-empty').hidden = ['all', 'folders', 'decks'].includes(scope) || !!source().length;
     $('scope-empty').textContent = scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
       : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe unter „Karten“ auf „Auswählen“, um zum Beispiel alle doppelten Karten vorzumerken.'
         : here?.rules ? 'Noch keine Karte passt zu den Regeln. Sobald eine dazukommt, erscheint sie hier von selbst.'
