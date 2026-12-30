@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main id="login" hidden>
@@ -32,6 +32,10 @@
       <div><h1 id="worth">–</h1><p id="worth-note" class="quiet"></p></div>
       <button id="account" class="plain">Konto</button>
     </header>
+    <section id="trend" aria-label="Preisentwicklung">
+      <div id="trend-chart" class="trend" hidden></div>
+      <div id="trend-actions"><button id="movers-open" class="plain" hidden>Größte Veränderungen</button><button id="trend-toggle" class="plain" aria-controls="trend-chart" hidden></button></div>
+    </section>
     <div id="scopes" role="group" aria-label="Ansicht" hidden></div>
     <div id="tools">
       <input id="filter" type="search" placeholder="In der Sammlung suchen" aria-label="In der Sammlung suchen" autocomplete="off">
@@ -126,6 +130,7 @@
     <div id="card-head"><div id="card-image"></div>
       <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
     </div>
+    <div id="card-trend" class="trend" hidden></div>
     <fieldset id="variants"><legend>Ausführung</legend><div></div></fieldset>
     <div class="pair">
       <div><span id="qty-label">Anzahl</span><div class="stepper" role="group" aria-labelledby="qty-label">
@@ -151,6 +156,13 @@
     <button id="remove" type="button" class="danger" hidden></button>
     <p class="quiet">Preise von Cardmarket. Sie fassen alle Sprachen und Zustände zusammen.</p>
   </form>
+</dialog>
+
+<dialog id="movers" aria-labelledby="movers-title">
+  <header class="top"><h2 id="movers-title">Größte Veränderungen</h2><button type="button" class="plain" data-close>Schließen</button></header>
+  <p id="movers-paid"></p>
+  <p id="movers-since" class="quiet"></p>
+  <div id="movers-list"></div>
 </dialog>
 
 <dialog id="wish" aria-labelledby="wish-title">
@@ -238,6 +250,6 @@
 
 <p id="toast" role="status"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

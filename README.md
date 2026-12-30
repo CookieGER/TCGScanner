@@ -9,6 +9,13 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen deutsche P
 - Konten legt man in Supabase unter Authentication an. „Allow new users to sign up“ muss ausgeschaltet sein.
 - Der Wert einer Karte ist der Cardmarket-Trend. Weicht er mehr als das Zehnfache vom 30-Tage-Schnitt ab, zählt der Schnitt.
 
+### Preisentwicklung
+
+`docs/sammlung/verlauf.js` zeichnet die Kurven für die ganze Sammlung und für jede Karte und listet die größten Veränderungen auf. Tagespreise gibt es ab dem 30.12.2026, frühere bietet Cardmarket nicht an.
+
+- Die Sammlungskurve bewertet die heutigen Karten mit den Preisen von damals. Eine neu eingetragene Karte lässt sie also nicht springen.
+- Auch im Verlauf gilt der bereinigte Preis. `sync.py` speichert ihn beim Abruf in `price_history.price` und `price_foil`.
+
 ### Ordnung
 
 `docs/sammlung/ordnung.js` enthält Ordner, Wunschliste, Tauschliste und die Mehrfachauswahl.
