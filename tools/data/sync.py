@@ -28,9 +28,9 @@ import psycopg.rows
 
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
 ASSETS = 'https://assets.tcgdex.net'
-PRICE_FILE = os.environ.get(
-    'PRICE_FILE_URL',
-    'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json')
+PRICE_FILES = os.environ.get('PRICE_FILE_URL', 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_{}.json')
+# Nummer bei Cardmarket und wie viele Produkte die Datei mindestens haben muss.
+PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500)}
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
     'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json')
@@ -515,11 +515,25 @@ def cents(v):
 
 
 def prices(conn):
-    guide = get_json(PRICE_FILE)
-    source_time = dt.datetime.strptime(guide['createdAt'], '%Y-%m-%dT%H:%M:%S%z')
-    day = source_time.date()
-    if len(guide['priceGuides']) < 50000:
-        sys.exit(f"Preisdatei wirkt unvollständig ({len(guide['priceGuides'])} Produkte), Abbruch.")
+    # Produktnummern sind bei Cardmarket über alle Spiele hinweg eindeutig, die Dateien lassen sich zusammenlegen.
+    # Ohne Pokémon bricht der Lauf ab. Fehlt ein anderes Spiel, kommen dessen Preise am nächsten Tag.
+    entries, day = [], None
+    for game, (number, least) in PRICE_GAMES.items():
+        try:
+            guide = get_json(PRICE_FILES.format(number))
+            created = dt.datetime.strptime(guide['createdAt'], '%Y-%m-%dT%H:%M:%S%z')
+            if len(guide['priceGuides']) < least:
+                raise RuntimeError(f"Preisdatei wirkt unvollständig ({len(guide['priceGuides'])} Produkte)")
+            if day and created.date() != day:
+                raise RuntimeError(f'Preisdatei ist vom {created.date()} statt vom {day}')
+        except (RuntimeError, KeyError, ValueError) as e:
+            if game == 'pokemon':
+                sys.exit(f'{e}, Abbruch.')
+            print(f'::warning::Preise für {game} fehlen heute: {e}')
+            continue
+        if game == 'pokemon':
+            source_time, day = created, created.date()
+        entries += guide['priceGuides']
     if dt.datetime.now(dt.timezone.utc) - source_time > dt.timedelta(days=4):
         sys.exit(f'Preisdatei ist veraltet (Stand {day}), Abbruch.')
     latest = conn.execute('select max(day) from public.price_imports').fetchone()[0]
@@ -534,13 +548,13 @@ def prices(conn):
         cur.execute(f"create temp table neu (product_id int primary key, {', '.join(c + ' int' for c in COLUMNS)}) on commit drop")
         found = 0
         with cur.copy(f"copy neu (product_id, {', '.join(COLUMNS)}) from stdin") as copy:
-            for p in guide['priceGuides']:
+            for p in entries:
                 if p['idProduct'] in wanted:
-                    copy.write_row([p['idProduct'], *(cents(p.get(f)) for f in FIELDS)])
+                    copy.write_row([p['idProduct'], *(cents(p.get(f, p.get(f.replace('-holo', '-foil')))) for f in FIELDS)])
                     found += 1
         # Verglichen wird mit dem letzten Stand vor diesem Tag. So bleibt ein zweiter
         # Lauf am selben Tag folgenlos.
-        cur.execute('delete from public.price_history where day = %s', [day])
+        cur.execute('delete from public.price_history where day = %s and product_id in (select product_id from neu)', [day])
         cur.execute('''
             insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil, price, price_foil)
             select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil

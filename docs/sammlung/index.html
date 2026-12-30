@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <main id="login" hidden>
@@ -198,6 +198,7 @@
       <button type="button" class="chip" data-show="double">Doppelte</button><button type="button" class="chip" data-show="loose">Ohne Ordner</button><button type="button" class="chip" data-show="unpriced">Ohne Preis</button></div></fieldset>
     <label>Set<select id="set-filter"></select></label>
     <label>Seltenheit<select id="rarity-filter"></select></label>
+    <label id="game-filter-row">Spiel<select id="game-filter"></select></label>
     <label id="lang-filter-row">Sprache<select id="lang-filter"></select></label>
     <button id="filters-folder" type="button" hidden>Als automatischen Ordner speichern</button>
     <div class="bar"><button id="filters-done" type="button" class="primary" data-close></button></div>
@@ -237,6 +238,7 @@
       <div class="pair"><label>Preis ab (€)<input id="rule-min" type="text" inputmode="decimal" placeholder="egal"></label><label>Preis bis (€)<input id="rule-max" type="text" inputmode="decimal" placeholder="egal"></label></div>
       <label>Set<select id="rule-set"></select></label>
       <div class="pair"><label>Seltenheit<select id="rule-rarity"></select></label><label>Ausführung<select id="rule-finish"></select></label></div>
+      <label>Spiel<select id="rule-game"></select></label>
       <label>Sprache<select id="rule-lang"></select></label>
       <label class="variant"><input id="rule-double" type="checkbox"><span>Nur doppelte</span></label>
       <p id="folder-fits" role="status"></p>
@@ -276,9 +278,10 @@
   <form id="deck-form" class="stack">
     <header class="top"><h2 id="deck-edit-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
     <label>Name<input id="deck-name" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Glurak-Deck"></label>
+    <label id="deck-game-row">Spiel<select id="deck-game"></select></label>
     <label>Format<select id="deck-format"></select></label>
     <details id="deck-paste-box"><summary>Deckliste einfügen</summary>
-      <label>Kopierte Liste, z. B. aus Pokémon TCG Live oder Limitless<textarea id="deck-paste" rows="7" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="4 Charizard ex OBF 125"></textarea></label>
+      <label><span id="deck-paste-from"></span><textarea id="deck-paste" rows="7" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="4 Charizard ex OBF 125"></textarea></label>
     </details>
     <p class="error" id="deck-edit-error" role="alert"></p>
     <button id="deck-save" class="primary"></button>
@@ -454,6 +457,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>

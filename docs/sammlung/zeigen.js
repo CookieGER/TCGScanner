@@ -1,6 +1,7 @@
 // Öffentliche Ansicht einer Sammlung (zeigen.html#<Kennwort>), ohne Anmeldung und nur zum Ansehen.
 // Lädt die App absichtlich nicht mit: Die Seite kennt nur, was shared_collection herausgibt, auch wenn der Besucher selbst angemeldet ist.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
+import { pictureUrl } from './spiele.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -80,7 +81,7 @@ function draw() {
 function face(c, size) {
   const f = el('div', 'face'), fallback = () => f.replaceChildren(el('span', '', c.name), ...(translation(c) ? [el('span', '', translation(c))] : []));
   if (!c.image_url) fallback();
-  else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; i.src = `${c.image_url}/${size}.webp`; f.append(i); }
+  else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; i.src = pictureUrl(c.image_url, size); f.append(i); }
   return f;
 }
 function pocket(c) {

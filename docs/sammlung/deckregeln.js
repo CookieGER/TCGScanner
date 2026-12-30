@@ -13,7 +13,7 @@ function byName(cards) {
 }
 
 const pokemon = {
-  name: 'Pokémon', size: 60,
+  name: 'Pokémon', size: 60, listFrom: 'Pokémon TCG Live oder Limitless', example: '4 Charizard ex OBF 125',
   formats: { standard: 'Standard', expanded: 'Erweitert', free: 'Ohne Format' },
   sections: { pokemon: 'Pokémon', trainer: 'Trainer', energy: 'Energie' },
   unlimited: c => c.traits?.includes('basic_energy') || false,
@@ -34,7 +34,29 @@ const pokemon = {
   },
 };
 
-export const GAMES = { pokemon };
+// open: Die Deckgröße ist eine Mindestzahl.
+const lorcana = {
+  name: 'Lorcana', size: 60, open: true, listFrom: 'Dreamborn', example: '4 Elsa - Snow Queen',
+  formats: { core: 'Core Constructed', infinity: 'Infinity', free: 'Ohne Format' },
+  sections: { character: 'Charaktere', action: 'Aktionen', item: 'Gegenstände', location: 'Orte' },
+  unlimited: () => false,
+  allowed: pokemon.allowed,
+  problems(cards, format, name) {
+    const found = [], add = (text, hits = () => false) => found.push({ text, hits });
+    const banned = cards.filter(c => !this.allowed(c, format));
+    if (banned.length) add(`Im Format ${this.formats[format]} nicht erlaubt: ${[...new Set(banned.map(name))].join(', ')}`, c => banned.includes(c));
+    // Einzelne Karten nennen selbst eine andere Höchstzahl, in card_rules steht sie als max:99.
+    for (const same of byName(cards)) {
+      const own = same[0].traits?.find(t => t.startsWith('max:')), most = own ? Number(own.slice(4)) : 4;
+      if (count(same) > most) add(`${name(same[0])}: höchstens ${most} erlaubt, im Deck sind ${count(same)}`, c => same.includes(c));
+    }
+    const inks = new Set(cards.flatMap(c => (c.traits || []).filter(t => t.startsWith('ink:')).map(t => t.slice(4))));
+    if (inks.size > 2) add(`Höchstens zwei Tintenfarben je Deck, hier sind es ${inks.size}: ${[...inks].join(', ')}`);
+    return found;
+  },
+};
+
+export const GAMES = { pokemon, lorcana };
 export const gameOf = deck => GAMES[deck.game_id] || pokemon;
 
 // Verteilt den Bestand auf die Zeilen des Decks: have je Zeile. Alle Drucke derselben Spielkarte zählen,
@@ -65,7 +87,9 @@ export function parseList(text) {
   return { lines, bad };
 }
 export function writeList(deck, cards) {
-  const game = gameOf(deck), english = c => c.lang === 'de' ? c.other_names?.[0] || c.name : c.name;
+  const game = gameOf(deck);
+  if (deck.game_id === 'lorcana') return cards.map(c => `${c.quantity} ${c.lang === 'de' ? c.other_names?.[0] || c.name : c.name}`).join('\n');
+  const english = c => c.lang === 'de' ? c.other_names?.[0] || c.name : c.name;
   const parts = Object.entries(game.sections).map(([kind, title]) => [kind === 'energy' ? 'Energy' : title, cards.filter(c => (c.kind || 'pokemon') === kind)]).filter(([, l]) => l.length);
   return parts.map(([title, list]) => `${title}: ${count(list)}\n${list.map(c => `${c.quantity} ${english(c)} ${c.abbreviation || c.set_name || c.set_id} ${c.number.replace(/^0+(?=\d)/, '')}`).join('\n')}`).join('\n\n') + `\n\nTotal Cards: ${count(cards)}`;
 }

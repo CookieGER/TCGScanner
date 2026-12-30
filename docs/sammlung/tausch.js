@@ -124,16 +124,16 @@ export function initDeal(app) {
   $('deal-from').onclick = e => { const b = e.target.closest('[data-from]'); if (!b) return; catalog = b.dataset.from === 'all'; drawPick(); if (catalog) find(); };
   $('deal-query').oninput = () => { clearTimeout(timer); timer = setTimeout(() => catalog ? find() : drawPick(), catalog ? 250 : 120); };
   $('deal-query').onkeydown = e => { if (e.key === 'Enter') $('deal-query').blur(); };
-  $('deal-langs').addEventListener('click', e => { if (e.target.closest('[data-lang]')) find(); });
+  for (const g of [$('deal-langs'), $('deal-langs').previousElementSibling]) g.addEventListener('click', e => { if (e.target.closest('button')) find(); });
 
   async function find() {
     const q = $('deal-query').value.trim(), mine = ++hitRun;
     if (!q) { hits = []; drawPick(); return; }
     $('deal-note').textContent = 'Suche läuft …';
     try {
-      const list = check(await app.db.rpc('search_cards', { p_query: q, p_lang: app.language(), p_limit: 60, p_offset: 0 }));
+      const list = check(await app.db.rpc('search_cards', { p_query: q, p_lang: app.language(), ...app.gameArg(), p_limit: 60, p_offset: 0 }));
       if (mine !== hitRun) return; hits = list; drawPick();
-      if (!hits.length) $('deal-note').textContent = 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.';
+      if (!hits.length) $('deal-note').textContent = `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${app.example()}.`;
     } catch (e) { if (mine === hitRun) $('deal-note').textContent = app.message(e); }
   }
 
