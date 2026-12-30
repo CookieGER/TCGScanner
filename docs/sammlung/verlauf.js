@@ -23,9 +23,9 @@ function daily(days, values, from, to) {
   return out;
 }
 
-// tools: rpc(name, werte), el, money(cent), face(karte), openCard(karte, eintrag), variantName, numberOf, message(fehler), title(karte), foreign(karte)
-export function initTrend({ rpc, el, money, face, openCard, variantName, numberOf, message, title, foreign }) {
-  let range = 30, items = [], run = 0, cardRun = 0, cache = new Map(), current = null, shownCard = null;
+// tools: rpc(name, werte), el, money(cent), face(karte), openCard(karte, eintrag), variantName, numberOf, message(fehler), title(karte), foreign(karte), sealedRow(eintrag, vorher)
+export function initTrend({ rpc, el, money, face, openCard, variantName, numberOf, message, title, foreign, sealedRow }) {
+  let range = 30, items = [], run = 0, cardRun = 0, cache = new Map(), current = null, shownCard = null, productRun = 0, shownProduct = null;
 
   function change(from, to) {
     const d = to - from, e = el('span', 'change', d ? el('i', d > 0 ? 'up' : 'down', d > 0 ? '▲' : '▼') : '', `${d > 0 ? '+' : ''}${money(d)}${from && d ? ` (${percent.format(d / from)})` : ''}`);
@@ -99,9 +99,9 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
       },
     };
   }
-  const total = chart($('trend-chart'), 'Wert der Sammlung'), single = chart($('card-trend'), 'Preis der Karte');
+  const total = chart($('trend-chart'), 'Wert der Sammlung'), single = chart($('card-trend'), 'Preis der Karte'), sealed = chart($('sealed-trend'), 'Preis des Produkts');
   const since = last => range == null ? 0 : last - range * DAY;
-  function drawAll() { drawTotal(); drawCard(); }
+  function drawAll() { drawTotal(); drawCard(); drawProduct(); }
 
   // --- Ganze Sammlung ---
 
@@ -129,6 +129,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
 
   // Eine Karte als Zeile. Mit „from“ steht die Veränderung dabei, mit „n“ die Anzahl.
   function row({ i, from, n }) {
+    if (i.sealed) return sealedRow(i, from);
     const b = el('button', 'mover', face(i), el('span', 'name', `${n > 1 ? n + '× ' : ''}${title(i)}`), el('span', 'sub', `${numberOf(i)}${foreign(i)}, ${variantName(i)}`), el('span', 'price', money(i.price)), ...(from == null ? [] : [change(from, i.price)]));
     b.type = 'button'; b.onclick = () => openCard(i, i); return b;
   }
@@ -138,11 +139,11 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     const before = new Map(current?.item_ids.map((id, n) => [id, current.prices_before[n]]));
     // Gleiche Karten in verschiedenen Einträgen nur einmal zeigen.
     const seen = new Map();
-    for (const i of items) if (before.has(i.id) && i.price != null && i.price !== before.get(i.id)) seen.set(`${i.card_id} ${i.variant_key}`, { i, from: before.get(i.id), d: i.price - before.get(i.id) });
+    for (const i of items) if (before.has(i.id) && i.price != null && i.price !== before.get(i.id)) seen.set(i.sealed ? i.product_id : `${i.card_id} ${i.variant_key}`, { i, from: before.get(i.id), d: i.price - before.get(i.id) });
     const list = [...seen.values()];
     $('movers').hidden = !total.drawn();
     const group = (title, part) => part.length ? [el('section', '', el('h3', '', title), ...part.slice(0, 10).map(row))] : [];
-    $('movers-since').textContent = !list.length ? 'In diesem Zeitraum hat sich kein Preis geändert.' : `Preis je Karte seit ${date(ms(current.days[0]))}`;
+    $('movers-since').textContent = !list.length ? 'In diesem Zeitraum hat sich kein Preis geändert.' : `Preis je Stück seit ${date(ms(current.days[0]))}`;
     $('movers-list').replaceChildren(...group('Gestiegen', list.filter(m => m.d > 0).sort((a, b) => b.d - a.d)), ...group('Gefallen', list.filter(m => m.d < 0).sort((a, b) => a.d - b.d)));
   }
   // Kleine Kurve ohne Achsen im Kopf der Sammlung, im selben Zeitraum wie das Fenster „Wert der Sammlung“.
@@ -174,7 +175,21 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   }
   function drawCard() { if (shownCard) single.draw(shownCard.days, shownCard.prices, since(shownCard.last), shownCard.last); }
 
+  // --- Einzelnes versiegeltes Produkt, null blendet die Kurve aus ---
+
+  async function product(p) {
+    const mine = ++productRun; shownProduct = null; $('sealed-history').hidden = true; sealed.hide();
+    if (!p) return;
+    try {
+      const data = (await rpc('sealed_product_history', { p_product_id: p.product_id }))[0];
+      if (mine !== productRun || !data?.days.length) return;
+      $('sealed-history').hidden = false; shownProduct = { ...data, last: ms(p.price_day) }; drawProduct();
+    } catch { /* Ohne Kurve bleibt das Fenster vollständig benutzbar. */ }
+  }
+  function drawProduct() { if (shownProduct) sealed.draw(shownProduct.days, shownProduct.prices, since(shownProduct.last), shownProduct.last); }
+
   return {
+    product,
     // history: gespeicherte Kurven vom Gerät, solange die Datenbank noch nicht geantwortet hat.
     load(list, history) { items = list; cache = new Map(history); drawTotal(); },
     history: () => cache, row, change,

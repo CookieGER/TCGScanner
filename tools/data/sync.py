@@ -9,6 +9,7 @@
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
   python sync.py products  Produktnamen von Cardmarket für Wants-Listen auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
+  python sync.py sealed    versiegelte Produkte mit Preis von Cardmarket übernehmen
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
 
@@ -39,6 +40,7 @@ from PIL import Image
 
 import lorcana as lorcana_data
 import magic as magic_data
+import sealed as sealed_data
 import ygo as ygo_data
 
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
@@ -58,6 +60,11 @@ SCRYFALL = os.environ.get('SCRYFALL_URL', 'https://api.scryfall.com')
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
     'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_{}.json')
+SEALED_FILE = os.environ.get(
+    'SEALED_FILE_URL',
+    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_{}.json')
+# So viele Produkte müssen je Spiel mindestens übrig bleiben, sonst wirkt die Liste unvollständig.
+SEALED_LEAST = {'pokemon': 3500, 'lorcana': 120, 'magic': 2500, 'yugioh': 1800}
 LORCANA = os.environ.get('LORCANA_URL', 'https://lorcanajson.org/files/current/{}/allCards.json')
 MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
 JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
@@ -823,6 +830,53 @@ def prices(conn):
         print(f'::warning::Die Datenbank belegt {size} von 500 MB des kostenlosen Tarifs. Preisverlauf kürzen (KEEP_DAILY_DAYS, OWNED_HISTORY).')
 
 
+# --- Versiegelte Produkte ----------------------------------------------------
+
+def sealed(conn):
+    linked = conn.execute('''select distinct v.cardmarket_product_id, c.set_id from public.card_variants v
+                             join public.cards c on c.id = v.card_id where v.cardmarket_product_id is not null''').fetchall()
+    names = {}
+    for set_id, lang, name in conn.execute('select set_id, lang, name from public.set_texts').fetchall():
+        names.setdefault(set_id, {})[lang] = name
+    conn.commit()
+    failed = False
+    for game, (number, _) in PRICE_GAMES.items():
+        try:
+            guide = get_json(PRICE_FILES.format(number))
+            day = dt.datetime.strptime(guide['createdAt'], '%Y-%m-%dT%H:%M:%S%z').date()
+            expansion = {p['idProduct']: p['idExpansion'] for p in get_json(PRODUCT_FILE.format(number))['products']}
+            set_of = sealed_data.set_of_expansion([(expansion[p], s) for p, s in linked if p in expansion])
+            rows = sealed_data.rows(game, get_json(SEALED_FILE.format(number))['products'], guide['priceGuides'], set_of, names)
+            if len(rows) < SEALED_LEAST[game]:
+                raise RuntimeError(f'Liste wirkt unvollständig ({len(rows)} Produkte)')
+        except (RuntimeError, KeyError, ValueError) as e:
+            failed = True
+            print(f'::warning::Versiegelte Produkte für {game} fehlen heute: {e}')
+            continue
+        store_sealed(conn, game, day, rows)
+        print(f'{game}: {len(rows)} versiegelte Produkte, {sum(r[8] is not None for r in rows)} mit Preis, {sum(r[2] is not None for r in rows)} einem Set zugeordnet')
+    if failed:
+        sys.exit(1)
+
+
+def store_sealed(conn, game, day, rows):
+    with conn.transaction(), conn.cursor() as cur:
+        upsert_changed(cur, 'sealed_products', ['id'], ['id', 'game_id', 'set_id', 'kind', 'name', 'title', 'lang', 'added',
+                                                        'price', 'trend', 'low', 'average', 'price_day'], [(*r, day) for r in rows])
+        # Was Cardmarket nicht mehr führt, verschwindet, sofern es niemand besitzt.
+        cur.execute('''delete from public.sealed_products p where p.game_id = %s
+              and not exists (select 1 from neu_sealed_products n where n.id = p.id)
+              and not exists (select 1 from public.sealed_items i where i.product_id = p.id)''', [game])
+        # Wie bei den Karten nur Änderungen, verglichen mit dem letzten Stand vor diesem Tag.
+        cur.execute('''delete from public.sealed_price_history h using neu_sealed_products n where n.id = h.product_id and h.day = %s''', [day])
+        cur.execute('''
+            insert into public.sealed_price_history (product_id, day, price)
+            select n.id, %s, n.price from neu_sealed_products n
+            left join lateral (select price from public.sealed_price_history h where h.product_id = n.id order by h.day desc limit 1) h on true
+            where n.price is not null and n.price is distinct from h.price
+              and exists (select 1 from public.sealed_items i where i.product_id = n.id)''', [day])
+
+
 # --- Sicherung ---------------------------------------------------------------
 
 def backup(conn):
@@ -931,7 +985,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'sealed': sealed, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

@@ -1,16 +1,16 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=12';
-import { initTrend } from './verlauf.js?v=6';
-import { initOrder } from './ordnung.js?v=13';
-import { initBackup } from './sicherung.js?v=9';
+import { initTrend } from './verlauf.js?v=7';
+import { initOrder } from './ordnung.js?v=14';
+import { initBackup } from './sicherung.js?v=10';
 import { initFriends } from './freunde.js?v=6';
 import { initDeal } from './tausch.js?v=6';
-import { initStats } from './statistik.js?v=1';
+import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=2';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=20';
+import { initVersions } from './versionen.js?v=21';
 import { initCalendar } from './kalender.js?v=6';
 import { initDecks } from './decks.js?v=7';
 import { initCounter } from './zaehler.js?v=1';
@@ -18,6 +18,7 @@ import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, qu
 import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=3';
 import { initSetBinders } from './setbinder.js?v=6';
+import { initSealed } from './versiegelt.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -107,7 +108,7 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) { clearStand(); alarm.forget(); }
-  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); profile.reset();
+  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter', 'game-filter']) $(id).replaceChildren();
@@ -119,7 +120,7 @@ async function enter(next) {
   // Bis die Datenbank antwortet, steht der letzte Stand vom Gerät da.
   const stand = await readStand(user.id);
   if (stand && user?.id === next.id && !fresh) {
-    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks); setBinders.restore(stand.binders); if (stand.profile) profile.restore(stand.profile);
+    items = stand.items; sets = stand.sets; standTime = stand.time; order.restore(stand.order); decks.restore(stand.decks); setBinders.restore(stand.binders); sealed.restore(stand.sealed); if (stand.profile) profile.restore(stand.profile);
     redrawAll(stand.history); drawOffline();
     // Abfragen ohne Netz geben erst nach vielen Sekunden auf. Der Hinweis kommt früher und verschwindet bei Erfolg.
     setTimeout(() => { if (!fresh && loading && user?.id === next.id) { loadError ||= message('Load failed'); drawOffline(); } }, 4000);
@@ -153,14 +154,14 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
 let settled = Promise.resolve();  // Der letzte Abruf
 let refreshRun = 0, fresh = false, setsFresh = false, loading = 0, standTime = null, loadError = '';
 // Vergleicht zwei Stände, damit ein unveränderter nicht neu gezeichnet wird.
-const print = () => JSON.stringify([items, order.snapshot(), sets.length], (_, v) => v instanceof Set ? [...v].sort() : v);
+const print = () => JSON.stringify([items, sealed.items(), order.snapshot(), sets.length], (_, v) => v instanceof Set ? [...v].sort() : v);
 function redrawAll(history) {
-  drawGames(); drawCollection(); trend.load(items, history); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+  $('search-what').hidden = !!openSet || !sealed.ready; drawGames(); drawCollection(); trend.load([...items, ...sealed.items()], history); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
 }
 let standTimer;
 function keepStand() {
   clearTimeout(standTimer); const owner = user?.id;
-  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), binders: setBinders.snapshot(), profile: profile.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
+  standTimer = setTimeout(() => { if (owner && owner === user?.id && fresh) saveStand(owner, { items, sets, order: order.snapshot(), decks: decks.snapshot(), binders: setBinders.snapshot(), sealed: sealed.snapshot(), profile: profile.snapshot(), history: trend.history(), time: Date.now() }); }, 1500);
 }
 function drawOffline() {
   $('offline').hidden = !loadError;
@@ -180,12 +181,12 @@ async function refresh() {
       const part = check(await db.from('collection_view').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999));
       all.push(...part.map(ownRarity)); if (part.length < 1000) break;
     }
-    const arrange = await order.load(all);
+    const [arrange, stock] = await Promise.all([order.load(all), sealed.load()]);
     const loaded = setsFresh ? sets : (await paged(() => db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(*)').order('release_date', { ascending: false, nullsFirst: false }).order('id')))
       .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }), total_count: s.total_count }));
     if (owner !== user?.id || run !== refreshRun) return;  // Ein neuerer Abruf ist unterwegs.
     const before = fresh || standTime ? print() : '';
-    items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
+    items = all; sets = loaded; setsFresh = true; arrange(); stock(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
     keepStand(); friends.load(); alarm.load(); decks.load(); setBinders.load();
   } catch (e) {
@@ -230,12 +231,12 @@ const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 
 const words = t => plain(t).split(/\s+/).filter(Boolean);
 function drawCollection() {
-  const count = sum(items, i => i.quantity), unpriced = sum(items.filter(i => i.price == null), i => i.quantity);
-  const day = items.map(i => i.price_day).filter(Boolean).sort().at(-1);
-  $('worth').textContent = $('value-now').textContent = eur.format(sum(items, i => (i.price || 0) * i.quantity) / 100);
-  $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !count;
-  $('value-note').textContent = `${cards(count)}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
+  const count = sum(items, i => i.quantity), all = [...items, ...sealed.items()], unpriced = sum(all.filter(i => i.price == null), i => i.quantity);
+  const day = all.map(i => i.price_day).filter(Boolean).sort().at(-1);
+  $('worth').textContent = $('value-now').textContent = eur.format(sum(all, i => (i.price || 0) * i.quantity) / 100);
+  $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !all.length;
+  $('value-note').textContent = `${[count || !all.length ? cards(count) : '', sealed.count() ? `${sealed.count().toLocaleString('de-DE')} ${sealed.count() === 1 ? 'versiegeltes Produkt' : 'versiegelte Produkte'}` : ''].filter(Boolean).join(' und ')}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
+  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); sealed.draw(order.scope === 'sealed'); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
   $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
 
@@ -400,8 +401,10 @@ const markPart = (b, c) => friends.mark(b, c, c.split && (i => samePart(c, i)));
 
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
-  $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen'; $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
-  $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready; $('set-mode').hidden = !!openSet || !!q; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(q);
+  $('sets').hidden = $('results').hidden = sealed.searching && !openSet; $('search-what').hidden = !!openSet || !sealed.ready; $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen'; $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
+  $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready; $('set-mode').hidden = !!openSet || !!q || sealed.searching; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(sealed.searching ? '' : q);
+  $('query').placeholder = sealed.searching && !openSet ? 'z. B. Display oder Setname' : `z. B. ${GAMES[game].examples[lang]}`;
+  if (sealed.searching && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; return sealed.search(); }
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
   if (!more) $('search-note').textContent = 'Suche läuft …';
@@ -487,8 +490,9 @@ function fold(name, list, first, row) {
   return d;
 }
 
-function showSet(s) { openSet = s; whole = null; $('set-tile').hidden = true; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
+function showSet(s) { sealed.show(false); openSet = s; whole = null; $('set-tile').hidden = true; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
 function drawSets() {
+  if (sealed.searching) return;
   if (master && (progress?.items !== items || progress.lang !== lang)) loadProgress();
   $('search-note').textContent = master ? progress.error || `Jede Karte zählt in jeder Ausführung, also ${GAMES[game].finishes} einzeln.` : '';
   const have = new Map();
@@ -516,6 +520,7 @@ function drawSetHits(q) {
   }));
 }
 function markOwned() {
+  sealed.redraw();
   if (openSet) { if (found.length) drawSet(); return; }
   for (const b of $('results').children) { b.querySelector('.count')?.remove(); const n = partCount(b.tile); if (n) b.append(badge(n)); markPart(b, b.tile); }
 }
@@ -679,15 +684,15 @@ $('remove').onclick = async () => {
 
 // --- Preisentwicklung --------------------------------------------------------
 
-const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, args)), el, money, face, openCard, variantName, numberOf, message, title, foreign });
+const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, args)), el, money, face, openCard, variantName, numberOf, message, title, foreign, sealedRow: (i, from) => sealed.ownRow(i, from) });
 
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, playable, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(),
+  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, playable, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(),
 });
 initBackup({
-  get db() { return db; }, items: () => items, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
+  get db() { return db; }, items: () => items, sealed: () => sealed, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
 });
 const profile = initProfile({
   get db() { return db; }, userId: () => user.id, email: () => user?.email || '', items: () => items, check, message, toast, title, changed: () => { friends.drawList(); keepStand(); },
@@ -709,8 +714,14 @@ const setBinders = initSetBinders({
   changed: () => { drawCollection(); $('set-binder').hidden = !setBinders.ready; keepStand(); },
 });
 $('wish-market').onclick = () => setBinders.exportWishes(order.wishes);
+const sealed = initSealed({
+  get db() { return db; }, el, check, message, money, cents, toast, sets: () => sets, game: () => game, language: () => lang, trend, refresh,
+  openSearch() { openSet = null; $('query').value = ''; tab('search'); search(); },
+  changed: () => { redrawAll(); keepStand(); },
+});
+$('search-what').onclick = e => { const next = e.target.closest('[data-what]')?.dataset.what; if (next) { sealed.show(next === 'sealed'); search(); } };
 const stats = initStats({
-  items: () => items, el, money, cards, setName, row: trend.row, change: trend.change,
+  items: () => items, sealed: () => sealed, el, money, cards, setName, row: trend.row, change: trend.change,
   // Zeigt in der Ansicht „Karten“ nur, was zu einer Zeile der Verteilung gehört.
   filterBy(field, value) { tab('collection'); order.home(); $(field).value = value; drawCollection(); },
 });

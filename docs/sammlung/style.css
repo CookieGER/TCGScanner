@@ -352,6 +352,21 @@ details .pair{margin-bottom:12px}
 #portrait-motifs img{position:absolute;width:161%;left:-30.5%;top:-22%}
 #friends .friend-box{background:var(--pocket)}.person{display:flex;align-items:center;gap:14px;text-align:left}button.person{width:100%;padding:12px 14px;border-radius:16px;background:var(--pocket);--size:44px}.person b{flex:1;overflow-wrap:anywhere}.person .link{color:var(--accent)}
 
+/* Versiegelte Produkte */
+.lines{gap:8px}@media(max-width:429px){.lines{padding-inline:2px}.lines button{font-size:min(16px,3.9vw)}}
+.product{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:8px 14px 8px 8px;border-radius:14px;background:var(--pocket);text-align:left}
+.product .art{grid-row:1/3}.product .name{align-self:end;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.product .sub{align-self:start;color:var(--quiet);font-size:14px}
+.product .price{grid-row:1/3;grid-column:3;display:grid;justify-items:end;gap:2px;font-size:15px;font-variant-numeric:tabular-nums}.product .change{font-size:13px}
+.product .count{right:auto;left:0;border-radius:14px 0 9px 0}
+.art{position:relative;display:block;aspect-ratio:1;border-radius:9px;background:var(--page)}.art svg{display:block;width:100%;height:100%;padding:5%;stroke:none}
+.art .a{fill:hsl(var(--hue) 42% 44%)}.art .b{fill:hsl(var(--hue) 40% 30%)}.art .c{fill:hsl(var(--hue) 48% 62%)}.art .d{fill:none;stroke:hsl(var(--hue) 50% 70%);stroke-width:1.5}.art .e{fill:var(--page)}
+.art .k1{fill:#b08a5b}.art .k2{fill:#80623d}.art .k3{fill:#cfae82}
+.art img{position:absolute;left:14%;top:32%;width:72%;height:40%;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(5,9,18,.7))}
+.art img.display{top:52%;height:34%}.art img.trainer{top:42%;height:42%}.art img.box,.art img.case{left:15%;width:58%;top:38%}.art img.deck{left:28%;width:36%;top:40%;height:30%}.art img.booster{left:29%;width:42%;top:26%}.art img.case{top:52%;height:28%}.art img.blister{left:28%;width:44%}
+#sealed-head{display:grid;grid-template-columns:34% minmax(0,1fr);gap:16px;align-items:start}#sealed-owned:empty,#sealed-original:empty{display:none}
+.segments.scroll{display:flex;overflow-x:auto;scrollbar-width:none}.segments.scroll::-webkit-scrollbar{display:none}.segments.scroll button{flex:1 0 auto;padding-inline:12px;border-radius:11px;white-space:nowrap}
+@media(min-width:700px){#search-what,#sealed-kinds,#sealed-own,#sealed-find{max-width:560px}}
+
 /* Punktezähler: Jede Seite ist zweigeteilt, links weniger, rechts mehr. Alles übrige liegt darüber. */
 #match-open{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px}#match-open svg{width:22px;height:22px;color:var(--accent)}
 #view-decks>.top{align-items:center;min-height:48px}

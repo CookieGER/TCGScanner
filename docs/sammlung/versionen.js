@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.24', date: '2026-12-30', title: 'Versiegelte Produkte', news: [
+    'Displays, Booster, Top-Trainer-Boxen, Tins, Decks und Blister gehören jetzt in die Sammlung, für alle vier Spiele. Du findest sie unter „Suchen“ und dort „Versiegelt“.',
+    'Dein Bestand steht in der Sammlung unter „Versiegelt“ und zählt zum Gesamtwert, zur Preiskurve und zur Statistik. Auch die Sicherung enthält ihn.',
+    'Die Preise kommen täglich von Cardmarket. Widersprechen sich die Angaben bei alten, selten verkauften Produkten zu stark, zeigt die App keinen Preis.'] },
   { version: '1.23', date: '2026-12-30', title: 'Punktezähler', news: [
     'Unter „Decks“ öffnet „Punkte zählen“ einen Zähler zum Spielen: Preiskarten bei Pokémon, Legenden bei Lorcana, Lebenspunkte bei Magic und Yu-Gi-Oh!.',
     'Das iPhone liegt zwischen euch, die obere Hälfte ist zum Gegenüber gedreht. Links tippen zieht ab, rechts zählt dazu.',
