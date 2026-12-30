@@ -1,6 +1,6 @@
 # TCGScanner
 
-Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-Karten auf Deutsch, Englisch und Japanisch.
+Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch, Englisch, Japanisch) und Disney Lorcana (Deutsch, Englisch).
 
 ## Sammlung
 
@@ -33,6 +33,24 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Japanische Karten sind eigene Karten mit dem Präfix `ja:` und eigenen Cardmarket-Preisen. Die App zeigt den deutschen Namen dazu, ersatzweise den englischen. Er stammt aus der Produktliste von Cardmarket oder der Pokédex-Nummer.
 - Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
 - Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
+
+### Mehrere Kartenspiele
+
+`docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.
+
+Ein weiteres Spiel braucht:
+
+- einen Eintrag in `GAMES` in `spiele.js`, `kalender.js` und `deckregeln.js`,
+- eine Migration, die das Spiel in `games` einträgt, und einen Befehl in `sync.py`, der Karten, Ausführungen und `card_rules` füllt,
+- die Nummer der Cardmarket-Dateien in `PRICE_GAMES` (`sync.py`),
+- Bildvektoren in `docs/data/` und einen Eintrag in `GAMES` in `docs/scanner.js`,
+- vorher eine Rechnung zum Platz in der Datenbank. Ein Wert im Preisverlauf belegt etwa 94 Byte.
+
+Lorcana:
+
+- Promos haben eigene Sets (`lor:P1`), weil ihre Nummern sonst doppelt wären.
+- Normal und Foil sind bei Cardmarket ein Produkt mit zwei Preisen.
+- Die Kartenbilder lassen sich anzeigen, aber nicht auslesen, weil der Bildserver das anderen Seiten nicht erlaubt. Der genaue Bildvergleich bei Binderseiten und die Ablage auf dem Gerät entfallen deshalb.
 
 ### Kalender für neue Sets
 
@@ -71,6 +89,19 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 
 In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
 
+### Set-Binder und Wantliste
+
+`docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst.
+
+`docs/sammlung/cardmarket.js` schreibt fehlende Karten als Text für das Feld „Deckliste hinzufügen“ einer Wants-Liste:
+
+- „Dieser Druck“ schreibt `1x Spewpa (V.2) (Perfect Order)`. Cardmarket beschreibt das nur für andere Spiele, bei Pokémon haben es andere mit einzelnen Karten erfolgreich ausprobiert.
+- „Jeder Druck“ schreibt Name und Attacken, `1x Umbreon EX Moon Mirage Onyx`. So steht es in der Anleitung von Cardmarket für Pokémon, trifft aber auch Drucke aus anderen Sets.
+- `sync.py products` bereitet die Namen täglich aus der Produktliste vor (`cardmarket_products`). Die Versionsnummer ist der Rang der Produktnummer unter gleichen Karten einer Erweiterung. Verglichen mit bekannten Adressen bei Cardmarket stimmt das, dokumentiert ist es nicht.
+- Fehlt `expansion`, lässt sich der Druck nicht eindeutig angeben, und es bleibt bei Name und Attacken. Das betrifft Setnamen mit „&“, Trainer wie „Boss's Orders - Ghetsis“, Sonderdrucke in anderen Erweiterungen und verschiedene Karten gleichen Namens in einem Set.
+- Für Lorcana ist keine Schreibweise mit Erweiterung belegt. Dort steht nur der Name, und Cardmarket nimmt jeden Druck. Wants-Listen gelten je Spiel, die Wunschliste wird danach getrennt.
+- Reverse, Foil und Kartennummern kennt das Feld nicht. Eine Wants-Liste fasst 150 Einträge, längere Listen teilt die App auf.
+
 ### Preisalarm
 
 `docs/sammlung/alarm.js` meldet das Gerät an und zeigt Einstellungen und letzte Alarme. Wann gemeldet wird, steht in `make_price_alerts` (Migration 0010).
@@ -89,6 +120,7 @@ In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Aus
 - `sync.py rules` erneuert diese Angaben täglich. Ist ein Druck in einem Format erlaubt, gelten es auch ältere Drucke derselben Karte. Verbotene Karten kennt TCGdex.
 - Jedes Deck rechnet mit der ganzen Sammlung. Liegt eine Karte auch in einem anderen Deck, steht das an der Zeile.
 - Der Preis für Fehlendes nimmt den günstigsten Druck. Basis-Energien stehen getrennt und kosten nichts.
+- Lorcana: mindestens 60 Karten, höchstens zwei Tintenfarben, höchstens vier gleiche. Ausnahmen stehen als Merkmal `max:N` an der Karte. Decklisten kommen im Format von Dreamborn.
 - Ein weiteres Spiel braucht einen Eintrag in `GAMES` (Deckgröße, Formate, Abschnitte, Prüfung) und eigene Zeilen in `card_rules`. Extra- und Side-Deck passen in `deck_cards.zone`, die Oberfläche dafür fehlt noch.
 
 ### Freunde und Tauschabgleich
@@ -141,6 +173,8 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
 4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
 
+Bei Lorcana gibt es kein Vergleichsbild. Dort entscheiden der gelesene Name und der Abstand zum zweitbesten Treffer, es bleiben also mehr Karten zum Bestätigen.
+
 Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
 
 #### Serien-Scan
@@ -168,6 +202,7 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 
 `tools/data/sync.py` füllt eine Postgres-Datenbank (Supabase) mit dem deutschen, englischen und japanischen Pokémon-Katalog von TCGdex und den Tagespreisen aus der öffentlichen Preisdatei von Cardmarket. `.github/workflows/daten.yml` startet das Skript täglich und nach jedem Merge, der Schema oder Skript ändert. Das Schema liegt in `supabase/migrations/`, neue Dateien dort werden beim nächsten Lauf eingespielt.
 
+- Lorcana kommt täglich als Ganzes von LorcanaJSON (`sync.py lorcana`, `tools/data/lorcana.py`). Geschrieben werden nur geänderte Zeilen.
 - Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
 - Nach 90 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
@@ -175,4 +210,4 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 
 Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.
 
-Kartendaten und Bilder: [TCGdex](https://tcgdex.dev). Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo oder The Pokémon Company.
+Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney oder Ravensburger.

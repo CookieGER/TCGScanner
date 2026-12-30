@@ -81,7 +81,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .set progress::-webkit-progress-bar{background:var(--raised);border-radius:2px}.set progress::-webkit-progress-value{background:var(--accent);border-radius:2px}.set progress::-moz-progress-bar{background:var(--accent)}
 
 /* Ansichten, Auswahl und Ordner */
-#folders,#decks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#folders,#decks,#binders{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .folder{display:grid;align-content:end;gap:2px;min-width:0;min-height:196px;padding:14px;border-radius:16px;background:var(--pocket);text-align:left}
 .folder .name{font:700 17px/1.25 var(--display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.folder .sub{font-size:14px;color:var(--quiet)}
 .folder.add{place-content:center;background:none;border:1.5px dashed #50628e;color:var(--accent)}
@@ -151,6 +151,7 @@ details .pair{margin-bottom:12px}
 /* Binderseite scannen */
 #scan-mode{position:absolute;z-index:1;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));background:rgba(15,24,44,.8)}
 #scan-count{bottom:calc(168px + env(safe-area-inset-bottom))}
+#scan:not(.whole):has(.games:not([hidden])) #scan-frame{top:calc(50% - 22px);width:min(78vw,calc((100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*63/88))}
 #scan.whole #scan-frame{top:calc(50% - 24px);width:min(94vw,calc((100dvh - 330px)*.74));aspect-ratio:.74;border-radius:10px}
 #scan-review{position:absolute;z-index:1;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--accent);color:var(--on-accent);font-weight:600;white-space:nowrap}
 #scan:has(#scan-review:not([hidden])) #scan-count{display:none}
@@ -172,7 +173,7 @@ details .pair{margin-bottom:12px}
   #results,#hits-list{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
   #sets section{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 28px}#sets h2{grid-column:1/-1}
   #value-open{flex:0 1 420px}.top{justify-content:space-between}#scopes,.langs,.games,#set-mode,#query,.notice{max-width:560px}#tools{max-width:560px}
-  #folders,#decks{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
   #tabs{grid-template-columns:150px auto 150px;justify-content:center}
 }
 @media(min-width:700px){dialog:not(#scan){margin:auto;border-radius:20px}#app>main{padding-top:32px}}
@@ -266,3 +267,36 @@ details .pair{margin-bottom:12px}
 #deck-pick .bar{align-items:center}#deck-picked{flex:1 1 auto}.deck-have{font-variant-numeric:tabular-nums}
 #deck-cards .page{content-visibility:auto;contain-intrinsic-height:auto 230px}#deck-cards:has(.page:empty){display:none}
 @media(min-width:700px){#deck-cards .page{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+
+/* Set-Binder */
+#binders .folder{align-content:start}#binders .folder.add{place-content:center;min-height:0;text-align:center}#binders progress{width:100%;height:4px;margin-top:6px;appearance:none;-webkit-appearance:none;border:0;background:var(--raised);border-radius:2px}
+#binders progress::-webkit-progress-bar{background:var(--raised);border-radius:2px}#binders progress::-webkit-progress-value{background:var(--accent);border-radius:2px}#binders progress::-moz-progress-bar{background:var(--accent)}
+/* Geschlossener Binder: Rücken links, vorn die wertvollste Karte */
+.cover{position:relative;display:grid;place-items:center;width:104px;height:128px;margin:0 auto 12px;padding-left:12px;border-radius:4px 10px 10px 4px;background:linear-gradient(90deg,#0a1122 0 11px,#33456f 11px 13px,#24345a 13px);box-shadow:0 3px 10px rgba(5,9,18,.5)}
+.cover .face{width:66px;font-size:9px;box-shadow:0 0 0 2px rgba(255,255,255,.14)}
+#binder-open[open]{display:flex;flex-direction:column;gap:10px;height:96dvh;max-height:96dvh;overflow:hidden}
+#binder-open .top{align-items:center}#binder-open .top h2{padding-top:0}#binder-note{margin-top:-10px}
+#binder-pages{position:relative;flex:1;min-height:0;display:flex;margin-inline:calc(var(--edge)*-1);overflow:auto hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none;container-type:size}#binder-pages::-webkit-scrollbar{display:none}
+.leaf{flex:0 0 100%;display:grid;place-items:center;scroll-snap-align:start;scroll-snap-stop:always;content-visibility:auto}.leaf.inside{display:none}
+/* Die Seite füllt den Platz, ohne dass die Fächer ihr Kartenformat verlieren. 26px gehören der Lochung. */
+.sheet{position:relative;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:5px;width:min(calc(100cqw - 20px),calc((100cqh - 16px)*var(--columns)/var(--rows)*63/88 + 20px));padding:7px 7px 7px 26px;border-radius:5px 10px 10px 5px;background:#0b1323;box-shadow:0 2px 12px rgba(5,9,18,.6)}
+.leaf:nth-child(odd) .sheet{padding:7px 26px 7px 7px;border-radius:10px 5px 5px 10px}
+.sheet::before{content:"";position:absolute;top:0;bottom:0;left:7px;width:12px;background:radial-gradient(circle,#2a3a5e 5px,transparent 5.6px) 0 0/12px 33.33%}.leaf:nth-child(odd) .sheet::before{left:auto;right:7px}
+.sleeve{position:relative;display:block;min-height:0;aspect-ratio:63/88;padding:3px;border-radius:5px;background:#1a2643;box-shadow:inset 0 0 0 1px rgba(170,183,211,.16);overflow:hidden;text-align:center}
+.sleeve .face{border-radius:4px;font-size:11px}
+/* Glanz der Folie */
+.sleeve::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.13) 0,rgba(255,255,255,.03) 28%,transparent 42%)}
+.gap .face{opacity:.36;filter:grayscale(1)}
+.gap-label{position:absolute;left:3px;right:3px;bottom:3px;display:grid;padding:4px 2px;border-radius:0 0 4px 4px;background:rgba(11,19,35,.86);color:var(--ink);font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums}.gap-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sleeve .tag{position:absolute;left:3px;bottom:3px;max-width:calc(100% - 6px);padding:2px 6px;border-radius:0 5px 0 4px;background:rgba(11,19,35,.86);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sleeve .star{position:absolute;top:2px;right:5px;color:var(--accent);font-size:18px;line-height:1.2;text-shadow:0 1px 3px #000}
+#binder-nav{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;text-align:center;font-variant-numeric:tabular-nums}#binder-nav button{display:grid;place-items:center;padding:0;min-height:44px}#binder-nav svg{width:24px;height:24px}
+#binder-open .bar{position:static;flex-wrap:nowrap}#binder-open .bar button{padding-inline:12px}#binder-open .bar .primary{flex:2 1 auto}
+.stack.tight{gap:6px}#wants h3{font-size:18px;color:var(--ink);margin:0}#wants-text:empty,#wants-notes:empty,#wants-copies:empty{display:none}#wants-notes{margin:0;padding-left:18px;display:grid;gap:4px}#wants-lines{font-size:14px;line-height:1.5;white-space:pre;overflow:auto}
+@media(min-width:700px){#set-binder{justify-self:start}#binder-open{max-width:640px}}
+@media(min-width:900px){
+  #binder-open{max-width:min(1240px,94vw)}#binder-pages .leaf,.leaf.inside{display:grid;flex-basis:50%}.leaf:nth-child(even){scroll-snap-align:none;justify-items:start}.leaf:nth-child(odd){justify-items:end}
+  .sheet{width:min(calc(50cqw - 12px),calc((100cqh - 16px)*var(--columns)/var(--rows)*63/88 + 20px))}
+  .inside .sheet{background:#24345a}.inside .sheet::before,.inside .sleeve{visibility:hidden}.inside-text{position:absolute;inset:0;display:grid;place-content:center;gap:8px;padding:24px;text-align:center}.inside-text b{font:700 22px/1.25 var(--display)}.inside-text .figure{font-size:44px}
+  .gap-label{font-size:14px}#binder-nav{width:320px;margin:auto}
+}

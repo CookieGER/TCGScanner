@@ -4,6 +4,7 @@
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py lorcana   Lorcana-Karten samt Deckregeln von LorcanaJSON übernehmen
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
+  python sync.py products  Produktnamen von Cardmarket für Wants-Listen auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
@@ -36,7 +37,7 @@ PRICE_FILES = os.environ.get('PRICE_FILE_URL', 'https://downloads.s3.cardmarket.
 PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500)}
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
-    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json')
+    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_{}.json')
 LORCANA = os.environ.get('LORCANA_URL', 'https://lorcanajson.org/files/current/{}/allCards.json')
 MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
 JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
@@ -291,7 +292,7 @@ def catalog(conn):
         # Namen vor den japanischen Karten, deren deutsche Bezeichnung daraus entsteht.
         todo.sort(key=lambda i: jobs[i][0] == 'ja')
         english = {c['id']: c for c in get_json(f'{API}/en/cards') if c['id'] in jobs}
-        products = {p['idProduct']: re.sub(r'\s*[\[(].*$', '', p['name']) for p in get_json(PRODUCT_FILE)['products']}
+        products = {p['idProduct']: re.sub(r'\s*[\[(].*$', '', p['name']) for p in get_json(PRODUCT_FILE.format(PRICE_GAMES['pokemon'][0]))['products']}
         failed, names = [], None
         for lang_ja in (False, True):
             part = [i for i in todo if (jobs[i][0] == 'ja') == lang_ja]
@@ -444,6 +445,64 @@ def upsert_changed(cur, table, keys, columns, rows):
                     on conflict ({', '.join(keys)}) do update set {', '.join(f'{c} = excluded.{c}' for c in rest)}
                     where ({', '.join('t.' + c for c in rest)}) is distinct from ({', '.join('excluded.' + c for c in rest)})''')
     return cur.rowcount
+
+
+# --- Namen bei Cardmarket -----------------------------------------------------
+
+# Cardmarket nennt in der Produktliste keine Namen der Erweiterungen. Meist sind es die englischen Setnamen.
+EXPANSIONS = {'svp': 'SV Black Star Promos'}
+
+
+def product_names(conn):
+    """Name, Attacken, Version und Erweiterung je Produkt, wie sie eine Wants-Liste braucht.
+
+    Cardmarket zählt Versionen (V.1, V.2) je Erweiterung über Karten mit gleichem Namen und gleichen Attacken,
+    in der Reihenfolge der Produktnummern."""
+    listed = []
+    for game, (number, least) in PRICE_GAMES.items():
+        part = get_json(PRODUCT_FILE.format(number))['products']
+        if len(part) < least:
+            sys.exit(f'Produktliste für {game} wirkt unvollständig ({len(part)} Produkte), Abbruch.')
+        listed += part
+    same, meanings = {}, {}
+    for p in sorted(listed, key=lambda p: p['idProduct']):
+        p['bare'] = re.sub(r'\s*\[.*$', '', p['name'])
+        same.setdefault((p['idExpansion'], p['idMetacard']), []).append(p['idProduct'])
+        meanings.setdefault((p['idExpansion'], p['bare']), set()).add(p['idMetacard'])
+    listed = {p['idProduct']: p for p in listed}
+
+    linked = conn.execute('''
+        select distinct v.cardmarket_product_id, c.set_id, coalesce(e.name, j.name) from public.card_variants v
+        join public.cards c on c.id = v.card_id
+        left join public.set_texts e on e.set_id = c.set_id and e.lang = 'en'
+        left join public.set_texts j on j.set_id = c.set_id and j.lang = 'ja'
+        where v.cardmarket_product_id is not null''').fetchall()
+    # Sonderdrucke führt Cardmarket oft in einer anderen Erweiterung. Zum Set gehört die häufigste.
+    counts = {}
+    for product, set_id, _ in linked:
+        if product in listed:
+            of = counts.setdefault(set_id, {})
+            of[listed[product]['idExpansion']] = of.get(listed[product]['idExpansion'], 0) + 1
+    rows = {}
+    for product, set_id, set_name in linked:
+        p = listed.get(product)
+        if not p:
+            continue
+        prints, attacks = same[p['idExpansion'], p['idMetacard']], re.search(r'\[(.*)\]', p['name'])
+        expansion = EXPANSIONS.get(set_id, set_name)
+        # Namen mit „&“ erkennt das Einfügefeld nicht als Erweiterung, Namen wie „Boss's Orders - Ghetsis“ lehnt es
+        # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist.
+        # Für Lorcana ist keine Schreibweise mit Erweiterung belegt, dort bleibt es beim Namen.
+        exact = expansion and not set_id.startswith('lor:') and '&' not in expansion and ' - ' not in p['bare'] \
+            and len(meanings[p['idExpansion'], p['bare']]) == 1 and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
+        rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
+                         prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute('delete from public.cardmarket_products')
+        with cur.copy('copy public.cardmarket_products (product_id, name, attacks, version, expansion) from stdin') as copy:
+            for row in rows.values():
+                copy.write_row(row)
+    print(f'Cardmarket-Namen: {len(rows)} Produkte, davon {sum(bool(r[4]) for r in rows.values())} eindeutig mit Erweiterung')
 
 
 # --- Deckregeln --------------------------------------------------------------
@@ -738,7 +797,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'rules': rules, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

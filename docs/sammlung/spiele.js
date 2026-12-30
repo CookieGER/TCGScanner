@@ -1,8 +1,8 @@
 // Was die App über jedes Kartenspiel wissen muss. Zu welchem Spiel eine Karte oder ein Set gehört, steht
 // am Anfang der ID: „lor:“ ist Lorcana, ohne Vorsatz oder mit „ja:“ ist es Pokémon.
 export const GAMES = {
-  pokemon: { name: 'Pokémon', langs: ['de', 'en', 'ja'], examples: { de: 'Glurak 4/102', en: 'Charizard 4/102', ja: 'Glurak SV2a' }, finishes: 'Normal, Holo und Reverse' },
-  lorcana: { name: 'Lorcana', prefix: 'lor:', langs: ['de', 'en'], examples: { de: 'Elsa 42/204', en: 'Elsa 42/204' }, finishes: 'Normal und Foil' },
+  pokemon: { name: 'Pokémon', market: 'Pokemon', langs: ['de', 'en', 'ja'], examples: { de: 'Glurak 4/102', en: 'Charizard 4/102', ja: 'Glurak SV2a' }, finishes: 'Normal, Holo und Reverse' },
+  lorcana: { name: 'Lorcana', market: 'Lorcana', prefix: 'lor:', langs: ['de', 'en'], examples: { de: 'Elsa 42/204', en: 'Elsa 42/204' }, finishes: 'Normal und Foil' },
 };
 export const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };
 export const FINISH = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', foil: 'Foil' };

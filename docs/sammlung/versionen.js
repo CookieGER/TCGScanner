@@ -1,11 +1,17 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
-  { version: '1.16', date: '2026-12-30', title: 'Lorcana', news: [
+  { version: '1.17', date: '2026-12-30', title: 'Lorcana', news: [
     'Disney Lorcana ist da: alle Sets auf Deutsch und Englisch samt Promos, mit Bildern und Cardmarket-Preisen für Normal und Foil.',
     'Unter „Suchen“ und im Scanner oben das Spiel wählen. Nummer, Sprache und Set liest der Scanner von der Karte ab.',
     'Lorcana-Decks mit Regelprüfung für Core Constructed und Infinity, Decklisten aus Dreamborn lassen sich einfügen.',
     'Sammlung und automatische Ordner lassen sich nach Spiel filtern.'] },
+  { version: '1.16', date: '2026-12-30', title: 'Set-Binder und Wantliste', news: [
+    'Ein Binder je Set, in dem jede Karte ihr festes Fach hat (in der Sammlung unter „Ordner“ oder in der Set-Ansicht). Was fehlt, liegt blass darin, mit Nummer und Preis',
+    '4, 9 oder 12 Fächer je Seite, als Master-Set oder mit jeder Karte einmal. Am Computer liegt eine Doppelseite da',
+    'Alles Fehlende einer Seite oder des ganzen Sets auf einmal auf die Wunschliste setzen',
+    'Fehlende Karten und die Wunschliste als Text für Wants-Listen bei Cardmarket kopieren',
+  ] },
   { version: '1.15', date: '2026-12-30', title: 'Decks', news: [
     'Decks bauen (in der Sammlung unter „Decks“) und sehen, welche Karten dir fehlen und was sie kosten. Jeder Druck einer Karte zählt.',
     'Die App prüft die Regeln für Standard und Erweitert: 60 Karten, höchstens vier gleiche, erlaubte Karten.',
