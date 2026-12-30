@@ -1,0 +1,52 @@
+name: Sammlungen sichern
+
+on:
+  schedule:
+    # Nach dem täglichen Lauf für Katalog und Preise.
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: sicherung
+
+jobs:
+  sichern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Die Dateien enthalten persönliche Daten und dürfen nie in einem öffentlichen Repository landen.
+      - name: Nur in einem privaten Repository
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true || { echo "::error::Dieses Repository ist öffentlich, es wird nichts gesichert."; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Zugangsdaten vorhanden
+        run: test -n "$URL" && test -n "$PASSWORD" || { echo "::error::Die Secrets DATABASE_URL und DATABASE_PASSWORD fehlen."; exit 1; }
+        env:
+          URL: ${{ secrets.DATABASE_URL }}
+          PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+      - uses: actions/checkout@v5
+        with:
+          path: sicherung
+      - uses: actions/checkout@v5
+        with:
+          repository: CookieGER/TCGScanner
+          path: app
+          persist-credentials: false
+      - run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r app/tools/data/requirements.txt
+      - name: Sammlungen schreiben
+        run: /tmp/venv/bin/python app/tools/data/sync.py export sicherung/sammlungen
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+      - name: Änderungen speichern
+        working-directory: sicherung
+        run: |
+          git add sammlungen
+          if git diff --cached --quiet; then echo "Nichts geändert."; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "Sicherung vom $(TZ=Europe/Berlin date +%d.%m.%Y)"
+          git push -q

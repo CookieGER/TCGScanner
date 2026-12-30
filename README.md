@@ -43,7 +43,8 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-K
 `docs/sammlung/sicherung.js` ist das Fenster dazu, `docs/sammlung/import.js` liest fremde CSV-Dateien und ordnet die Zeilen dem Katalog zu.
 
 - Die Sicherungsdatei (JSON) enthält Karten, Ordner, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
-- Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht. Dafür ist die Datei da.
+- Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht.
+- Dafür gibt es die Datei und eine tägliche Sicherung in einem eigenen, privaten Repository. Dieses Repository ist öffentlich, persönliche Daten dürfen hier weder in Dateien noch in Artefakten oder Protokollen landen. Vorlage und Anleitung liegen in `tools/sicherung/`, die Dateien schreibt `sync.py export`.
 - Wiederherstellen und Import laufen über `collection_load`, ganz oder gar nicht. Vorher entsteht immer eine Sicherung.
 - Die Spalten von Collectr und TCGplayer sind bekannt. Bei anderen Apps werden sie am Namen erkannt oder von Hand zugeordnet. Abweichende Setnamen stehen in `ALIAS`.
 - Bewertungen wie PSA 9 landen in der Notiz, andere Spiele und versiegelte Produkte werden übersprungen und aufgelistet.

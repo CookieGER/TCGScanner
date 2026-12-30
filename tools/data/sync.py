@@ -4,6 +4,7 @@
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
+  python sync.py export ZIEL   alle Sammlungen als Dateien in den Ordner ZIEL schreiben
 
 Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort in der URL).
 """
@@ -472,9 +473,29 @@ def backup(conn):
     print(f'{made} geänderte Sammlungen gesichert')
 
 
+def export(conn, target):
+    """Eine Datei je Person, im selben Format wie die Sicherungsdatei der App."""
+    people = conn.execute('''
+        select u.id::text, coalesce(split_part(u.email, '@', 1), ''), public.collection_json(u.id)
+        from auth.users u where exists (select 1 from public.collection_items i where i.user_id = u.id)
+          or exists (select 1 from public.wishlist_items w where w.user_id = u.id)
+          or exists (select 1 from public.folders f where f.user_id = u.id)''').fetchall()
+    if not people:
+        # Eine leere Datenbank darf nicht wie eine gelungene Sicherung aussehen.
+        sys.exit('Keine Sammlung gefunden, nichts gesichert.')
+    target = Path(target)
+    target.mkdir(parents=True, exist_ok=True)
+    for user_id, name, data in people:
+        # Der Anfang der ID hält Personen mit gleichem Namen auseinander.
+        file = target / f"{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'konto'}-{user_id[:8]}.json"
+        file.write_text(json.dumps(data, ensure_ascii=False, indent=1) + '\n', 'utf-8')
+    print(f'{len(people)} Sammlungen geschrieben')
+
+
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup}
-    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup, 'export': export}
+    command, *args = sys.argv[1:] or ['']
+    if command not in commands or len(args) != (command == 'export'):
         sys.exit(__doc__)
     with connect() as connection:
-        commands[sys.argv[1]](connection)
+        commands[command](connection, *args)
