@@ -3,7 +3,7 @@ import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=5';
 import { MARGIN } from '../capture.js?v=9';
 import { readStand, saveStand } from './geraet.js?v=1';
 import { prepareCard } from '../align.js?v=2';
-import { isPrivate, picture as privatePicture } from './bilder.js?v=2';
+import { isPrivate, picture as privatePicture } from './bilder.js?v=3';
 
 const $ = id => document.getElementById(id);
 
@@ -19,6 +19,7 @@ export function initPage(tools, scan) {
   // Mit Sprache: das Bild in dieser Sprache, für Deutsch gegen Englisch.
   function picture(row, lang) {
     if (!scanner.game.compare) return null;   // Die Quelle erlaubt nur das Anzeigen der Bilder.
+    if (lang && lang !== scanner.printOf(row) && scanner.picture(row).startsWith('pkm:')) return null;   // nur in einer Sprache abgelegt
     const url = lang ? scanner.picture(row).replace(/\/(de|en)\//, `/${lang}/`) : scanner.picture(row), at = lang ? `${url} text` : url;
     if (!pictures.has(at)) {
       if (pictures.size > 600) pictures.clear();

@@ -39,6 +39,15 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
 - Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
 
+### Promokarten
+
+TCGdex führt neue Promos (Reihe `mep`) früh, aber lückenhaft. `sync.py` gleicht das aus:
+
+- Viele Bilder liegen bei TCGdex, ohne an der Karte zu stehen. `fetch_card` probiert ihre Adresse aus. Karten ohne Bild sind jeden Tag dran, nicht nur alle zwei Wochen.
+- Gibt es auch dort keines, holt `sync.py pictures` es von Limitless (deutsch), ersatzweise von Scrydex (englisch), und legt es wie bei Yu-Gi-Oh! geschützt ab. In `image_url` steht dann `pkm:mep-116`, bei englischem Bild `pkm:en-…`. Hat TCGdex später ein eigenes Bild, gilt dieses. Welche Reihen das betrifft, steht in `PROMO_SETS`.
+- Promos, die TCGdex nur englisch führt, bekommen in den Reihen aus `GERMAN_BEHIND` eine deutsche Zeile mit erschlossenem Namen (`store_missing_german`).
+- Fehlt die Cardmarket-Nummer, sucht `link_products` sie über Name und Erweiterung, aber nur, wenn genau ein Produkt passt.
+
 ### Mehrere Kartenspiele
 
 `docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, `mtg:` ist Magic, `ygo:` ist Yu-Gi-Oh!, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.
@@ -268,6 +277,6 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
 - Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, für Freunde, denen sie freigegeben wurde, und über einen Link, den die Person selbst erstellt.
 
-Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts. `SUPABASE_SECRET_KEY` ist der geheime Schlüssel für die Ablage der Yu-Gi-Oh!-Bilder, ohne ihn bleiben sie weg.
+Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts. `SUPABASE_SECRET_KEY` ist der geheime Schlüssel für die Ablage der Bilder von Yu-Gi-Oh! und manchen Promos, ohne ihn bleiben sie weg.
 
-Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana, [Scryfall](https://scryfall.com) für Magic, [YGOPRODeck](https://ygoprodeck.com) für Yu-Gi-Oh!. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney, Ravensburger, Wizards of the Coast oder Konami.
+Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, einzelne Promobilder von [Limitless](https://limitlesstcg.com) und [Scrydex](https://scrydex.com), [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana, [Scryfall](https://scryfall.com) für Magic, [YGOPRODeck](https://ygoprodeck.com) für Yu-Gi-Oh!. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney, Ravensburger, Wizards of the Coast oder Konami.

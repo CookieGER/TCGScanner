@@ -203,9 +203,12 @@ export class Scanner {
     if (this.meta.rows) return this.images[row].im;
     this.images ||= [...this.meta.cards, ...this.meta.ja.filter(c => c.im)].map(c => c.im || c.ie); return this.images[row];
   }
+  // Sprache auf dem Vergleichsbild.
+  printOf(row) { const im = this.image(row); return this.game.pictures || (im.startsWith('pkm:') ? im.startsWith('pkm:en-') ? 'en' : 'de' : im.slice(0, 2)); }
   // Bildadresse, wie sie auch in der Datenbank steht.
-  stored(card) { return !card.im ? null : this.game.stored ? this.game.stored + (typeof card.im === 'number' || card.o ? card.im : uuid(card.im)) : this.game.images + card.im; }
-  picture(row) { const im = this.image(row); return this.game.picture ? this.game.picture(uuid(im)) : this.game.stored ? this.game.stored + im : this.game.images + im + this.game.size; }
+  stored(card) { return !card.im ? null : card.im.startsWith?.('pkm:') ? card.im : this.game.stored ? this.game.stored + (typeof card.im === 'number' || card.o ? card.im : uuid(card.im)) : this.game.images + card.im; }
+  // Bilder mit „pkm:“ liegen in der eigenen Ablage, weil TCGdex sie nicht hat (Promos).
+  picture(row) { const im = this.image(row); if (im.startsWith('pkm:')) return im; return this.game.picture ? this.game.picture(uuid(im)) : this.game.stored ? this.game.stored + im : this.game.images + im + this.game.size; }
 
   async text(card, [x, y, w, h], width, params, light = this.game.light) {
     const c = document.createElement('canvas'); c.width = width; c.height = Math.round(h * card.height * width / (w * card.width));

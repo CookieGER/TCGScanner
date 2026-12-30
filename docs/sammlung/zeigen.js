@@ -80,7 +80,7 @@ function draw() {
 }
 function face(c, size) {
   const f = el('div', 'face'), fallback = () => f.replaceChildren(el('span', '', c.name), ...(translation(c) ? [el('span', '', translation(c))] : []));
-  if (!c.image_url || c.image_url.startsWith('ygo:')) fallback();   // diese Bilder sehen nur Angemeldete
+  if (!c.image_url || /^(ygo|pkm):/.test(c.image_url)) fallback();   // diese Bilder sehen nur Angemeldete
   else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; i.src = pictureUrl(c.image_url, size); f.append(i); }
   return f;
 }
