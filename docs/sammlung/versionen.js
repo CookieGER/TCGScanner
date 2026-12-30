@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.22', date: '2026-12-30', title: 'Overframes bei Yu-Gi-Oh!', news: [
+    'Alle 74 bisher erschienenen Overframe-Karten haben ein eigenes Bild. Es erscheint, sobald du die passende Ausführung wählst.',
+    '40 davon gibt es im selben Set auch gerahmt. Dort ist „Overframe Ultra Rare“ jetzt eine eigene Ausführung mit eigenem Cardmarket-Preis.',
+    'Der Scanner unterscheidet Overframes von der gerahmten Fassung und schlägt die richtige Ausführung vor. Ob es Ultra oder Starlight Rare ist, wählst du selbst.'] },
   { version: '1.21.1', date: '2026-12-30', title: 'Aufgeräumte Set-Ansicht', news: [
     'Oben im Set stehen Fortschritt, fehlender Betrag, Binder und Master-Set jetzt zusammen in einer Kachel.',
     'Die Filter darunter passen in eine Zeile. Freunde erscheinen dort mit ihrem Bild.'] },

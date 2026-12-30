@@ -1,22 +1,22 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=10';
+import { initScan } from './scan.js?v=11';
 import { initTrend } from './verlauf.js?v=6';
 import { initOrder } from './ordnung.js?v=13';
-import { initBackup } from './sicherung.js?v=7';
-import { initFriends } from './freunde.js?v=4';
-import { initDeal } from './tausch.js?v=4';
+import { initBackup } from './sicherung.js?v=8';
+import { initFriends } from './freunde.js?v=5';
+import { initDeal } from './tausch.js?v=5';
 import { initStats } from './statistik.js?v=1';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=18';
-import { initCalendar } from './kalender.js?v=4';
-import { initDecks } from './decks.js?v=5';
-import { FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=3';
-import { isPrivate, showLater, usePictures } from './bilder.js?v=1';
-import { initProfile, portrait } from './profil.js?v=1';
-import { initSetBinders } from './setbinder.js?v=4';
+import { initVersions } from './versionen.js?v=19';
+import { initCalendar } from './kalender.js?v=5';
+import { initDecks } from './decks.js?v=6';
+import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES } from './spiele.js?v=4';
+import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
+import { initProfile, portrait } from './profil.js?v=2';
+import { initSetBinders } from './setbinder.js?v=5';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -313,8 +313,8 @@ function rescope() { $('filter').value = ''; clearFilters(); scrollTo(0, 0); }
 
 function face(c, size = 'low') {
   const f = el('div', 'face'), fallback = () => f.replaceChildren(el('span', '', c.name), ...(translation(c) ? [el('span', '', translation(c))] : []));
-  if (!c.image_url) fallback();
-  else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; f.append(i); if (isPrivate(c.image_url)) showLater(i, c.image_url, fallback); else i.src = pictureUrl(c.image_url, size); }
+  const art = artOf(c); if (!art) fallback();
+  else { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = fallback; f.append(i); if (isPrivate(art)) showLater(i, art, () => art !== c.image_url && isPrivate(c.image_url) ? showLater(i, c.image_url, fallback) : fallback()); else i.src = pictureUrl(art, size); }
   return f;
 }
 function pocket(c, quantity, sub, price, onclick) {
@@ -567,7 +567,7 @@ async function openCard(c, existing = null, wish = null) {
     variants = arrange(vs, ps);
     if (!variants.length) throw new Error('Zu dieser Karte fehlt die Ausführung in der Datenbank.');
     $('variants').lastElementChild.replaceChildren(...variants.map((v, n) => {
-      const r = el('input'); r.type = 'radio'; r.name = 'variant'; r.value = v.variant_key; r.checked = preset ? v.variant_key === preset : n === 0; r.onchange = drawPrices;
+      const r = el('input'); r.type = 'radio'; r.name = 'variant'; r.value = v.variant_key; r.checked = preset ? v.variant_key === preset : n === 0; r.onchange = () => { drawPrices(); drawImage(); };
       return el('label', 'variant', r, el('span', '', variantName(v)), el('span', '', money(v.price?.price)));
     }));
     // Deutsch und Englisch sind dieselbe Karte, hier lässt sich die Sprache noch ändern.
@@ -578,11 +578,14 @@ async function openCard(c, existing = null, wish = null) {
     drawPrices(); $('save').disabled = $('wish-open').disabled = false;
   } catch (e) { if (card === c) $('card-error').textContent = message(e); }
 }
+function drawImage() {
+  const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
+  if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(face(c, 'high')); }
+}
 function drawHead() {
   $('price-note').textContent = gameId(card.card_id) !== 'pokemon' ? 'Preise von Cardmarket, alle Sprachen und Zustände zusammen.' : card.lang === 'ja' ? 'Preise von Cardmarket für die japanische Karte, alle Zustände zusammen.' : 'Preise von Cardmarket. Sie fassen Zustände und alle Sprachen außer Japanisch zusammen.';
   $('card-name').textContent = card.name;
-  const src = card.image_url || card.card_id;
-  if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(face(card, 'high')); }
+  drawImage();
   $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' && !card.rarity.includes(' / ') ? ', ' + card.rarity : ''}`;
 }
 $('card-lang').onchange = () => { Object.assign(card, prints.find(t => t.lang === $('card-lang').value)); drawHead(); };

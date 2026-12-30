@@ -18,7 +18,7 @@ const GAMES = {
     codes: [0.03, 0.915, 0.42, 0.065], both: true, pictures: 'en', top: 12, compare: true },
   // Alle Drucke einer Karte teilen sich ein Motiv, den Druck nennt die Nummer unter dem Bild: LOB-DE005. Auf Pendelkarten steht
   // sie unten links. Die Vergleichsbilder liegen geschützt, laden kann sie nur die App (seite.js).
-  yugioh: { path: 'data/yugioh/', data: '?v=2', stored: 'ygo:', name: [0.05, 0.04, 0.76, 0.075], codes: [[0.6, 0.69, 0.36, 0.07], [0.02, 0.895, 0.36, 0.07]], dashed: true, both: true, pictures: 'en', top: 12, compare: true },
+  yugioh: { path: 'data/yugioh/', data: '?v=3', stored: 'ygo:', name: [0.05, 0.04, 0.76, 0.075], codes: [[0.6, 0.69, 0.36, 0.07], [0.02, 0.895, 0.36, 0.07]], dashed: true, both: true, pictures: 'en', top: 12, compare: true },
 };
 export const CARD_W = 630, CARD_H = 880; // Kartenformat 63 x 88 mm
 export const MARGIN = 0.12;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite
@@ -66,12 +66,13 @@ const codeKey = t => t.toUpperCase().replace(/O|Q|D/g, '0').replace(/[IL|]/g, '1
 const uuid = b => { const h = [...atob(b)].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 
 // Magic und Yu-Gi-Oh! liefern ihre Karten platzsparend: [Set, Nummer, Name, Zeile im Verzeichnis, Bild, gibt es auf Deutsch].
+// o: Overframe bei Yu-Gi-Oh!, das Motiv reicht über den Rahmen hinaus. Denselben Druck kann es mit und ohne Rahmen geben, dann stehen beide hier.
 function unpack(meta) {
   if (!meta.packed) return meta;
   const codes = meta.codes || Object.keys(meta.sets), cards = [], rest = [], prefix = meta.prefix || 'mtg:';
   for (const [s, l, name, row, picture, german] of meta.packed) {
     const [en, de] = meta.names[name], c = { id: `${prefix}${codes[s]}-${meta.prefix ? l.toLowerCase() : l}`, l, s: prefix + codes[s], e: en, h: de || undefined, n: german ? de || en : undefined };
-    if (row == null) rest.push(c); else cards.push({ ...c, v: [row], im: picture });
+    if (row == null) rest.push(c); else cards.push({ ...c, v: [row], im: picture, ...(/^of-/.test(picture) && { o: true }) });
   }
   return { ...meta, sets: Object.fromEntries(Object.entries(meta.sets).map(([k, [e, o]]) => [prefix + k, { e, o, k: k.toUpperCase() }])), cards, rest, ja: [] };
 }
@@ -203,7 +204,7 @@ export class Scanner {
     this.images ||= [...this.meta.cards, ...this.meta.ja.filter(c => c.im)].map(c => c.im || c.ie); return this.images[row];
   }
   // Bildadresse, wie sie auch in der Datenbank steht.
-  stored(card) { return !card.im ? null : this.game.stored ? this.game.stored + (typeof card.im === 'number' ? card.im : uuid(card.im)) : this.game.images + card.im; }
+  stored(card) { return !card.im ? null : this.game.stored ? this.game.stored + (typeof card.im === 'number' || card.o ? card.im : uuid(card.im)) : this.game.images + card.im; }
   picture(row) { const im = this.image(row); return this.game.picture ? this.game.picture(uuid(im)) : this.game.stored ? this.game.stored + im : this.game.images + im + this.game.size; }
 
   async text(card, [x, y, w, h], width, params, light = this.game.light) {
@@ -295,7 +296,9 @@ export class Scanner {
         near.push([Math.min(...codes.map(k => { const d = distance(read, plain(k)); return d && k === set + c.l ? 9 : d; })), i]);
       });
       near.sort((a, b) => a[0] - b[0]);
-      if (near[0]?.[0] <= (read.length > 7 ? 2 : 0) && !(near[1]?.[0] <= near[0][0] + (near[0][0] ? 1 : 0))) hit[near[0][1]] = true;
+      if (!(near[0]?.[0] <= (read.length > 7 ? 2 : 0))) continue;
+      const { id } = this.cards[near[0][1]], same = near.filter(([, i]) => this.cards[i].id === id), next = near.find(([, i]) => this.cards[i].id !== id);
+      if (!(next?.[0] <= near[0][0] + (near[0][0] ? 1 : 0))) for (const [, i] of same) hit[i] = true;
     }
     return hit;
   }
@@ -371,7 +374,7 @@ export class Scanner {
   inLang(card, lang) {
     if (lang === this.lang) return card;
     const p = this.pools[lang] ||= this.pool(lang);
-    return p.cards.find(c => c.id === card.id) || p.rest.find(c => c.id === card.id) || null;
+    return p.cards.find(c => c.id === card.id && c.o === card.o) || p.rest.find(c => c.id === card.id) || null;
   }
 
   // Liefert Treffer, sicherster zuerst. sure = Nummer und zusätzlich Bild oder Name nennen dieselbe Karte.

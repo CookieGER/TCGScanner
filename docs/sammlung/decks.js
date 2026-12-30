@@ -1,5 +1,5 @@
 // Decks: zusammenstellen, Regeln prüfen und sehen, was in der Sammlung fehlt.
-import { gameId, queryOf } from './spiele.js?v=3';
+import { gameId, queryOf } from './spiele.js?v=4';
 import { compare, gameOf, GAMES, parseList, sizeNow, sizeOf, writeList } from './deckregeln.js?v=4';
 
 const $ = id => document.getElementById(id);

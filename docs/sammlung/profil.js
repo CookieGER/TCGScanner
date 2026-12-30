@@ -1,6 +1,6 @@
 // Das eigene Profil: Name und Bild. Beides sehen nur bestätigte Freunde (friend_list in der Datenbank).
-import { pictureUrl } from './spiele.js?v=3';
-import { isPrivate, picture, showLater } from './bilder.js?v=1';
+import { pictureUrl } from './spiele.js?v=4';
+import { isPrivate, picture, showLater } from './bilder.js?v=2';
 
 const $ = id => document.getElementById(id);
 const SIZE = 192, MOTIFS = 5, NOT_READY = ['PGRST204', '42703'];

@@ -1,9 +1,9 @@
 // Prüfliste für viele Karten auf einmal: eine ganze Binderseite oder eine Serie einzeln fotografierter Karten.
-import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=4';
-import { MARGIN } from '../capture.js?v=8';
+import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=5';
+import { MARGIN } from '../capture.js?v=9';
 import { readStand, saveStand } from './geraet.js?v=1';
 import { prepareCard } from '../align.js?v=2';
-import { isPrivate, picture as privatePicture } from './bilder.js?v=1';
+import { isPrivate, picture as privatePicture } from './bilder.js?v=2';
 
 const $ = id => document.getElementById(id);
 
@@ -134,7 +134,7 @@ export function initPage(tools, scan) {
   }
   $('page-later').onclick = () => { $('page').close(); $('scan').close(); };
 
-  function take(s, result) { s.result = result; s.card = scan.toCard(result); s.variants = null; s.off = false; loadVariants(s); }
+  function take(s, result) { s.result = result; s.card = scan.toCard(result); s.wanted = s.card.variant_key; s.variants = null; s.off = false; loadVariants(s); }
   // Ausführungen und Preise kommen gesammelt aus der Datenbank.
   let waiting = [], timer;
   function loadVariants(s) { waiting.push(s); clearTimeout(timer); timer = setTimeout(fetchVariants, 250); }

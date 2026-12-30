@@ -487,21 +487,22 @@ def pictures(conn):
     if not conn.execute('''select exists (select 1 from storage.buckets where id = 'karten') and exists (select 1 from pg_policies
             where schemaname = 'storage' and policyname = 'kartenbilder lesen')''').fetchone()[0]:
         sys.exit('Die Ablage "karten" ist nicht eingerichtet (siehe Migration 0018), Abbruch.')
-    wanted = {r[0][4:] for r in conn.execute("select distinct image_url from public.card_texts where image_url like 'ygo:%'")}
+    wanted = {r[0][4:] for r in conn.execute("select distinct image_url from public.card_texts where image_url like 'ygo:%'")} | set(ygo_data.OVERFRAME_PICTURES)
     stored = {r[0][4:-5] for r in conn.execute("select name from storage.objects where bucket_id = 'karten' and name like 'ygo/%'")}
     conn.commit()
-    todo, end, failed = sorted(wanted - stored, key=int, reverse=True), time.monotonic() + PICTURE_MINUTES * 60, []
+    todo, end, failed = sorted(wanted - stored, key=lambda n: (n.isdigit(), int(n) if n.isdigit() else 0), reverse=True), time.monotonic() + PICTURE_MINUTES * 60, []
     pace, turn = threading.Lock(), [time.monotonic()]
 
     def copy(number):
-        with pace:   # höchstens zehn Bilder je Sekunde
-            turn[0] = max(turn[0] + .1, time.monotonic())
+        own = number in ygo_data.OVERFRAME_PICTURES
+        with pace:   # höchstens zehn Bilder je Sekunde, bei Yugipedia eins
+            turn[0] = max(turn[0] + (1.1 if own else .1), time.monotonic())
             wait = turn[0] - time.monotonic()
         time.sleep(wait)
         if time.monotonic() > end or len(failed) >= 50:
             return False
         try:
-            req = urllib.request.Request(f'{YGO_PICTURES}/{number}.jpg', headers={'User-Agent': 'tcg-catalog-sync'})
+            req = urllib.request.Request(ygo_data.overframe_url(number) if own else f'{YGO_PICTURES}/{number}.jpg', headers={'User-Agent': 'tcg-catalog-sync'})
             with urllib.request.urlopen(req, timeout=60) as r:
                 image = Image.open(io.BytesIO(r.read())).convert('RGB')
             out = io.BytesIO()
