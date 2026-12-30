@@ -1,5 +1,5 @@
 // Versiegelte Produkte: suchen, eintragen, Bestand mit Wert. Getrennt von den Karten, weil Ordner, Tausch und Sets nur Karten kennen.
-import { GAMES } from './spiele.js?v=4';
+import { GAMES } from './spiele.js?v=5';
 
 const $ = id => document.getElementById(id);
 const PAGE = 40;
@@ -39,7 +39,7 @@ export function initSealed(app) {
   const count = id => sum(items.filter(i => i.product_id === id), i => i.quantity);
   // from: früherer Preis, dann steht die Veränderung dabei.
   function row(p, { sub, n, from, open }) {
-    const b = el('button', 'product', art(p), el('span', 'name', p.title), el('span', 'sub', sub), el('span', 'price', money(p.price), ...(from == null ? [] : [app.trend.change(from, p.price)])));
+    const b = el('button', 'product', art(p), el('span', 'name', p.title), el('span', 'sub', sub), el('span', 'price', p.price == null && p.low ? `ab ${money(p.low)}` : money(p.price), ...(from == null ? [] : [app.trend.change(from, p.price)])));
     if (n) { const c = el('span', 'count', String(n)); c.setAttribute('aria-label', `${n} in der Sammlung`); b.append(c); }
     b.type = 'button'; b.onclick = open; return b;
   }

@@ -1,10 +1,18 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
-  { version: '1.23', date: '2026-12-30', title: 'Versiegelte Produkte', news: [
+  { version: '1.24', date: '2026-12-30', title: 'Versiegelte Produkte', news: [
     'Displays, Booster, Top-Trainer-Boxen, Tins, Decks und Blister gehören jetzt in die Sammlung, für alle vier Spiele. Du findest sie unter „Suchen“ und dort „Versiegelt“.',
     'Dein Bestand steht in der Sammlung unter „Versiegelt“ und zählt zum Gesamtwert, zur Preiskurve und zur Statistik. Auch die Sicherung enthält ihn.',
     'Die Preise kommen täglich von Cardmarket. Widersprechen sich die Angaben bei alten, selten verkauften Produkten zu stark, zeigt die App keinen Preis.'] },
+  { version: '1.23', date: '2026-12-30', title: 'Punktezähler', news: [
+    'Unter „Decks“ öffnet „Punkte zählen“ einen Zähler zum Spielen: Preiskarten bei Pokémon, Legenden bei Lorcana, Lebenspunkte bei Magic und Yu-Gi-Oh!.',
+    'Das iPhone liegt zwischen euch, die obere Hälfte ist zum Gegenüber gedreht. Links tippen zieht ab, rechts zählt dazu.',
+    'Magic und Lorcana gehen mit bis zu vier Personen. Bei Magic zählt die App auch Giftmarken und Commander-Schaden, bei Yu-Gi-Oh! in Schritten von 50 bis 1000 oder halbiert.',
+    'Dazu Münze, Würfel und ein Knopf, der die letzte Änderung zurücknimmt. Der Zähler funktioniert auch ohne Internet.'] },
+  { version: '1.22.1', date: '2026-12-30', title: 'Eigene Kacheln für Overframes', news: [
+    'Yu-Gi-Oh!-Karten, die es unter einer Nummer gerahmt und als Overframe gibt, stehen in der Suche und im Set jetzt mit zwei Kacheln, jede mit eigenem Bild und Preis.',
+    'Im Fortschritt eines Sets zählt weiterhin jede Nummer einmal. Wer alle Ausführungen sammelt, schaltet auf Master-Sets um.'] },
   { version: '1.22', date: '2026-12-30', title: 'Overframes bei Yu-Gi-Oh!', news: [
     'Alle 74 bisher erschienenen Overframe-Karten haben ein eigenes Bild. Es erscheint, sobald du die passende Ausführung wählst.',
     '40 davon gibt es im selben Set auch gerahmt. Dort ist „Overframe Ultra Rare“ jetzt eine eigene Ausführung mit eigenem Cardmarket-Preis.',
