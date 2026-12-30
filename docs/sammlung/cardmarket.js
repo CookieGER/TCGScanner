@@ -1,4 +1,4 @@
-import { gameId, GAMES } from './spiele.js?v=1';
+import { gameId, GAMES } from './spiele.js?v=2';
 
 // Zeilen für Wants-Listen bei Cardmarket. Dort gibt es je Liste ein Feld „Deckliste hinzufügen“, eine Karte je Zeile.
 //
@@ -69,11 +69,11 @@ export function initWants(app) {
     $('wants-wish').hidden = !wishable || !list.length; $('wants-wish').disabled = !open.length;
     $('wants-wish').textContent = !open.length ? 'Steht alles auf der Wunschliste' : open.length < list.length ? `Restliche ${open.length} auf die Wunschliste` : 'Auf die Wunschliste';
     $('wants-unwish').hidden = !wishable || !bare().length; $('wants-unwish').textContent = `${cards(bare().length)} von der Wunschliste nehmen`;
-    $('wants-market').hidden = !list.length; $('wants-print').hidden = game() !== 'pokemon'; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
+    $('wants-market').hidden = !list.length; $('wants-print').hidden = !GAMES[game()].exact; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
     for (const b of $('wants-print').children) b.setAttribute('aria-pressed', String((b.dataset.print === 'exact') === exact));
     $('wants-copies').replaceChildren(); $('wants-notes').replaceChildren(); $('wants-preview').hidden = true; $('wants-text').textContent = found ? '' : 'Namen bei Cardmarket werden geladen …';
     if (!found) return;
-    const named = game() !== 'pokemon', { parts, count, loose, reverse, foil, unknown } = writeLines(found, exact && !named), notes = [];
+    const named = !GAMES[game()].exact, { parts, count, loose, reverse, foil, unknown } = writeLines(found, exact && !named), notes = [];
     $('wants-copies').replaceChildren(...parts.map((text, n) => {
       const b = app.el('button', 'primary', parts.length > 1 ? `Teil ${n + 1} von ${parts.length} kopieren` : 'Liste kopieren'); b.type = 'button';
       b.onclick = async () => {
@@ -84,7 +84,7 @@ export function initWants(app) {
     }));
     $('wants-preview').hidden = !count; $('wants-lines').value = parts.join('\n\n');
     if (named) notes.push(`Bei ${GAMES[game()].name} steht nur der Name in der Liste. Cardmarket nimmt dann jeden Druck, auch aus anderen Sets.`);
-    else if (!exact) notes.push('Cardmarket nimmt dann jeden Druck mit gleichem Namen und gleichen Attacken, auch aus anderen Sets.');
+    else if (!exact) notes.push(`Cardmarket nimmt dann jeden Druck mit gleichem Namen${game() === 'pokemon' ? ' und gleichen Attacken' : ''}, auch aus anderen Sets.`);
     if (loose) notes.push(`${loose === 1 ? 'Eine Zeile lässt' : `${loose} Zeilen lassen`} sich nicht auf den Druck festlegen, weil Name oder Set bei Cardmarket nicht eindeutig sind. Dort gilt jeder Druck.`);
     if (reverse) notes.push(`${reverse} Reverse-${reverse === 1 ? 'Karte steht' : 'Karten stehen'} als normale Karte in der Liste. „Reverse Holo“ stellst du bei Cardmarket am Eintrag ein.`);
     if (foil) notes.push(`${cards(foil)} in Foil ${foil === 1 ? 'steht' : 'stehen'} ohne diesen Zusatz in der Liste. „Foil“ stellst du bei Cardmarket am Eintrag ein.`);

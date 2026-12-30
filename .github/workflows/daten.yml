@@ -52,6 +52,13 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
           PGSSLMODE: require
+      - name: Magic
+        if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
+        run: /tmp/venv/bin/python tools/data/sync.py magic
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
       - name: Deckregeln
         if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
         run: /tmp/venv/bin/python tools/data/sync.py rules

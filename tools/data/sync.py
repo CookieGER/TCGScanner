@@ -3,6 +3,7 @@
   python sync.py migrate   Datenbankschema anlegen oder ergänzen
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py lorcana   Lorcana-Karten samt Deckregeln von LorcanaJSON übernehmen
+  python sync.py magic     Magic-Karten samt Deckregeln von Scryfall übernehmen (im Zeitplan nur montags)
   python sync.py rules     Angaben für den Deckbau (Regelname, Formate) auffrischen
   python sync.py products  Produktnamen von Cardmarket für Wants-Listen auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
@@ -13,11 +14,14 @@ Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort i
 """
 import base64
 import datetime as dt
+import gzip
 import hashlib
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -29,12 +33,17 @@ import psycopg
 import psycopg.rows
 
 import lorcana as lorcana_data
+import magic as magic_data
 
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
 ASSETS = 'https://assets.tcgdex.net'
 PRICE_FILES = os.environ.get('PRICE_FILE_URL', 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_{}.json')
 # Nummer bei Cardmarket und wie viele Produkte die Datei mindestens haben muss.
-PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500)}
+PRICE_GAMES = {'pokemon': (6, 50000), 'lorcana': (19, 2500), 'magic': (1, 90000)}
+# Bei Spielen mit sehr vielen Karten entsteht ein Preisverlauf nur für Karten in Sammlungen und Wunschlisten.
+# Aktuelle Preise gibt es für alle. Sonst reicht der kostenlose Platz der Datenbank nicht.
+OWNED_HISTORY = ['magic']
+SCRYFALL = os.environ.get('SCRYFALL_URL', 'https://api.scryfall.com')
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
     'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_{}.json')
@@ -43,13 +52,13 @@ MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase' / 'migrations'
 JA_SETS = json.loads((Path(__file__).parent / 'ja_sets.json').read_text('utf-8'))
 JA = 'ja:'               # Präfix, weil sich japanische Set-IDs mit internationalen überschneiden (neo1)
 REFRESH_PER_RUN = 2500   # bei täglichem Lauf ist jede Karte nach etwa zwei Wochen wieder dran
-KEEP_DAILY_DAYS = 90     # danach ein Wert pro Woche, außer für Karten in einer Sammlung
+KEEP_DAILY_DAYS = 30     # danach ein Wert pro Woche, außer für Karten in einer Sammlung
 
 
 def get_json(url, tries=5, body=None):
     for attempt in range(tries):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'tcg-catalog-sync', 'Content-Type': 'application/json'},
+            req = urllib.request.Request(url, headers={'User-Agent': 'tcg-catalog-sync', 'Accept': 'application/json', 'Content-Type': 'application/json'},
                                          data=json.dumps(body).encode() if body else None)
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r)
@@ -419,7 +428,36 @@ def lorcana(conn):
     german, english = (get_json(LORCANA.format(lang)) for lang in ('de', 'en'))
     if len(german['cards']) < 3000 or len(english['cards']) < 3000:
         sys.exit(f"Lorcana wirkt unvollständig ({len(german['cards'])} deutsche Karten), Abbruch.")
-    sets, set_texts, cards, texts, variants, rule_rows, skipped = lorcana_data.rows(german, english)
+    *parts, skipped = lorcana_data.rows(german, english)
+    new = store_catalog(conn, *parts)
+    print(f'Lorcana: {len(parts[0])} Sets, {len(parts[2])} Karten, {new} neu oder geändert' + (f". Übersprungen: {', '.join(skipped)}" if skipped else ''))
+
+
+# --- Magic ------------------------------------------------------------------
+
+def magic(conn):
+    """Die Massendatei hat über 200 MB, und neue Sets stehen Wochen vorher darin. Einmal pro Woche genügt."""
+    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' and dt.date.today().weekday() != 0 \
+            and conn.execute("select exists (select 1 from public.sets where game_id = 'magic')").fetchone()[0]:
+        return print('Magic wird montags aufgefrischt.')
+    parts = magic_data.rows(scryfall_cards(), get_json(f'{SCRYFALL}/sets')['data'])
+    if len(parts[2]) < 95000:
+        sys.exit(f'Magic wirkt unvollständig ({len(parts[2])} Karten), Abbruch.')
+    print(f'Magic: {len(parts[0])} Sets, {len(parts[2])} Karten, {store_catalog(conn, *parts)} neu oder geändert')
+
+
+def scryfall_cards():
+    bulk = next(b for b in get_json(f'{SCRYFALL}/bulk-data')['data'] if b['type'] == 'all_cards')
+    with tempfile.TemporaryFile() as file:
+        request = urllib.request.Request(bulk['jsonl_download_uri'], headers={'User-Agent': 'tcg-catalog-sync'})
+        with urllib.request.urlopen(request, timeout=120) as r:
+            shutil.copyfileobj(r, file)
+        file.seek(0)
+        with gzip.open(file, 'rt', encoding='utf-8') as lines:
+            yield from magic_data.cards_in(lines)
+
+
+def store_catalog(conn, sets, set_texts, cards, texts, variants, rule_rows):
     with conn.transaction(), conn.cursor() as cur:
         upsert_changed(cur, 'sets', ['id'], ['id', 'game_id', 'series_id', 'abbreviation', 'release_date', 'official_count', 'total_count'], sets)
         upsert_changed(cur, 'set_texts', ['set_id', 'lang'], ['set_id', 'lang', 'name', 'series_name', 'logo_url', 'other_names'], set_texts)
@@ -430,7 +468,11 @@ def lorcana(conn):
                        ['card_id', 'variant_key', 'finish', 'subtype', 'stamps', 'foil', 'size',
                         'cardmarket_product_id', 'price_column', 'single_finish'], variants)
         upsert_changed(cur, 'card_rules', ['card_id'], ['card_id', 'play_key', 'rule_name', 'kind', 'traits', 'formats'], rule_rows)
-    print(f'Lorcana: {len(sets)} Sets, {len(cards)} Karten, {new} neu oder geändert' + (f". Übersprungen: {', '.join(skipped)}" if skipped else ''))
+        cur.execute('''update public.set_texts t set total_count = n.n from (
+              select c.set_id, x.lang, count(*)::int as n from public.cards c join public.card_texts x on x.card_id = c.id
+              join public.sets s on s.id = c.set_id where s.game_id = %s group by 1, 2) n
+            where t.set_id = n.set_id and t.lang = n.lang and t.total_count is distinct from n.n''', [sets[0][1]])
+    return new
 
 
 def upsert_changed(cur, table, keys, columns, rows):
@@ -650,6 +692,16 @@ def prices(conn):
                 if p['idProduct'] in wanted:
                     copy.write_row([p['idProduct'], *(cents(p.get(f, p.get(f.replace('-holo', '-foil')))) for f in FIELDS)])
                     found += 1
+        # Ein Wunsch ohne Ausführung meint alle Ausführungen der Karte.
+        cur.execute('''create temp table ohne_verlauf on commit drop as
+            select v.cardmarket_product_id as product_id from public.card_variants v
+            join public.cards c on c.id = v.card_id join public.sets s on s.id = c.set_id
+            where s.game_id = any(%s) and v.cardmarket_product_id is not null
+            group by 1 having not bool_or(
+              exists (select 1 from public.collection_items i where i.card_id = v.card_id)
+              or exists (select 1 from public.wishlist_items w where w.card_id = v.card_id))''', [OWNED_HISTORY])
+        cur.execute('create index on ohne_verlauf (product_id)')
+        cur.execute('analyze ohne_verlauf')
         # Verglichen wird mit dem letzten Stand vor diesem Tag. So bleibt ein zweiter
         # Lauf am selben Tag folgenlos.
         cur.execute('delete from public.price_history where day = %s and product_id in (select product_id from neu)', [day])
@@ -660,9 +712,10 @@ def prices(conn):
                          public.plausible_price(trend_foil, avg30_foil) as price_foil from neu) n
             left join lateral (select * from public.price_history h where h.product_id = n.product_id
                                order by h.day desc limit 1) h on true
-            where h.product_id is null
+            where (h.product_id is null
                or (h.trend, h.low, h.trend_foil, h.low_foil, h.price, h.price_foil)
-                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil)''', [day])
+                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil))
+              and not exists (select 1 from ohne_verlauf o where o.product_id = n.product_id)''', [day])
         changed = cur.rowcount
         cur.execute(f'''
             insert into public.prices_current (product_id, day, {', '.join(COLUMNS)})
@@ -687,6 +740,8 @@ def prices(conn):
     size = conn.execute('select pg_database_size(current_database()) / 1048576').fetchone()[0]
     print(f'Preise vom {day}: {found} von {len(wanted)} Produkten, {changed} geändert, '
           f'{thinned} alte Werte ausgedünnt, Datenbank {size} MB')
+    if size > 400:
+        print(f'::warning::Die Datenbank belegt {size} von 500 MB des kostenlosen Tarifs. Preisverlauf kürzen (KEEP_DAILY_DAYS, OWNED_HISTORY).')
 
 
 # --- Sicherung ---------------------------------------------------------------
@@ -797,7 +852,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
+    commands = {'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'rules': rules, 'products': product_names, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

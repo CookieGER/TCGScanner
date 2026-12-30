@@ -1,7 +1,7 @@
 // Öffentliche Ansicht einer Sammlung (zeigen.html#<Kennwort>), ohne Anmeldung und nur zum Ansehen.
 // Lädt die App absichtlich nicht mit: Die Seite kennt nur, was shared_collection herausgibt, auch wenn der Besucher selbst angemeldet ist.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { pictureUrl } from './spiele.js?v=1';
+import { pictureUrl } from './spiele.js?v=2';
 import { initSheets } from './fenster.js?v=1';
 
 const $ = id => document.getElementById(id);

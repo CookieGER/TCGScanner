@@ -1,4 +1,4 @@
-import { gameId } from './spiele.js?v=1';
+import { gameId, GAMES } from './spiele.js?v=2';
 import { CHECKED, RELEASES } from './termine.js?v=2';
 
 // Kalender für neue Sets: angekündigte aus termine.js, erschienene aus dem Katalog.
@@ -14,8 +14,8 @@ export function initCalendar({ el, sets, language, game, setName, owned, openSet
   function entries() {
     const lang = language(), known = new Set(), list = [];
     for (const s of sets()) {
-      const text = s.set_texts.find(t => t.lang === lang); if (!text || !s.release_date || gameId(s.id) !== game()) continue;
-      const set = { ...s, ...text, lang };
+      const text = s.set_texts.find(t => t.lang === lang); if (!text || !s.release_date || gameId(s.id) !== game() || GAMES[game()].minor?.includes(text.series_name)) continue;
+      const set = { ...s, ...text, total_count: text.total_count ?? s.total_count, lang };
       known.add(s.id).add(text.name);
       list.push({ game: game(), name: setName({ ...set, set_name: text.name }), series: text.series_name, date: s.release_date, confirmed: true, set });
     }

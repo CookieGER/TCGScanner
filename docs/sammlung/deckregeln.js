@@ -56,7 +56,36 @@ const lorcana = {
   },
 };
 
-export const GAMES = { pokemon, lorcana };
+const magic = {
+  name: 'Magic', size: 60, open: true, basics: ['Standardland', 'Standardländer'], listFrom: 'MTG Arena, Moxfield oder ManaBox', example: '4 Lightning Bolt (2X2) 117',
+  formats: { commander: 'Commander', standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', pauper: 'Pauper', legacy: 'Legacy', vintage: 'Vintage', free: 'Ohne Format' },
+  sizes: { commander: { size: 100, open: false } },
+  sections: { creature: 'Kreaturen', planeswalker: 'Planeswalker', battle: 'Schlachten', instant: 'Spontanzauber', sorcery: 'Hexereien', artifact: 'Artefakte', enchantment: 'Verzauberungen', land: 'Länder', other: 'Sonstige' },
+  unlimited: c => c.traits?.includes('basic_land') || false,
+  allowed: pokemon.allowed,
+  problems(cards, format, name) {
+    const found = [], add = (text, hits = () => false) => found.push({ text, hits }), solo = format === 'commander';
+    const banned = cards.filter(c => !this.allowed(c, format));
+    if (banned.length) add(`Im Format ${this.formats[format]} nicht erlaubt: ${[...new Set(banned.map(name))].join(', ')}`, c => banned.includes(c));
+    for (const same of byName(cards)) {
+      const traits = same[0].traits || [], own = traits.find(t => t.startsWith('max:'));
+      const most = own ? Number(own.slice(4)) : solo || format === 'vintage' && traits.includes('restricted') ? 1 : 4;
+      if (count(same) > most) add(`${name(same[0])}: höchstens ${most} erlaubt, im Deck sind ${count(same)}`, c => same.includes(c));
+    }
+    if (solo && cards.length) {
+      // Wer Commander ist, steht nicht im Deck. Es genügt, dass eine Karte dafür infrage kommt.
+      const colors = c => (c.traits || []).filter(t => t.startsWith('ci:')), leaders = cards.filter(c => c.traits?.includes('commander'));
+      const outside = new Set(cards.flatMap(colors)), most = new Set(leaders.flatMap(colors));
+      if (!leaders.length) add('Es fehlt ein Commander, also eine legendäre Kreatur.');
+      else if ([...outside].some(c => !most.has(c))) { const bad = cards.filter(c => colors(c).some(t => !most.has(t))); add(`Passt zu keiner Farbe eines möglichen Commanders: ${[...new Set(bad.map(name))].join(', ')}`, c => bad.includes(c)); }
+    }
+    return found;
+  },
+};
+
+export const GAMES = { pokemon, lorcana, magic };
+// Deckgröße, bei manchen Formaten anders als sonst im Spiel. open: Sie ist eine Mindestzahl.
+export const sizeOf = deck => { const g = gameOf(deck); return g.sizes?.[deck.format] || { size: g.size, open: !!g.open }; };
 export const gameOf = deck => GAMES[deck.game_id] || pokemon;
 
 // Verteilt den Bestand auf die Zeilen des Decks: have je Zeile. Alle Drucke derselben Spielkarte zählen,
@@ -74,21 +103,26 @@ export function compare(cards, ownedOf) {
 
 const ENERGY = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy' };
 export function parseList(text) {
-  const lines = [], bad = [];
+  const lines = [], bad = []; let side = 0;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^[\s*•-]+/, '').trim(), m = /^(\d{1,3})\s*[x×]?\s+(.+)$/i.exec(line);
+    if (/^(sideboard|maybeboard|considering):?$/i.test(line)) { side = side || 1; continue; }
+    if (/^(deck|commander|main ?deck|about|companion):?$/i.test(line) || /^name /i.test(line) && !lines.length) { side = 0; continue; }
     // Überschriften wie „Pokémon: 12“ und „Total Cards: 60“ beginnen nicht mit einer Anzahl.
     if (!m) { if (line && !/^[^:]{2,40}:\s*\d*$/.test(line) && !/^(pok[eé]mon|trainer|energ(y|ie))\b/i.test(line)) bad.push(line); continue; }
-    const quantity = Number(m[1]), rest = m[2].replace(/\s+PH$/, '').replace(/\{([GRWLPFDMY])\}/g, (_, l) => ENERGY[l]);
+    if (side) { side += Number(m[1]); continue; }
+    const quantity = Number(m[1]), rest = m[2].replace(/(\s+\*[FE]\*)+$/, '').replace(/\s+PH$/, '').replace(/\{([GRWLPFDMY])\}/g, (_, l) => ENERGY[l]);
     if (!quantity || quantity > 250) { bad.push(line); continue; }
     const card = /^(.+?)\s+\(?([A-Za-z][A-Za-z0-9.-]{1,8}|\d+[A-Za-z][A-Za-z0-9]*)\)?\s+#?([A-Za-z]{0,5}\d{1,4}[a-z]?)(?:\/\d+)?$/.exec(rest);
     lines.push(card ? { quantity, name: card[1], set: card[2].toUpperCase(), number: card[3], line } : { quantity, name: rest, line });
   }
+  if (side > 1) bad.push(`Sideboard (${side - 1} Karten)`);
   return { lines, bad };
 }
 export function writeList(deck, cards) {
   const game = gameOf(deck);
   if (deck.game_id === 'lorcana') return cards.map(c => `${c.quantity} ${c.lang === 'de' ? c.other_names?.[0] || c.name : c.name}`).join('\n');
+  if (deck.game_id === 'magic') return cards.map(c => `${c.quantity} ${c.lang === 'de' ? c.other_names?.[0] || c.name : c.name} (${c.abbreviation}) ${c.number}`).join('\n');
   const english = c => c.lang === 'de' ? c.other_names?.[0] || c.name : c.name;
   const parts = Object.entries(game.sections).map(([kind, title]) => [kind === 'energy' ? 'Energy' : title, cards.filter(c => (c.kind || 'pokemon') === kind)]).filter(([, l]) => l.length);
   return parts.map(([title, list]) => `${title}: ${count(list)}\n${list.map(c => `${c.quantity} ${english(c)} ${c.abbreviation || c.set_name || c.set_id} ${c.number.replace(/^0+(?=\d)/, '')}`).join('\n')}`).join('\n\n') + `\n\nTotal Cards: ${count(cards)}`;

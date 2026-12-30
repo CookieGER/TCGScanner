@@ -1,20 +1,20 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=5';
-import { initTrend } from './verlauf.js?v=5';
-import { initOrder } from './ordnung.js?v=11';
-import { initBackup } from './sicherung.js?v=5';
-import { initFriends } from './freunde.js?v=2';
-import { initDeal } from './tausch.js?v=2';
+import { initScan } from './scan.js?v=6';
+import { initTrend } from './verlauf.js?v=6';
+import { initOrder } from './ordnung.js?v=12';
+import { initBackup } from './sicherung.js?v=6';
+import { initFriends } from './freunde.js?v=3';
+import { initDeal } from './tausch.js?v=3';
 import { initStats } from './statistik.js?v=1';
 import { initShare } from './teilen.js?v=1';
 import { initAlarm } from './alarm.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=11';
-import { initCalendar } from './kalender.js?v=2';
-import { initDecks } from './decks.js?v=2';
-import { FINISH, FINISHES, gameId, GAMES, LANGS, pictureUrl } from './spiele.js?v=1';
-import { initSetBinders } from './setbinder.js?v=2';
+import { initVersions } from './versionen.js?v=12';
+import { initCalendar } from './kalender.js?v=3';
+import { initDecks } from './decks.js?v=3';
+import { FINISH, FINISHES, gameId, GAMES, LANGS, pictureUrl } from './spiele.js?v=2';
+import { initSetBinders } from './setbinder.js?v=3';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -52,6 +52,8 @@ const remembered = (key, known, otherwise) => { try { const v = localStorage.get
 let game = remembered('karten-spiel', GAMES, 'pokemon'), lang = remembered('karten-sprache', LANGS, 'de');
 const gameArg = () => game === 'pokemon' ? {} : { p_game: game };   // Pokémon ist die Vorgabe der Datenbank
 const example = () => `z. B. ${GAMES[game].examples[lang].split(' ').at(-1)}`;
+// Die Angaben eines Sets in der gewählten Sprache. Nicht jede Karte gibt es auf Deutsch, deshalb hat jede ihre Gesamtzahl.
+const localSet = s => s.set_texts.filter(t => t.lang === lang).map(t => ({ ...s, ...t, total_count: t.total_count ?? s.total_count }));
 const gameSets = () => sets.filter(s => gameId(s.id) === game);
 // Ein Spiel steht zur Wahl, sobald der Katalog Sets davon hat.
 const playable = () => Object.keys(GAMES).filter(g => sets.some(s => gameId(s.id) === g));
@@ -160,6 +162,11 @@ function drawOffline() {
   $('offline').hidden = !loadError;
   $('offline').firstElementChild.textContent = loadError && standTime ? `Keine Verbindung zur Datenbank. Du siehst den Stand vom ${new Date(standTime).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} Uhr, Änderungen brauchen Internet.` : loadError;
 }
+// Die Schnittstelle liefert höchstens 1.000 Zeilen je Abfrage.
+async function paged(query) {
+  const all = [];
+  for (;;) { const part = check(await query().range(all.length, all.length + 999)); all.push(...part); if (part.length < 1000) return all; }
+}
 async function refresh() {
   const owner = user?.id, run = ++refreshRun; loading++;
   try {
@@ -170,8 +177,8 @@ async function refresh() {
       all.push(...part); if (part.length < 1000) break;
     }
     const arrange = await order.load(all);
-    const loaded = setsFresh ? sets : check(await db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
-      .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }) }));
+    const loaded = setsFresh ? sets : (await paged(() => db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(*)').order('release_date', { ascending: false, nullsFirst: false }).order('id')))
+      .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }), total_count: s.total_count }));
     if (owner !== user?.id || run !== refreshRun) return;  // Ein neuerer Abruf ist unterwegs.
     const before = fresh || standTime ? print() : '';
     items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
@@ -336,7 +343,7 @@ const missingFunction = e => ['PGRST202', '42883'].includes(e?.code) ? 'Master-S
 async function loadProgress() {
   const mine = { items, lang, sets: null }; progress = mine;
   try {
-    const rows = check(await db.rpc('master_progress', { p_lang: lang })); if (progress !== mine) return;
+    const rows = await paged(() => db.rpc('master_progress', { p_lang: lang }).order('set_id')); if (progress !== mine) return;
     mine.sets = new Map(rows.map(r => [r.set_id, r]));
   } catch (e) { if (progress !== mine) return; mine.error = missingFunction(e); }
   if (!openSet && !$('query').value.trim()) drawSets();
@@ -445,7 +452,7 @@ function drawSets() {
   const have = new Map();
   for (const i of items) if (i.lang === lang) have.set(i.set_id, (have.get(i.set_id) || new Set()).add(i.card_id));
   const series = new Map();
-  for (const s of gameSets().flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ ...s, ...t })))) { const k = s.series_name || 'Weitere'; series.set(k, [...(series.get(k) || []), s]); }
+  for (const s of gameSets().flatMap(s => localSet(s))) { const k = s.series_name || 'Weitere'; series.set(k, [...(series.get(k) || []), s]); }
   const row = s => {
     const p = master && progress.sets?.get(s.id), n = master ? p?.owned || 0 : have.get(s.id)?.size || 0, total = master ? p?.total || 0 : s.total_count || s.official_count || 0;
     const b = el('button', 'set', el('b', '', setName({ ...s, set_name: s.name })), el('span', '', n ? `${n} von ${total}` : total ? String(total) : ''));
@@ -453,12 +460,13 @@ function drawSets() {
     b.onclick = () => showSet(s); return b;
   };
   const section = (name, list) => el('section', '', el('h2', '', name), ...list.map(row));
+  const rank = name => (GAMES[game].series || []).indexOf(name);
   const started = [...series.values()].flat().filter(s => have.has(s.id));
-  $('sets').replaceChildren(...(sets.length ? [calendar.tile()] : []), ...(started.length ? [section('Angefangen', started)] : []), ...[...series].map(([name, list]) => section(name, list)));
+  $('sets').replaceChildren(...(sets.length ? [calendar.tile()] : []), ...(started.length ? [section('Angefangen', started)] : []), ...[...series].sort(([a], [b]) => rank(a) - rank(b)).map(([name, list]) => section(name, list)));
 }
 // Passt die Suche auf ganze Sets, stehen sie über den Karten.
 function drawSetHits(q) {
-  const wanted = words(q), hits = openSet || !wanted.length ? [] : gameSets().flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ ...s, ...t })))
+  const wanted = words(q), hits = openSet || !wanted.length ? [] : gameSets().flatMap(s => localSet(s))
     .filter(s => { const t = plain(`${s.name} ${s.abbreviation || ''}`); return wanted.every(w => t.includes(w)); }).slice(0, 4);
   $('set-hits').replaceChildren(...hits.map(s => {
     const b = el('button', 'chip', `Set: ${setName({ ...s, set_name: s.name })}`); b.type = 'button';

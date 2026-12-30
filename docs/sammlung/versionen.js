@@ -1,6 +1,12 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.18', date: '2026-12-30', title: 'Magic', news: [
+    'Magic: The Gathering ist da: über 100.000 Drucke auf Deutsch und Englisch, mit Bildern und Cardmarket-Preisen für Normal und Foil. Setnamen gibt es nur auf Englisch.',
+    'Magic-Karten scannen: Der Scanner erkennt das Motiv und liest Name, Nummer und Setkürzel. Bei Karten ohne Setkürzel (vor 2015) wählst du den Druck aus.',
+    'Magic-Decks mit Regelprüfung für Commander, Standard, Pioneer, Modern, Pauper, Legacy und Vintage. Listen aus Arena, Moxfield und ManaBox lassen sich einfügen, ohne Sideboard.',
+    'Preiskurven beginnen bei Magic, sobald eine Karte in der Sammlung oder auf der Wunschliste liegt.',
+    'Die Suche ist bei allen Spielen schneller.'] },
   { version: '1.17', date: '2026-12-30', title: 'Lorcana', news: [
     'Disney Lorcana ist da: alle Sets auf Deutsch und Englisch samt Promos, mit Bildern und Cardmarket-Preisen für Normal und Foil.',
     'Unter „Suchen“ und im Scanner oben das Spiel wählen. Nummer, Sprache und Set liest der Scanner von der Karte ab.',
