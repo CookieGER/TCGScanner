@@ -138,6 +138,8 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 
 `docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst.
 
+Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte des Sets, Emoji oder eigenes Foto. Fotos verkleinert die App auf 273 × 384 Punkte (höchstens 100.000 Zeichen) und legt sie in `binder_photos` ab, lesbar nur für die eigene Person. Ein neues Foto bekommt eine neue Nummer, deshalb lädt die App jedes nur einmal. Die nächtliche Sicherung merkt sich nur die Nummer, die selbst gespeicherte Datei enthält auch das Foto.
+
 `docs/sammlung/cardmarket.js` schreibt fehlende Karten als Text für das Feld „Deckliste hinzufügen“ einer Wants-Liste:
 
 - „Jeder Druck“ schreibt bei Pokémon Name und Attacken, `1x Umbreon EX Moon Mirage Onyx`. So steht es in der Anleitung von Cardmarket, trifft aber auch Drucke aus anderen Sets.

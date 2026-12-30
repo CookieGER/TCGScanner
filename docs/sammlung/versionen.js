@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.31', date: '2026-12-30', title: 'Eigene Cover für Binder', news: [
+    'Set-Binder bekommen ein eigenes Cover (Idee von Mike): eine Farbe und darauf eine Karte aus dem Set, ein eigenes Foto oder ein Emoji. Du findest es im Binder unter „Ändern“ und dort „Cover gestalten“.',
+    'Ohne Auswahl liegt wie bisher deine wertvollste Karte aus dem Set vorn.',
+    'Eigene Fotos siehst nur du. Sie stecken in der Sicherung, die du selbst als Datei speicherst, aber nicht in der nächtlichen.'] },
   { version: '1.30.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
     'Die MEP-Promos haben jetzt Bilder, und der Scanner erkennt sie. Bisher fehlten dort alle Bilder.',
     'Rund 30 MEP-Promos, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, zum Beispiel Nidorina 101.',
