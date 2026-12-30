@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <main id="login" hidden>
@@ -72,15 +72,19 @@
 
   <main id="view-search" hidden>
     <header class="top"><h1 id="search-title">Suchen</h1><button type="button" class="pool-open" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button><button id="set-back" class="plain" hidden>Alle Sets</button></header>
+    <section id="set-tile" aria-label="Fortschritt im Set" hidden>
+      <p id="set-count"></p><p id="set-cost" class="quiet"></p>
+      <button id="set-binder" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12A1.5 1.5 0 0 1 19.5 5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM8.5 3.5v17M12 8h4.5"/></svg>Binder</button>
+      <progress id="set-bar" aria-label="Gesammelt"></progress>
+      <div id="set-switches"><button id="set-master" type="button" class="toggle" role="switch">Master-Set</button><button id="have-extra" type="button" class="toggle" role="switch" hidden>Sonderdrucke</button></div>
+    </section>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="set-mode"><span class="quiet"></span><button type="button" class="plain"></button></div>
-    <div id="have" role="group" aria-label="Karten im Set" hidden>
-      <button type="button" class="chip" data-have="">Alle</button>
-      <button type="button" class="chip" data-have="have">Habe ich</button>
-      <button type="button" class="chip" data-have="missing">Fehlt</button>
-      <button type="button" class="chip" id="have-extra" hidden>Mit Sonderdrucken</button>
+    <div id="have" class="segments" role="group" aria-label="Karten im Set" hidden>
+      <button type="button" data-have="">Alle</button>
+      <button type="button" data-have="have">Habe ich</button>
+      <button type="button" data-have="missing">Fehlt</button>
     </div>
-    <button id="set-binder" type="button" aria-haspopup="dialog" hidden>Als Binder ansehen</button>
     <p id="search-note" class="quiet" role="status"></p>
     <div id="set-hits"></div>
     <div id="results" class="page"></div>
@@ -553,6 +557,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>

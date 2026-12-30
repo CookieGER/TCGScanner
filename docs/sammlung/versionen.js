@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.21.1', date: '2026-12-30', title: 'Aufgeräumte Set-Ansicht', news: [
+    'Oben im Set stehen Fortschritt, fehlender Betrag, Binder und Master-Set jetzt zusammen in einer Kachel.',
+    'Die Filter darunter passen in eine Zeile. Freunde erscheinen dort mit ihrem Bild.'] },
   { version: '1.21', date: '2026-12-30', title: 'Automatisches Foto und Spracherkennung', news: [
     'Der Scanner fotografiert von selbst, sobald eine Karte ruhig im Rahmen liegt, bei einzelnen Karten und in der Serie. Der Auslöser bleibt, „Auto“ oben links schaltet es ab.',
     'Liegt dieselbe Karte noch einmal da, löst die App nicht von selbst aus. So zählt nichts versehentlich doppelt.',
