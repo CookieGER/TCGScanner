@@ -6,7 +6,8 @@ import { initBackup } from './sicherung.js?v=3';
 import { initFriends } from './freunde.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=2';
+import { initVersions } from './versionen.js?v=3';
+import { initCalendar } from './kalender.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -51,6 +52,7 @@ for (const b of document.querySelectorAll('.langs [data-lang]')) b.onclick = () 
   if (b.dataset.lang === lang) return;
   setLang(b.dataset.lang);
   if (!$('scan').open) { openSet = null; search(); }
+  if ($('calendar').open) calendar.draw();
 };
 
 // --- Anmeldung ---------------------------------------------------------------
@@ -145,7 +147,7 @@ async function refresh() {
       all.push(...part); if (part.length < 1000) break;
     }
     const arrange = await order.load(all);
-    const loaded = setsFresh ? sets : check(await db.from('sets').select('id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
+    const loaded = setsFresh ? sets : check(await db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
       .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }) }));
     if (owner !== user?.id || run !== refreshRun) return;  // Ein neuerer Abruf ist unterwegs.
     const before = fresh || standTime ? print() : '';
@@ -361,6 +363,7 @@ function drawSet() {
 }
 $('have').onclick = e => { const b = e.target.closest('[data-have]'); if (b) { haveFilter = b.dataset.have; if (found.length) drawSet(); } };
 
+function showSet(s) { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
 function drawSets() {
   const have = new Map();
   for (const i of items) if (i.lang === lang) have.set(i.set_id, (have.get(i.set_id) || new Set()).add(i.card_id));
@@ -370,11 +373,11 @@ function drawSets() {
     const n = have.get(s.id)?.size || 0, total = s.total_count || s.official_count || 0;
     const b = el('button', 'set', el('b', '', setName({ ...s, set_name: s.name })), el('span', '', n ? `${n} von ${total}` : String(total)));
     if (n && total) { const p = el('progress'); p.max = total; p.value = n; p.setAttribute('aria-label', 'Gesammelt'); b.append(p); }
-    b.onclick = () => { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }; return b;
+    b.onclick = () => showSet(s); return b;
   };
   const section = (name, list) => el('section', '', el('h2', '', name), ...list.map(row));
   const started = [...series.values()].flat().filter(s => have.has(s.id));
-  $('sets').replaceChildren(...(started.length ? [section('Angefangen', started)] : []), ...[...series].map(([name, list]) => section(name, list)));
+  $('sets').replaceChildren(...(sets.length ? [calendar.tile()] : []), ...(started.length ? [section('Angefangen', started)] : []), ...[...series].map(([name, list]) => section(name, list)));
 }
 // Passt die Suche auf ganze Sets, stehen sie über den Karten.
 function drawSetHits(q) {
@@ -382,7 +385,7 @@ function drawSetHits(q) {
     .filter(s => { const t = plain(`${s.name} ${s.abbreviation || ''}`); return wanted.every(w => t.includes(w)); }).slice(0, 4);
   $('set-hits').replaceChildren(...hits.map(s => {
     const b = el('button', 'chip', `Set: ${setName({ ...s, set_name: s.name })}`); b.type = 'button';
-    b.onclick = () => { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }; return b;
+    b.onclick = () => showSet(s); return b;
   }));
 }
 function markOwned() {
@@ -530,6 +533,10 @@ const friends = initFriends({
   changed: () => { drawCollection(); markOwned(); },
 });
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf, language: () => lang });
+const calendar = initCalendar({
+  el, sets: () => sets, language: () => lang, setName, openSet: showSet,
+  owned: id => new Set(items.filter(i => i.set_id === id && i.lang === lang).map(i => i.card_id)).size,
+});
 setLang(lang);
 initSheets();
 initDevice(() => { updateReady = true; $('update').hidden = false; });

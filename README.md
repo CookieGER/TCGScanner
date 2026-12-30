@@ -34,6 +34,15 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
 - Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
 
+### Kalender für neue Sets
+
+`docs/sammlung/kalender.js` zeigt über der Set-Liste das nächste Set und öffnet den Kalender.
+
+- Erschienene Sets kommen aus dem Katalog. Angekündigte stehen in `docs/sammlung/termine.js` und werden von Hand gepflegt, denn eine freie Datenquelle mit deutschen Namen gibt es dafür nicht.
+- Bei jeder Durchsicht `CHECKED` auf den Tag setzen und die Nummer hinter `termine.js?v=` in `kalender.js` erhöhen. `confirmed: true` nur, wenn der Hersteller Name und Datum genannt hat.
+- Taucht ein Set im Katalog auf, verdrängt es den Eintrag über `ids` oder den Namen.
+- Weitere Spiele: Eintrag in `GAMES` und Termine mit passendem `game`. Ab zwei Spielen steht der Name des Spiels an jeder Zeile.
+
 ### Preisentwicklung
 
 `docs/sammlung/verlauf.js` zeichnet die Kurven für die ganze Sammlung und für jede Karte und listet die größten Veränderungen auf. Tagespreise gibt es ab dem 30.12.2026, frühere bietet Cardmarket nicht an.

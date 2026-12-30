@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <main id="login" hidden>
@@ -254,6 +254,15 @@
   </div>
 </dialog>
 
+<dialog id="calendar" aria-labelledby="calendar-title">
+  <div class="stack">
+    <header class="top"><h2 id="calendar-title">Neue Sets</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <div id="calendar-list"></div>
+    <p id="calendar-note" class="quiet"></p>
+  </div>
+</dialog>
+
 <dialog id="versions" aria-labelledby="versions-title">
   <header class="top"><h2 id="versions-title">Was ist neu?</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <div id="versions-list"></div>
@@ -301,6 +310,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>
