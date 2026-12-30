@@ -1,0 +1,40 @@
+name: Preisalarm
+
+# Eigener Lauf, damit die Mitteilung morgens nach acht kommt und nicht mitten in der Nacht nach dem Preisabruf.
+on:
+  schedule:
+    - cron: '7 7 * * *'
+    # Fängt auf, wenn der Preisabruf oder der erste Lauf sich verspätet. Gemeldet wird nichts doppelt.
+    - cron: '7 10 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Testmitteilung an alle angemeldeten Geräte schicken
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: daten
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EINGERICHTET: ${{ secrets.DATABASE_URL != '' }}
+    steps:
+      - uses: actions/checkout@v5
+        if: env.EINGERICHTET == 'true'
+      - if: env.EINGERICHTET == 'true'
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r tools/data/requirements.txt
+      - name: Alarme ermitteln und verschicken
+        if: env.EINGERICHTET == 'true'
+        run: /tmp/venv/bin/python tools/data/sync.py alerts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+          APP_URL: https://cookieger.github.io/TCGScanner/sammlung/
+          PUSH_TEST: ${{ inputs.test }}

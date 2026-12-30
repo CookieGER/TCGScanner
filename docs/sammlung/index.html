@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <main id="login" hidden>
@@ -43,7 +43,7 @@
     <div id="scopes" class="segments" role="group" aria-label="Ansicht" hidden>
       <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
     </div>
-    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button></div>
+    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
     <div id="tools">
       <input id="filter" type="search" placeholder="Name, Set, Nummer" aria-label="In der Sammlung suchen" autocomplete="off" enterkeyhint="search">
       <button id="filter-open" type="button" aria-haspopup="dialog" aria-label="Sortieren und filtern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10m6 0h2M3 17h2m6 0h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="filter-count" class="count" hidden></span></button>
@@ -56,6 +56,7 @@
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
     <div id="friend-trades" class="stack" hidden></div>
+    <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
     <div id="folders" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
@@ -71,10 +72,12 @@
     <header class="top"><h1 id="search-title">Karten suchen</h1><button id="set-back" class="plain" hidden>Alle Sets</button></header>
     <div class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <div id="set-mode" class="segments" role="group" aria-label="Fortschritt zählen"><button type="button" data-mode="cards">Karten</button><button type="button" data-mode="master">Master-Set</button></div>
     <div id="have" role="group" aria-label="Karten im Set" hidden>
       <button type="button" class="chip" data-have="">Alle</button>
       <button type="button" class="chip" data-have="have">Habe ich</button>
       <button type="button" class="chip" data-have="missing">Fehlt</button>
+      <button type="button" class="chip" id="have-extra" hidden>Mit Sonderdrucken</button>
     </div>
     <p id="search-note" class="quiet" role="status"></p>
     <div id="set-hits"></div>
@@ -176,9 +179,12 @@
   <div class="stack">
     <header class="top"><h2 id="value-title">Wert der Sammlung</h2><button type="button" class="plain" data-close>Schließen</button></header>
     <div><p id="value-now"></p><p id="value-note" class="quiet"></p></div>
-    <div id="trend-chart" class="trend" hidden></div>
-    <p id="movers-paid"></p>
-    <section id="movers" class="stack"><p id="movers-since" class="quiet"></p><div id="movers-list"></div></section>
+    <div id="value-parts" class="segments" role="group" aria-label="Ansicht"><button type="button" data-part="trend">Verlauf</button><button type="button" data-part="stats">Statistik</button></div>
+    <div id="value-trend" class="stack">
+      <div id="trend-chart" class="trend" hidden></div>
+      <section id="movers" class="stack"><p id="movers-since" class="quiet"></p><div id="movers-list"></div></section>
+    </div>
+    <div id="value-stats" hidden></div>
   </div>
 </dialog>
 
@@ -192,6 +198,7 @@
     <label>Set<select id="set-filter"></select></label>
     <label>Seltenheit<select id="rarity-filter"></select></label>
     <label id="lang-filter-row">Sprache<select id="lang-filter"></select></label>
+    <button id="filters-folder" type="button" hidden>Als automatischen Ordner speichern</button>
     <div class="bar"><button id="filters-done" type="button" class="primary" data-close></button></div>
   </div>
 </dialog>
@@ -202,6 +209,7 @@
     <p id="wish-name"></p>
     <label>Ausführung<select id="wish-variant"></select></label>
     <label>Wunschpreis, höchstens (€)<input id="wish-price" type="text" inputmode="decimal" placeholder="kein Limit"></label>
+    <p id="wish-alarm" class="quiet"></p>
     <label>Notiz<textarea id="wish-note" rows="2"></textarea></label>
     <p class="error" id="wish-error" role="alert"></p>
     <button id="wish-save" class="primary">Speichern</button>
@@ -220,7 +228,18 @@
 <dialog id="folder" aria-labelledby="folder-title">
   <form id="folder-form" class="stack">
     <header class="top"><h2 id="folder-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="folder-kind" class="segments" role="group" aria-label="Art des Ordners"><button type="button" data-kind="manual">Selbst füllen</button><button type="button" data-kind="auto">Automatisch</button></div>
     <label>Name<input id="folder-name" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Glurak-Ordner"></label>
+    <div id="folder-rules" class="stack" hidden>
+      <p class="quiet">Alle Karten, auf die jede ausgefüllte Regel zutrifft, erscheinen von selbst im Ordner.</p>
+      <label>Suchbegriff<input id="rule-text" type="text" autocomplete="off" placeholder="z. B. Glurak"></label>
+      <div class="pair"><label>Preis ab (€)<input id="rule-min" type="text" inputmode="decimal" placeholder="egal"></label><label>Preis bis (€)<input id="rule-max" type="text" inputmode="decimal" placeholder="egal"></label></div>
+      <label>Set<select id="rule-set"></select></label>
+      <div class="pair"><label>Seltenheit<select id="rule-rarity"></select></label><label>Ausführung<select id="rule-finish"></select></label></div>
+      <label>Sprache<select id="rule-lang"></select></label>
+      <label class="variant"><input id="rule-double" type="checkbox"><span>Nur doppelte</span></label>
+      <p id="folder-fits" role="status"></p>
+    </div>
     <p class="error" id="folder-error" role="alert"></p>
     <button id="folder-save" class="primary">Speichern</button>
     <button id="folder-remove" type="button" class="danger" hidden></button>
@@ -230,7 +249,9 @@
 <dialog id="account-dialog" aria-labelledby="account-title">
   <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <p>Angemeldet als <b id="who"></b></p>
+  <button id="alarm-open" type="button" hidden>Preisalarm</button>
   <button id="friends-open" type="button" hidden>Freunde</button>
+  <button id="share-open" type="button">Sammlung per Link zeigen</button>
   <button id="backup-open">Sicherung und Import</button>
   <details id="password-box"><summary>Passwort ändern</summary>
     <form id="password-form">
@@ -241,6 +262,22 @@
   </details>
   <button id="versions-open" class="plain"></button>
   <button id="logout" class="danger">Abmelden</button>
+</dialog>
+
+<dialog id="alarm" aria-labelledby="alarm-title">
+  <div class="stack">
+    <header class="top"><h2 id="alarm-title">Preisalarm</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p id="alarm-state" role="status"></p>
+    <button id="alarm-switch" type="button"></button>
+    <p class="error" id="alarm-error" role="alert"></p>
+    <h3>Melden, wenn …</h3>
+    <label class="variant"><input id="alarm-wishes" type="checkbox"><span>ein Wunschpreis erreicht ist</span></label>
+    <label>eine Karte aus der Sammlung in einer Woche steigt<select id="alarm-rise">
+      <option value="">Aus</option><option value="10">ab 10 %</option><option value="25">ab 25 %</option><option value="50">ab 50 %</option><option value="100">ab 100 %</option></select></label>
+    <p class="quiet">Ein Anstieg zählt ab 2 €. Den Wunschpreis trägst du bei der Karte unter „Wünschen“ ein. Die Preise kommen einmal am Tag von Cardmarket, die Mitteilung meist zwischen 8 und 10 Uhr.</p>
+    <h3>Letzte Alarme</h3>
+    <div id="alarm-list" class="stack"></div>
+  </div>
 </dialog>
 
 <dialog id="friends" aria-labelledby="friends-title">
@@ -268,6 +305,65 @@
     <p class="error" id="friend-error" role="alert"></p>
     <p id="friend-note" class="quiet" role="status"></p>
     <div id="friend-list" class="stack"></div>
+  </div>
+</dialog>
+
+<dialog id="share" aria-labelledby="share-title">
+  <div class="stack">
+    <header class="top"><h2 id="share-title">Sammlung per Link zeigen</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p>Wer den Link hat, sieht deine Karten ohne Konto, immer auf dem aktuellen Stand. Ändern kann dort niemand etwas.</p>
+    <p class="error" id="share-error" role="alert"></p>
+    <form id="share-form" class="stack" hidden>
+      <label>Name auf der Seite (freiwillig)<input id="share-name" type="text" maxlength="40" autocomplete="off"></label>
+      <label class="variant"><input id="share-prices" type="checkbox"><span>Preise und Gesamtwert zeigen</span></label>
+      <label class="variant"><input id="share-wishes" type="checkbox"><span>Wunschliste zeigen</span></label>
+    </form>
+    <div id="share-off" class="stack" hidden><button id="share-create" type="button" class="primary act">Link erstellen</button></div>
+    <div id="share-on" class="stack" hidden>
+      <label>Dein Link<input id="share-url" type="text" readonly></label>
+      <button id="share-send" type="button" class="primary act">Link teilen</button>
+      <a id="share-view" class="button" target="_blank" rel="noopener">Ansehen, was andere sehen</a>
+      <button id="share-remove" type="button" class="danger act">Link abschalten</button>
+    </div>
+    <p class="quiet">Zu sehen sind Anzahl, Zustand, Sprache und was du zum Tauschen vorgemerkt hast. Kaufpreise, Notizen, Ordner, Wunschpreise und deine E-Mail-Adresse bleiben bei dir.</p>
+  </div>
+</dialog>
+
+<dialog id="calendar" aria-labelledby="calendar-title">
+  <div class="stack">
+    <header class="top"><h2 id="calendar-title">Neue Sets</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <div id="calendar-list"></div>
+    <p id="calendar-note" class="quiet"></p>
+  </div>
+</dialog>
+
+<dialog id="deal" aria-labelledby="deal-title">
+  <div class="stack">
+    <header class="top"><h2 id="deal-title">Tauschrechner</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <label id="deal-partner-row">Tausch mit<select id="deal-partner"></select></label>
+    <p class="error" id="deal-error" role="alert"></p>
+    <section class="deal-side"><h3>Du gibst</h3><div id="deal-give" class="deal-lines"></div><button id="deal-give-add" type="button">Karten auswählen</button></section>
+    <section class="deal-side"><h3>Du bekommst</h3><div id="deal-get" class="deal-lines"></div><button id="deal-get-add" type="button">Karten auswählen</button></section>
+    <p class="quiet">Preise von Cardmarket je Karte, ohne Rücksicht auf den Zustand. Du kannst jeden Preis für diesen Tausch ändern. Als fair gilt ein Unterschied bis 5&nbsp;% oder 50&nbsp;Cent.</p>
+    <div id="deal-tools"><button id="deal-clear" type="button" class="plain">Leeren</button><button id="deal-share" type="button" class="plain">Vorschlag teilen</button></div>
+    <div class="bar" id="deal-balance">
+      <div id="deal-sums"><span>Du gibst <b id="deal-give-sum"></b></span><span>Du bekommst <b id="deal-get-sum"></b></span></div>
+      <div id="deal-scale" aria-hidden="true"></div>
+      <p role="status"><b id="deal-verdict"></b> <span id="deal-hint" class="quiet"></span></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="deal-pick" aria-labelledby="deal-pick-title">
+  <div class="stack">
+    <header class="top"><h2 id="deal-pick-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="deal-from" class="segments" role="group" aria-label="Auswahl aus"><button type="button" data-from="friend"></button><button type="button" data-from="all">Alle Karten</button></div>
+    <div id="deal-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <input id="deal-query" type="search" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <p id="deal-note" class="quiet" role="status"></p>
+    <div id="deal-cards" class="stack"></div>
+    <div class="bar"><span id="deal-picked" role="status"></span><button type="button" class="primary" data-close>Fertig</button></div>
   </div>
 </dialog>
 
@@ -318,6 +414,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>

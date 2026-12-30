@@ -11,7 +11,7 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-K
 
 ### Aufbau der Oberfläche
 
-- Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und größte Veränderungen.
+- Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und Statistik.
 - Darunter wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
 - Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.
 - Nach dem Speichern einer Karte lädt die App nur diesen Eintrag neu (`refreshOne`), nicht die ganze Sammlung.
@@ -34,12 +34,28 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
 - Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
 
+### Kalender für neue Sets
+
+`docs/sammlung/kalender.js` zeigt über der Set-Liste das nächste Set und öffnet den Kalender.
+
+- Erschienene Sets kommen aus dem Katalog. Angekündigte stehen in `docs/sammlung/termine.js` und werden von Hand gepflegt, denn eine freie Datenquelle mit deutschen Namen gibt es dafür nicht.
+- Bei jeder Durchsicht `CHECKED` auf den Tag setzen und die Nummer hinter `termine.js?v=` in `kalender.js` erhöhen. `confirmed: true` nur, wenn der Hersteller Name und Datum genannt hat.
+- Taucht ein Set im Katalog auf, verdrängt es den Eintrag über `ids` oder den Namen.
+- Weitere Spiele: Eintrag in `GAMES` und Termine mit passendem `game`. Ab zwei Spielen steht der Name des Spiels an jeder Zeile.
+
 ### Preisentwicklung
 
 `docs/sammlung/verlauf.js` zeichnet die Kurven für die ganze Sammlung und für jede Karte und listet die größten Veränderungen auf. Tagespreise gibt es ab dem 30.12.2026, frühere bietet Cardmarket nicht an.
 
 - Die Sammlungskurve bewertet die heutigen Karten mit den Preisen von damals. Eine neu eingetragene Karte lässt sie also nicht springen.
 - Auch im Verlauf gilt der bereinigte Preis. `sync.py` speichert ihn beim Abruf in `price_history.price` und `price_foil`.
+
+### Statistik
+
+`docs/sammlung/statistik.js` rechnet im Browser aus den geladenen Einträgen, ohne eigene Abfrage.
+
+- Der Gewinn seit dem Kauf zählt nur Karten, die einen Kaufpreis und einen heutigen Preis haben. Wie viele das sind, steht dabei.
+- Ein Tipp auf eine Zeile der Verteilung filtert die Sammlung danach.
 
 ### Ordnung
 
@@ -48,6 +64,22 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Eine Karte kann in mehreren Ordnern liegen. Ordner gelten für den ganzen Eintrag. Wer Exemplare trennen will, legt einen zweiten Eintrag an. Beim Hinzufügen werden nur Einträge mit gleichen Angaben und gleichen Ordnern zusammengezählt.
 - Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
 - Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
+
+- Automatische Ordner haben Regeln (`folders.rules`) statt fester Karten. Ihren Inhalt berechnet die App, in `folder_items` steht dazu nichts.
+
+### Master-Sets
+
+In der Set-Ansicht zählt „Master-Set“ jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
+
+### Preisalarm
+
+`docs/sammlung/alarm.js` meldet das Gerät an und zeigt Einstellungen und letzte Alarme. Wann gemeldet wird, steht in `make_price_alerts` (Migration 0010).
+
+- Wunschpreis: einmal beim Erreichen. Erst wenn der Preis danach 5 % über dem Wunsch lag, zählt ein neues Erreichen. War er schon beim Eintragen erreicht, kommt keine Mitteilung.
+- Anstieg: Karten der Sammlung, verglichen mit dem Preis vor einer Woche, ab dem eingestellten Prozentwert und mindestens 2 €.
+- `.github/workflows/preisalarm.yml` ermittelt und verschickt morgens (`sync.py alerts`), getrennt vom nächtlichen Preisabruf. Von Hand gestartet schickt er auf Wunsch eine Testmitteilung an alle Geräte.
+- Das Schlüsselpaar für den Versand legt `sync.py migrate` an. Es liegt im Schema `sync`, das von außen nicht erreichbar ist. Wird es ersetzt, melden sich die Geräte beim nächsten Öffnen der App neu an.
+- Auf dem iPhone braucht es iOS 16.4 und die App auf dem Home-Bildschirm.
 
 ### Freunde und Tauschabgleich
 
@@ -58,6 +90,23 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Wer sehen darf, entscheidet allein `friends_sharing_with_me`.
 - Der Abgleich vergleicht Wunschlisten mit dem Bestand der anderen Seite und zeigt zusätzlich Tauschkarten, die drüben fehlen. Sprache und gewünschte Ausführung müssen passen.
 - Freundschaften und Freigaben stehen nicht in der Sicherung, sonst könnte ein alter Stand eine zurückgenommene Freigabe wiederherstellen.
+
+### Tauschrechner
+
+`docs/sammlung/tausch.js` stellt zwei Seiten gegenüber. Er rechnet nur und ändert keine Sammlung.
+
+- „Du gibst“ kommt aus der eigenen Sammlung, „Du bekommst“ aus der Sammlung eines Freundes oder aus dem ganzen Katalog.
+- Fair heißt: höchstens 5 % oder 50 Cent Unterschied (`FAIR`, `FAIR_CENTS`). Fehlt ein Preis, gibt es kein Urteil.
+- Ein Tausch wird nicht gespeichert, auch weil Daten von Freunden nicht auf dem Gerät bleiben sollen.
+
+### Sammlung per Link
+
+`docs/sammlung/teilen.js` ist das Fenster im Konto, `docs/sammlung/zeigen.html` mit `zeigen.js` die öffentliche Ansicht ohne Anmeldung.
+
+- Je Person gibt es höchstens einen Link (`share_links`). Abschalten löscht ihn, ein neuer bekommt ein neues Kennwort. Das Kennwort vergibt die Datenbank. Es steht hinter dem `#` und landet deshalb nicht in Serverprotokollen.
+- Ohne Anmeldung ist nur die Funktion `shared_collection` aufrufbar, und nur ein gültiges Kennwort liefert etwas. Sie zählt jede Angabe einzeln auf. Neue Spalten der Sammlung bleiben also privat, bis man sie dort einträgt.
+- Preise und Wunschliste sind anfangs aus. Sind die Preise aus, verlassen sie die Datenbank gar nicht erst.
+- Der Link steht nicht in der Sicherung, aus demselben Grund wie die Freundschaften.
 
 ### Sicherung und Import
 
@@ -112,7 +161,7 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 - Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
 - Nach 90 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
-- Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, und für Freunde, denen sie freigegeben wurde.
+- Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, für Freunde, denen sie freigegeben wurde, und über einen Link, den die Person selbst erstellt.
 
 Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.
 

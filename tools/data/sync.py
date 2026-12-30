@@ -4,9 +4,11 @@
   python sync.py catalog   neue Karten von TCGdex holen, alte reihum auffrischen
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
+  python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
 
 Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort in der URL).
 """
+import base64
 import datetime as dt
 import json
 import os
@@ -20,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psycopg
+import psycopg.rows
 
 API = os.environ.get('TCGDEX_URL', 'https://api.tcgdex.net/v2')
 ASSETS = 'https://assets.tcgdex.net'
@@ -76,7 +79,18 @@ def migrate(conn):
             conn.execute(f.read_text('utf-8'))
             conn.execute('insert into sync.migrations (name) values (%s)', [f.name])
             print('Schema ergänzt:', f.name)
+    if not conn.execute('select 1 from sync.push_keys').fetchone():
+        conn.execute('insert into sync.push_keys (public_key, private_key) values (%s, %s)', new_push_keys())
+        print('Schlüssel für Mitteilungen angelegt')
     conn.commit()
+
+
+def new_push_keys():
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    key = ec.generate_private_key(ec.SECP256R1())
+    raw = key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint), key.private_numbers().private_value.to_bytes(32, 'big')
+    return [base64.urlsafe_b64encode(b).rstrip(b'=').decode() for b in raw]
 
 
 # --- Katalog ----------------------------------------------------------------
@@ -472,8 +486,107 @@ def backup(conn):
     print(f'{made} geänderte Sammlungen gesichert')
 
 
+# --- Preisalarm ---------------------------------------------------------------
+
+# Kontakt, den die Push-Dienste verlangen. Er ist absichtlich neutral und nicht erreichbar.
+PUSH_CONTACT = os.environ.get('PUSH_CONTACT', 'mailto:webpush@example.com')
+APP_URL = os.environ.get('APP_URL', 'http://localhost:8000/sammlung/')
+
+
+def euro(c):
+    return f'{c / 100:,.2f} €'.translate(str.maketrans(',.', '.,'))
+
+
+def alert_text(alerts):
+    """Titel und Text einer Mitteilung. Mehrere Alarme eines Tages kommen zusammen."""
+    def name(a):
+        # Wie in der App steht bei japanischen Karten der deutsche oder englische Name.
+        return (a['other_names'] or [a['name']])[0] if a['lang'] == 'ja' else a['name']
+
+    def percent(a):
+        return f"+{round((a['price'] / a['reference'] - 1) * 100)} %"
+
+    if len(alerts) == 1:
+        a = alerts[0]
+        card = f"{name(a)} ({a['set_name'] or a['set_id']}, Nr. {a['number']})"
+        if a['kind'] == 'wish':
+            return 'Wunschpreis erreicht', f"{card} kostet {euro(a['price'])}. Dein Wunschpreis: {euro(a['reference'])}."
+        return f'{name(a)} steigt stark', f"{card}: {euro(a['price'])} statt {euro(a['reference'])} am {a['since']:%d.%m.} ({percent(a)})"
+    lines = [f"{name(a)}: {euro(a['price'])} ({'Wunschpreis' if a['kind'] == 'wish' else percent(a)})" for a in alerts]
+    more = len(lines) - 4
+    if more > 1:
+        lines[4:] = [f'und {more} weitere']
+    return f'{len(alerts)} Preisalarme', '\n'.join(lines)
+
+
+def send_push(device, keys, title, body):
+    """Liefert 'ok', 'gone' (Gerät hat sich abgemeldet) oder den Fehler ohne Angaben zum Gerät: Das Protokoll ist öffentlich."""
+    import pywebpush
+    # Dieses Format zeigt das iPhone ab iOS 18.4 ohne Mithilfe der App an, alle anderen über sw.js.
+    data = {'web_push': 8030, 'notification': {'title': title, 'body': body, 'lang': 'de', 'navigate': APP_URL + '#alarm'}}
+    endpoint, p256dh, auth = device
+    try:
+        pywebpush.webpush({'endpoint': endpoint, 'keys': {'p256dh': p256dh, 'auth': auth}}, json.dumps(data, ensure_ascii=False),
+                          vapid_private_key=keys, vapid_claims={'sub': PUSH_CONTACT}, ttl=12 * 3600,
+                          headers={'Urgency': 'high'}, timeout=30)
+        return 'ok'
+    except pywebpush.WebPushException as e:
+        if e.response is None:
+            return 'Verschlüsselung fehlgeschlagen'
+        if e.response.status_code in (404, 410):
+            return 'gone'
+        reason = re.search(r'"reason"\s*:\s*"(\w+)"', e.response.text or '')
+        return f"HTTP {e.response.status_code}{' ' + reason[1] if reason else ''}"
+    except Exception as e:
+        return type(e).__name__
+
+
+def alerts(conn):
+    made = conn.execute('select public.make_price_alerts()').fetchone()[0]
+    conn.commit()
+    key = conn.execute('select private_key from sync.push_keys').fetchone()[0]
+    devices = {}
+    for user, *device in conn.execute('select user_id, endpoint, p256dh, auth from public.push_devices').fetchall():
+        devices.setdefault(user, []).append(device)
+    waiting = {}
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        # Was nach zwei Tagen nicht zugestellt ist, interessiert nicht mehr. In der App steht es trotzdem.
+        for a in cur.execute("""select * from public.price_alert_view
+                                where handled_at is null and created_at > now() - interval '2 days'
+                                order by kind desc, price desc, id"""):
+            waiting.setdefault(a['user_id'], []).append(a)
+    conn.commit()
+
+    results = {}
+
+    def deliver(user, title, body):
+        got = []
+        for device in devices.get(user, []):
+            result = send_push(device, key, title, body)
+            if result == 'gone':
+                conn.execute('delete from public.push_devices where endpoint = %s', [device[0]])
+                conn.commit()
+            results[result] = results.get(result, 0) + 1
+            got.append(result)
+        return got
+
+    for user, some in waiting.items():
+        got = deliver(user, *alert_text(some))
+        # Klappt es bei keinem Gerät, versucht es der nächste Lauf noch einmal.
+        if 'ok' in got or all(g == 'gone' for g in got):
+            conn.execute('update public.price_alerts set handled_at = now() where id = any(%s)', [[a['id'] for a in some]])
+            conn.commit()
+    if os.environ.get('PUSH_TEST') == 'true':
+        for user in devices:
+            deliver(user, 'Preisalarm funktioniert', 'Das ist eine Testmitteilung. So meldet sich die App, wenn sich ein Preis bewegt.')
+    print(f'{made} neue Preisalarme, {sum(map(len, devices.values()))} Geräte angemeldet, Versand: '
+          + (', '.join(f'{n}× {r}' for r, n in results.items()) or 'nichts zu verschicken'))
+    if set(results) - {'ok', 'gone'}:
+        sys.exit(1)
+
+
 if __name__ == '__main__':
-    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup}
+    commands = {'migrate': migrate, 'catalog': catalog, 'prices': prices, 'backup': backup, 'alerts': alerts}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

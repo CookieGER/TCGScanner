@@ -1,6 +1,22 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.14', date: '2026-12-30', title: 'Preisalarm', news: [
+    'Mitteilung aufs iPhone, wenn ein Wunschpreis erreicht ist oder eine Karte aus deiner Sammlung stark steigt.',
+    'Einschalten im Konto unter „Preisalarm“, auf jedem Gerät einmal. Dort stehen auch die letzten Alarme.'] },
+  { version: '1.13', date: '2026-12-30', title: 'Master-Sets und automatische Ordner', news: [
+    'Der Set-Fortschritt zählt auf Wunsch jede Ausführung einzeln: Normal, Holo und Reverse.',
+    'Automatische Ordner füllen sich nach Regeln, zum Beispiel „alle Glurak“ oder „alles ab 20 €“.',
+    'Suche und Filter lassen sich direkt als automatischer Ordner speichern.'] },
+  { version: '1.12', date: '2026-12-30', title: 'Sammlung per Link zeigen', news: [
+    'Ein Link zeigt deine Sammlung auch Leuten ohne Konto (im Kontofenster), auf Wunsch mit Preisen und Wunschliste.',
+    'Der Link lässt sich jederzeit abschalten.'] },
+  { version: '1.11', date: '2026-12-30', title: 'Kalender für neue Sets', news: [
+    'Unter „Suchen“ steht das nächste Set mit Termin. Ein Tipp öffnet den Kalender für Deutsch, Englisch und Japanisch.',
+    'Unbestätigte Termine stehen getrennt von den offiziellen.'] },
+  { version: '1.10', date: '2026-12-30', title: 'Statistik und Tauschrechner', news: [
+    'Statistik hinter der Wert-Kachel: Gewinn seit dem Kauf, wertvollste Karten, Verteilung nach Set und Seltenheit.',
+    'Tauschrechner unter „Tausch“: beide Seiten zusammenstellen und sehen, ob der Tausch fair ist. Mit einem Freund oder jeder anderen Person.'] },
   { version: '1.9', date: '2026-12-30', title: 'Viele Karten auf einmal', news: [
     'Im Scanner auf „Binderseite“ wechseln und alle Karten einer Seite auf einmal erfassen, auch in Toploadern und mit leeren Fächern.',
     'Mit „Serie“ fotografierst du Karte für Karte ohne Pause und prüfst alles am Ende. Die Liste bleibt auf dem Gerät, bis du sie übernimmst.',

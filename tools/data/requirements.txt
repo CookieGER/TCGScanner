@@ -1,1 +1,2 @@
 psycopg[binary]==3.3.11
+pywebpush==2.5.0

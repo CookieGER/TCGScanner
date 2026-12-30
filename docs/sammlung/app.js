@@ -1,17 +1,23 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=4';
-import { initTrend } from './verlauf.js?v=4';
-import { initOrder } from './ordnung.js?v=7';
+import { initTrend } from './verlauf.js?v=5';
+import { initOrder } from './ordnung.js?v=9';
 import { initBackup } from './sicherung.js?v=3';
-import { initFriends } from './freunde.js?v=1';
+import { initFriends } from './freunde.js?v=2';
+import { initDeal } from './tausch.js?v=1';
+import { initStats } from './statistik.js?v=1';
+import { initShare } from './teilen.js?v=1';
+import { initAlarm } from './alarm.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=3';
+import { initVersions } from './versionen.js?v=8';
+import { initCalendar } from './kalender.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
 const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };
 const FINISH = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo' };
+const FINISHES = Object.keys(FINISH);
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const money = c => c == null ? 'kein Preis' : eur.format(c / 100);
@@ -22,6 +28,7 @@ const numberOf = c => c.number + (c.official_count ? '/' + c.official_count : ''
 function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 const message = e => !navigator.onLine || /fetch|network|load failed/i.test(e?.message || e || '') ? 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.' : `Das hat nicht geklappt: ${e?.message || e}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
+class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler
 let toastTimer;
 // Als Popover liegt der Hinweis auch über offenen Fenstern.
 function toast(t) {
@@ -51,6 +58,7 @@ for (const b of document.querySelectorAll('.langs [data-lang]')) b.onclick = () 
   if (b.dataset.lang === lang) return;
   setLang(b.dataset.lang);
   if (!$('scan').open) { openSet = null; search(); }
+  if ($('calendar').open) calendar.draw();
 };
 
 // --- Anmeldung ---------------------------------------------------------------
@@ -75,8 +83,8 @@ function rememberedUser() {
 
 async function enter(next) {
   if (next && next.id === user?.id) return;
-  if (!next) clearStand();
-  user = next; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset();
+  if (!next) { clearStand(); alarm.forget(); }
+  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -105,7 +113,7 @@ $('login-form').onsubmit = async e => {
   b.disabled = false;
 };
 $('account').onclick = () => { $('password-note').textContent = ''; $('new-password').value = ''; $('password-box').open = false; $('account-dialog').showModal(); };
-$('logout').onclick = () => db.auth.signOut({ scope: 'local' });
+$('logout').onclick = async () => { $('logout').disabled = true; await alarm.forget(); await db.auth.signOut({ scope: 'local' }); $('logout').disabled = false; };
 $('password-form').onsubmit = async e => {
   e.preventDefault(); $('password-note').textContent = '';
   const { error } = await db.auth.updateUser({ password: $('new-password').value });
@@ -124,7 +132,7 @@ let refreshRun = 0, fresh = false, setsFresh = false, loading = 0, standTime = n
 // Vergleicht zwei Stände, damit ein unveränderter nicht neu gezeichnet wird.
 const print = () => JSON.stringify([items, order.snapshot(), sets.length], (_, v) => v instanceof Set ? [...v].sort() : v);
 function redrawAll(history) {
-  drawCollection(); trend.load(items, history); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+  drawCollection(); trend.load(items, history); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
 }
 let standTimer;
 function keepStand() {
@@ -145,13 +153,13 @@ async function refresh() {
       all.push(...part); if (part.length < 1000) break;
     }
     const arrange = await order.load(all);
-    const loaded = setsFresh ? sets : check(await db.from('sets').select('id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
+    const loaded = setsFresh ? sets : check(await db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(name,series_name,lang)').order('release_date', { ascending: false, nullsFirst: false }))
       .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }) }));
     if (owner !== user?.id || run !== refreshRun) return;  // Ein neuerer Abruf ist unterwegs.
     const before = fresh || standTime ? print() : '';
     items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
-    keepStand(); friends.load();
+    keepStand(); friends.load(); alarm.load();
   } catch (e) {
     if (owner !== user?.id || run !== refreshRun) return;
     loadError = message(e); drawOffline();
@@ -181,7 +189,13 @@ const SORT = {
   dex: (a, b) => (a.dex_ids[0] ?? 1e9) - (b.dex_ids[0] ?? 1e9) || collator.compare(title(a), title(b)),
 };
 const sameCard = i => `${i.card_id} ${i.variant_key} ${i.lang}`;
-const SHOW = { double: (i, copies) => copies.get(sameCard(i)) > 1, loose: i => !i.folders.size, unpriced: i => i.price == null };
+// Exemplare derselben Karte in derselben Ausführung und Sprache, über alle Einträge
+let copiesFor = null, copies;
+function copiesOf(i) {
+  if (copiesFor !== items) { copiesFor = items; copies = new Map(); for (const o of items) copies.set(sameCard(o), (copies.get(sameCard(o)) || 0) + o.quantity); }
+  return copies.get(sameCard(i)) || 0;
+}
+const SHOW = { double: i => copiesOf(i) > 1, loose: i => !i.folders.size, unpriced: i => i.price == null };
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 
 const words = t => plain(t).split(/\s+/).filter(Boolean);
@@ -191,7 +205,7 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(items, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !count;
   $('value-note').textContent = `${cards(count)}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope);
+  order.drawScopes(); friends.draw(order.scope); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
   $('empty').hidden = !!count || order.scope !== 'all'; $('tools').hidden = !source.length; $('show-filter').hidden = wishing;
 
@@ -202,11 +216,11 @@ function drawCollection() {
   fillFilter('lang-filter', 'Alle Sprachen', new Map(langs.map(l => [l, LANGS[l]]))); $('lang-filter-row').hidden = langs.length < 2;
 
   const wanted = words($('filter').value), set = $('set-filter').value, rarity = $('rarity-filter').value, inLang = $('lang-filter').value, only = wishing ? '' : showOnly;
-  const copies = new Map(); if (only === 'double') for (const i of items) copies.set(sameCard(i), (copies.get(sameCard(i)) || 0) + i.quantity);
-  const shown = source.filter(i => (!set || i.set_id === set) && (!rarity || i.rarity === rarity) && (!inLang || i.lang === inLang) && (!only || SHOW[only](i, copies)) && (!wanted.length || matches(i, wanted))).sort(SORT[sortBy] || SORT.new);
+  const shown = source.filter(i => (!set || i.set_id === set) && (!rarity || i.rarity === rarity) && (!inLang || i.lang === inLang) && (!only || SHOW[only](i)) && (!wanted.length || matches(i, wanted))).sort(SORT[sortBy] || SORT.new);
   order.setShown(shown);
   const active = [set, rarity, inLang, only].filter(Boolean).length, n = sum(shown, order.units);
   $('filter-count').hidden = !active; $('filter-count').textContent = active; $('filter-open').setAttribute('aria-label', active ? `Sortieren und filtern, ${active} aktiv` : 'Sortieren und filtern');
+  $('filters-folder').hidden = !order.ready || order.scope !== 'all' || !currentFilter();
   $('filter-clear').hidden = !active || order.picking; $('filters-done').textContent = n ? `${cards(n)} zeigen` : 'Keine Karte passt dazu';
   for (const b of $('sort').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.sort === sortBy));
   for (const b of $('show-filter').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.show === showOnly));
@@ -225,6 +239,12 @@ function drawCollection() {
     for (let n = 0; n < g.list.length; n += 9) pages.push(el('div', 'page', ...g.list.slice(n, n + 9).map(binderPocket)));
     return g.title ? [el('section', pages.length > 1 ? 'wide' : '', el('h2', '', g.title), ...pages)] : pages;
   }));
+}
+// Suche und Filter als Regeln für einen automatischen Ordner. „Ohne Ordner“ und „Ohne Preis“ ergeben dort keinen Sinn.
+function currentFilter() {
+  const all = { text: $('filter').value.trim(), set_id: $('set-filter').value, rarity: $('rarity-filter').value, lang: $('lang-filter').value, double: showOnly === 'double' };
+  const rules = Object.fromEntries(Object.entries(all).filter(([, v]) => v));
+  return Object.keys(rules).length ? rules : null;
 }
 // Der Suchtext eines Eintrags ändert sich nicht, deshalb wird er nur einmal gebaut.
 const texts = new WeakMap();
@@ -285,6 +305,24 @@ function variantName(v) {
 
 // --- Suche und Sets ----------------------------------------------------------
 
+// Master-Set: Jede Karte zählt in jeder gewöhnlichen Ausführung. Was dazugehört, entscheidet die Datenbank (master_variants).
+let master = false, extras = false, setVariants = null, progress = null; try { master = localStorage.getItem('master-set') === '1'; } catch { /* privater Modus */ }
+$('set-mode').onclick = e => {
+  const next = e.target.closest('[data-mode]')?.dataset.mode; if (!next || (next === 'master') === master) return;
+  master = next === 'master'; try { localStorage.setItem('master-set', master ? '1' : '0'); } catch { /* privater Modus */ }
+  search();
+};
+const missingFunction = e => ['PGRST202', '42883'].includes(e?.code) ? 'Master-Sets gibt es, sobald die Datenbank aktualisiert ist.' : message(e);
+// Fortschritt aller Sets. Er gilt, bis sich Sammlung oder Sprache ändern.
+async function loadProgress() {
+  const mine = { items, lang, sets: null }; progress = mine;
+  try {
+    const rows = check(await db.rpc('master_progress', { p_lang: lang })); if (progress !== mine) return;
+    mine.sets = new Map(rows.map(r => [r.set_id, r]));
+  } catch (e) { if (progress !== mine) return; mine.error = missingFunction(e); }
+  if (!openSet && !$('query').value.trim()) drawSets();
+}
+
 let openSet = null, haveFilter = '', searchRun = 0, found = [], searchTimer;
 let counted = null, counts;
 function ownedCount(id, l) {
@@ -317,7 +355,8 @@ $('more').onclick = () => search(true);
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
   $('search-title').textContent = openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Karten suchen'; $('set-back').hidden = !openSet;
-  $('have').hidden = !openSet; drawSetHits(q);
+  $('have').hidden = !openSet; $('set-mode').hidden = !openSet && !!q; drawSetHits(q);
+  for (const b of $('set-mode').children) b.setAttribute('aria-pressed', String((b.dataset.mode === 'master') === master));
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
   if (!more) $('search-note').textContent = 'Suche läuft …';
@@ -330,12 +369,24 @@ async function search(more = false) {
     more ? $('results').append(...nodes) : $('results').replaceChildren(...nodes);
     $('more').hidden = part.length <= PAGE;
     $('search-note').textContent = found.length ? '' : 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.';
-  } catch (e) { if (run === searchRun) $('search-note').textContent = message(e); }
+  } catch (e) { if (run === searchRun) $('search-note').textContent = e instanceof Hint ? e.message : message(e); }
   if (run === searchRun) $('more').disabled = false;
 }
 
 // Ein Set kommt vollständig, damit sich „Fehlt“ und der Fortschritt berechnen lassen.
 async function searchSet(q, run) {
+  if (master && setVariants?.id !== openSet.id) {
+    const id = openSet.id, list = [];
+    try {
+      for (;;) {
+        const part = check(await db.rpc('set_variants', { p_set_id: id }).order('card_id').order('variant_key').range(list.length, list.length + 999));
+        list.push(...part); if (part.length < 1000) break;
+      }
+    } catch (e) { throw new Hint(missingFunction(e)); }
+    if (run !== searchRun) return;
+    const of = new Map(); for (const v of list) of.set(v.card_id, [...(of.get(v.card_id) || []), v]);
+    setVariants = { id, of };
+  }
   const all = [];
   for (;;) {
     const part = check(await db.rpc('search_cards', { p_query: q, p_lang: lang, p_set_id: openSet.id, p_limit: 200, p_offset: all.length }));
@@ -345,36 +396,45 @@ async function searchSet(q, run) {
   found = all; $('more').hidden = true; drawSet();
 }
 function drawSet() {
-  const owned = new Set(items.filter(i => i.lang === lang).map(i => i.card_id)), have = found.filter(c => owned.has(c.card_id)), missing = found.filter(c => !owned.has(c.card_id));
-  const friend = friends.sharing().find(p => p.friend_id === haveFilter), theirs = friend ? found.filter(c => friends.has(friend, c)) : [];
+  // Beim Umschalten steht kurz noch die alte Liste da, bis die Ausführungen geladen sind.
+  const each = master && setVariants?.id === openSet.id, id = each ? c => `${c.card_id} ${c.variant_key}` : c => c.card_id;
+  const all = each ? found.flatMap(c => (setVariants.of.get(c.card_id) || []).filter(v => extras || v.in_master).sort((a, b) => b.in_master - a.in_master || FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish) || collator.compare(variantName(a), variantName(b))).map(v => ({ ...c, ...v }))) : found;
+  $('have-extra').hidden = !each || ![...setVariants.of.values()].some(l => l.some(v => !v.in_master)); $('have-extra').setAttribute('aria-pressed', String(extras));
+  const owned = new Map(); for (const i of items) if (i.lang === lang) owned.set(id(i), (owned.get(id(i)) || 0) + i.quantity);
+  const have = all.filter(c => owned.has(id(c))), missing = all.filter(c => !owned.has(id(c)));
+  const friend = friends.sharing().find(p => p.friend_id === haveFilter), theirs = !friend ? [] : all.filter(c => each ? friend.items.some(i => i.lang === lang && id(i) === id(c)) : friends.has(friend, c));
   if (!friend && !['', 'have', 'missing'].includes(haveFilter)) haveFilter = '';
   $('have').querySelectorAll('.of-friend').forEach(b => b.remove());
   $('have').append(...friends.sharing().map(p => { const b = el('button', 'chip of-friend', `Hat ${p.name}`); b.type = 'button'; b.dataset.have = p.friend_id; return b; }));
-  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : found;
-  for (const b of $('have').children) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
+  const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? theirs : all;
+  for (const b of $('have').querySelectorAll('[data-have]')) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
-    const b = pocket(c, ownedCount(c.card_id, c.lang), numberOf(c), c.price, () => openCard(c));
-    b.classList.toggle('missing', !owned.has(c.card_id)); friends.mark(b, c); return b;
+    const b = pocket(c, owned.get(id(c)) || 0, each ? `${c.number} ${variantName(c)}` : numberOf(c), c.price, () => openCard(c));
+    b.classList.toggle('missing', !owned.has(id(c))); if (!each) friends.mark(b, c); return b;
   }));
   $('search-note').textContent = !found.length ? 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer, z. B. 4/102.'
-    : friend ? `${friend.name} hat ${theirs.length} von ${found.length}, davon fehlen dir ${theirs.filter(c => !owned.has(c.card_id)).length}` : `${have.length} von ${found.length} gesammelt${missing.length ? `. Die fehlenden kosten zusammen etwa ${eur.format(sum(missing, c => c.price || 0) / 100)}` : ''}`;
+    : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !owned.has(id(c))).length}` : `${have.length} von ${all.length}${each ? ' Ausführungen' : ''} gesammelt${missing.length ? `. Die fehlenden kosten zusammen etwa ${eur.format(sum(missing, c => c.price || 0) / 100)}` : ''}`;
 }
+$('have-extra').onclick = () => { extras = !extras; drawSet(); };
 $('have').onclick = e => { const b = e.target.closest('[data-have]'); if (b) { haveFilter = b.dataset.have; if (found.length) drawSet(); } };
 
+function showSet(s) { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
 function drawSets() {
+  if (master && (progress?.items !== items || progress.lang !== lang)) loadProgress();
+  $('search-note').textContent = master ? progress.error || 'Jede Karte zählt in jeder Ausführung, also Normal, Holo und Reverse einzeln.' : '';
   const have = new Map();
   for (const i of items) if (i.lang === lang) have.set(i.set_id, (have.get(i.set_id) || new Set()).add(i.card_id));
   const series = new Map();
   for (const s of sets.flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ ...s, ...t })))) { const k = s.series_name || 'Weitere'; series.set(k, [...(series.get(k) || []), s]); }
   const row = s => {
-    const n = have.get(s.id)?.size || 0, total = s.total_count || s.official_count || 0;
-    const b = el('button', 'set', el('b', '', setName({ ...s, set_name: s.name })), el('span', '', n ? `${n} von ${total}` : String(total)));
+    const p = master && progress.sets?.get(s.id), n = master ? p?.owned || 0 : have.get(s.id)?.size || 0, total = master ? p?.total || 0 : s.total_count || s.official_count || 0;
+    const b = el('button', 'set', el('b', '', setName({ ...s, set_name: s.name })), el('span', '', n ? `${n} von ${total}` : total ? String(total) : ''));
     if (n && total) { const p = el('progress'); p.max = total; p.value = n; p.setAttribute('aria-label', 'Gesammelt'); b.append(p); }
-    b.onclick = () => { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }; return b;
+    b.onclick = () => showSet(s); return b;
   };
   const section = (name, list) => el('section', '', el('h2', '', name), ...list.map(row));
   const started = [...series.values()].flat().filter(s => have.has(s.id));
-  $('sets').replaceChildren(...(started.length ? [section('Angefangen', started)] : []), ...[...series].map(([name, list]) => section(name, list)));
+  $('sets').replaceChildren(...(sets.length ? [calendar.tile()] : []), ...(started.length ? [section('Angefangen', started)] : []), ...[...series].map(([name, list]) => section(name, list)));
 }
 // Passt die Suche auf ganze Sets, stehen sie über den Karten.
 function drawSetHits(q) {
@@ -382,7 +442,7 @@ function drawSetHits(q) {
     .filter(s => { const t = plain(`${s.name} ${s.abbreviation || ''}`); return wanted.every(w => t.includes(w)); }).slice(0, 4);
   $('set-hits').replaceChildren(...hits.map(s => {
     const b = el('button', 'chip', `Set: ${setName({ ...s, set_name: s.name })}`); b.type = 'button';
-    b.onclick = () => { openSet = s; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }; return b;
+    b.onclick = () => showSet(s); return b;
   }));
 }
 function markOwned() {
@@ -551,7 +611,7 @@ const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, ar
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection,
+  get db() { return db; }, items: () => items, sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(),
 });
 initBackup({
   get db() { return db; }, items: () => items, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
@@ -559,11 +619,27 @@ initBackup({
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
   get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
-  changed: () => { drawCollection(); markOwned(); },
+  openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); },
+});
+const deal = initDeal({
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
+});
+const stats = initStats({
+  items: () => items, el, money, cards, setName, row: trend.row, change: trend.change,
+  // Zeigt in der Ansicht „Karten“ nur, was zu einer Zeile der Verteilung gehört.
+  filterBy(field, value) { order.home(); $(field).value = value; drawCollection(); },
+});
+initShare({ get db() { return db; }, userId: () => user.id, check, message, toast });
+const alarm = initAlarm({
+  get db() { return db; }, items: () => items, userId: () => user?.id, el, check, message, money, toast, face, openCard, variantName, numberOf, title, foreign,
 });
 const scan = initScan({
   openCard, pocket, el, ownedCount, numberOf, language: () => lang, userId: () => user?.id, cards, message, variantName, lookup, addMany,
   folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
+});
+const calendar = initCalendar({
+  el, sets: () => sets, language: () => lang, setName, openSet: showSet,
+  owned: id => new Set(items.filter(i => i.set_id === id && i.lang === lang).map(i => i.card_id)).size,
 });
 setLang(lang);
 initSheets();
