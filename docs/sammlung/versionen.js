@@ -5,6 +5,10 @@ export const VERSIONS = [
     'Im Browser am Computer steht das Menü jetzt links, und die Karten nutzen die ganze Breite.',
     'Eine geöffnete Karte erscheint neben der Übersicht. Du klickst einfach auf die nächste oder nimmst die Pfeiltasten.',
     'Esc schließt die Karte, die Taste / springt in die Suche. Auf iPhone und iPad bleibt alles wie bisher.'] },
+  { version: '1.28', date: '2026-12-30', title: 'Schönere Kartenansicht und Cardmarket-Seite', news: [
+    'In der geöffneten Karte stehen Preisverlauf, Kaufpreis und Notiz sowie Ordner und Tausch jetzt kompakt untereinander, jeweils mit Symbol. Zugeklappt siehst du darunter, was schon eingetragen ist.',
+    '„Für Cardmarket“ führt dich jetzt in drei Schritten: Druck wählen, Liste kopieren, bei Cardmarket einfügen.',
+    'Anzahl und Preis stehen dort groß oben. Hilfe, der Text und die einzelnen Karten lassen sich bei Bedarf aufklappen.'] },
   { version: '1.27', date: '2026-12-30', title: 'Tauschbare Karten auf einen Blick', news: [
     'Fehlt dir in einem Set eine Karte und ein Freund hat sie doppelt oder auf der Tauschliste, ist sie jetzt gelb umrandet und als „Tauschbar“ markiert.',
     'Tippst du im Set auf einen Freund, stehen diese Karten vorn.',

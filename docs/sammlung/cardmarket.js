@@ -39,6 +39,7 @@ export function writeLines(found, exact) {
   return { parts, count: all.length, loose: loose.size, reverse: reverse.size, foil: foil.size, unknown };
 }
 
+const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11.5" height="12" rx="2"/><path d="M15.5 5.5V5A1.5 1.5 0 0 0 14 3.5H5.5A1.5 1.5 0 0 0 4 5v9a1.5 1.5 0 0 0 1.5 1.5"/></svg>';
 const $ = id => document.getElementById(id);
 
 // Seltenheiten einer Karte. Bei Yu-Gi-Oh! ist das die Ausführung. Ohne Ausführung nennt der Katalog dort alle, getrennt mit „ / “.
@@ -94,18 +95,23 @@ export function initWants(app) {
     drawPick();
     const list = chosen(), all = base().length, less = list.length < all, open = list.filter(c => !app.wishes().some(w => covers(w, c))), unpriced = list.filter(c => c.price == null).length;
     for (const [n, b] of [...$('wants-range').children].entries()) b.setAttribute('aria-pressed', String(n === at));
-    $('wants-sum').textContent = !all ? wishable ? 'Hier fehlt nichts.' : 'Hier steht keine Karte.' : !list.length ? 'Keine Karte passt zu deiner Auswahl.' : `${less ? `${list.length} von ${cards(all)} ausgewählt` : wishable ? `${cards(list.length)} ${list.length === 1 ? 'fehlt' : 'fehlen'}` : cards(list.length)}, zusammen etwa ${money(list.reduce((n, c) => n + (c.price || 0), 0))}${unpriced ? `. ${unpriced} davon ohne Preis` : ''}`;
+    const part = (main, sub) => app.el('p', '', app.el('b', '', main), app.el('span', 'quiet', sub));
+    $('wants-sum').className = list.length ? 'filled' : '';
+    $('wants-sum').replaceChildren(...!all ? [wishable ? 'Hier fehlt nichts.' : 'Hier steht keine Karte.'] : !list.length ? ['Keine Karte passt zu deiner Auswahl.']
+      : [part(cards(list.length), less ? `von ${all} ausgewählt` : wishable ? list.length === 1 ? 'fehlt' : 'fehlen' : 'in der Liste'),
+        part(money(list.reduce((n, c) => n + (c.price || 0), 0)), unpriced ? `ungefähr, ${unpriced} ohne Preis` : 'ungefährer Preis')]);
     $('wants-wish').hidden = !wishable || !list.length; $('wants-wish').disabled = !open.length;
     $('wants-wish').textContent = !open.length ? 'Steht alles auf der Wunschliste' : open.length < list.length ? `Restliche ${open.length} auf die Wunschliste` : less ? `Diese ${cards(open.length)} auf die Wunschliste` : 'Auf die Wunschliste';
     $('wants-unwish').hidden = !wishable || !bare().length; $('wants-unwish').textContent = `${cards(bare().length)} von der Wunschliste nehmen`;
-    $('wants-market').hidden = !list.length; $('wants-print').hidden = !GAMES[game()].exact; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
+    $('wants-market').hidden = !list.length; $('wants-market-title').hidden = !wishable; $('wants-step-print').hidden = !GAMES[game()].exact; $('wants-link').href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Wants`;
     for (const b of $('wants-print').children) b.setAttribute('aria-pressed', String((b.dataset.print === 'exact') === exact));
+    $('wants-print-note').textContent = exact ? 'Cardmarket sucht die Karte nur aus dem jeweiligen Set.' : `Cardmarket nimmt jeden Druck mit gleichem Namen${game() === 'pokemon' ? ' und gleichen Attacken' : ''}, auch aus anderen Sets.`;
     $('wants-copies').replaceChildren(); $('wants-notes').replaceChildren(); $('wants-preview').hidden = $('wants-direct').hidden = true; $('wants-text').textContent = found ? '' : 'Namen bei Cardmarket werden geladen …';
     if (!found || !list.length) return;
     const wanted = new Set(list), lines = found.filter(f => wanted.has(f.card));
     const named = !GAMES[game()].exact, { parts, count, loose, reverse, foil, unknown } = writeLines(lines, exact && !named), notes = [];
     $('wants-copies').replaceChildren(...parts.map((text, n) => {
-      const b = app.el('button', 'primary', parts.length > 1 ? `Teil ${n + 1} von ${parts.length} kopieren` : 'Liste kopieren'); b.type = 'button';
+      const b = app.el('button', 'primary with-icon'); b.innerHTML = COPY; b.append(parts.length > 1 ? `Teil ${n + 1} von ${parts.length} kopieren` : 'Liste kopieren'); b.type = 'button';
       b.onclick = async () => {
         try { await navigator.clipboard.writeText(text); app.toast(parts.length > 1 ? `Teil ${n + 1} kopiert` : 'Liste kopiert'); }
         catch { $('wants-preview').open = true; app.toast('Kopieren hat nicht geklappt. Markiere den Text unten.'); }
@@ -114,7 +120,6 @@ export function initWants(app) {
     }));
     $('wants-preview').hidden = !count; $('wants-lines').value = parts.join('\n\n');
     if (named) notes.push(`Bei ${GAMES[game()].name} steht nur der Name in der Liste. Cardmarket nimmt dann jeden Druck, auch aus anderen Sets.`);
-    else if (!exact) notes.push(`Cardmarket nimmt dann jeden Druck mit gleichem Namen${game() === 'pokemon' ? ' und gleichen Attacken' : ''}, auch aus anderen Sets.`);
     if (loose) notes.push(`${loose === 1 ? 'Eine Zeile lässt' : `${loose} Zeilen lassen`} sich beim Einfügen nicht auf den Druck festlegen. Dort gilt jeder Druck.`);
     if (reverse) notes.push(`${reverse} Reverse-${reverse === 1 ? 'Karte steht' : 'Karten stehen'} als normale Karte in der Liste. „Reverse Holo“ stellst du bei Cardmarket am Eintrag ein.`);
     if (foil) notes.push(`${cards(foil)} in Foil ${foil === 1 ? 'steht' : 'stehen'} ohne diesen Zusatz in der Liste. „Foil“ stellst du bei Cardmarket am Eintrag ein.`);
@@ -123,7 +128,7 @@ export function initWants(app) {
     $('wants-notes').replaceChildren(...notes.map(t => app.el('li', '', t)));
     // Erkennt Cardmarket eine Zeile nicht, führt der Link zur Karte selbst. Dort steht ein Knopf für die Wants-Liste.
     const direct = new Map(lines.filter(f => f.product).map(f => [f.product.product_id, f.card]));
-    $('wants-direct').hidden = !direct.size;
+    $('wants-direct').hidden = !direct.size; $('wants-direct-count').textContent = cards(direct.size);
     $('wants-links').replaceChildren(...[...direct].map(([id, c]) => { const a = app.el('a', '', app.label(c)); a.href = `https://www.cardmarket.com/de/${GAMES[game()].market}/Products?idProduct=${id}`; a.target = '_blank'; a.rel = 'noopener'; return app.el('li', '', a); }));
     if (!count) $('wants-text').textContent = 'Zu diesen Karten kennen wir keine Produkte bei Cardmarket.';
   }

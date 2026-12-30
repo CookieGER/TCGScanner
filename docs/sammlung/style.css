@@ -330,7 +330,7 @@ details .pair{margin-bottom:12px}
 .sleeve .star{position:absolute;top:2px;right:5px;color:var(--accent);font-size:18px;line-height:1.2;text-shadow:0 1px 3px #000}
 #binder-nav{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;text-align:center;font-variant-numeric:tabular-nums}#binder-nav button{display:grid;place-items:center;padding:0;min-height:44px}#binder-nav svg{width:24px;height:24px}
 #binder-open .bar{position:static;flex-wrap:nowrap}#binder-open .bar button{padding-inline:12px}#binder-open .bar .primary{flex:2 1 auto}
-.stack.tight{gap:6px}#wants h3{font-size:18px;color:var(--ink);margin:0}#wants-text:empty,#wants-notes:empty,#wants-copies:empty{display:none}#wants-notes{margin:0;padding-left:18px;display:grid;gap:4px}#wants-lines{font-size:14px;line-height:1.5;white-space:pre;overflow:auto}
+.stack.tight{gap:6px}#wants h3{font-size:18px;color:var(--ink);margin:0}#wants .steps h3{font-size:17px;line-height:30px}#wants-text:empty,#wants-notes:empty,#wants-copies:empty{display:none}#wants-notes{margin:0;padding:0;list-style:none;display:grid;gap:4px}#wants-lines{font-size:14px;line-height:1.5;white-space:pre;overflow:auto}
 @media(min-width:700px){#binder-open{max-width:640px}}
 @media(min-width:900px){
   #binder-open{max-width:min(1240px,94vw)}#binder-pages .leaf,.leaf.inside{display:grid;flex-basis:50%}.leaf:nth-child(even){scroll-snap-align:none;justify-items:start}.leaf:nth-child(odd){justify-items:end}
@@ -399,7 +399,7 @@ details .pair{margin-bottom:12px}
 #match-bar{align-self:center;justify-self:center;z-index:1;display:grid;grid-template-columns:repeat(5,56px);gap:6px}#match-bar button{display:grid;place-items:center;min-height:48px;padding:0;background:none;font-weight:600}#match-bar svg{width:26px;height:26px}
 #match-setup #match-game{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 @container(max-width:180px){.middle .what{font-size:13px}.middle .value[data-length]{font-size:min(38cqw,var(--high))}.middle .value[data-length="3"]{font-size:min(28cqw,var(--high))}.side>.less,.side>.more{padding-inline:8px;font-size:26px}.many button{font-size:13px;gap:3px}}
-#wants-links{margin:0;padding:0;list-style:none}#wants-links a{display:flex;align-items:center;min-height:44px;color:var(--accent)}
+#wants-links{margin:0;padding:0;list-style:none}#wants-links a{display:flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none}#wants-links li+li{border-top:1px solid #2c3a5c}
 
 /* Kartenbild groß ansehen (gross.js) */
 #card-image,#shown-image{display:block;min-height:0;padding:0;background:none;align-self:start;border-radius:9px}#card-image{width:100%}
@@ -408,3 +408,20 @@ dialog#zoom{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;pa
 #zoom button{container-type:size;display:grid;place-items:center;width:100%;height:100%;padding:0;border:solid transparent;border-width:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));border-radius:0;background:none;cursor:zoom-out}#zoom button:focus-visible{outline-offset:-3px}
 #zoom canvas{display:block;width:min(100cqw,100cqh*var(--ratio));aspect-ratio:var(--ratio);border-radius:4.5%/3.2%;transform-origin:0 0}
 #wants-rarity .chip{max-width:100%}#wants-max[aria-invalid=true]{border-color:var(--bad)}
+
+/* Aufklappbare Zeilen mit Symbol in einer Kachel. Zugeklappt steht darunter, was schon eingetragen ist. */
+.rows{border-radius:16px;background:var(--pocket);overflow:hidden}.rows details{padding-inline:16px 14px}.rows details:not([hidden])~details{border-top:1px solid #2c3a5c}
+.rows summary{display:grid;grid-template-columns:23px minmax(0,1fr) 17px;align-items:center;align-content:center;gap:0 14px;min-height:54px;margin-inline:-16px -14px;padding:8px 14px 8px 16px;color:var(--ink);touch-action:manipulation}.rows summary:focus-visible{outline-offset:-3px}
+.rows summary svg{grid-row:1/3;width:23px;height:23px;color:var(--accent)}.rows summary svg:last-child{grid-column:3;width:17px;height:17px;color:var(--quiet);transition:rotate .2s}.rows [open]>summary svg:last-child{rotate:180deg}
+.rows .name:has(+.sub:empty),.rows [open]>summary .name{grid-row:1/3}.rows summary .sub{grid-column:2;color:var(--quiet);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rows .sub:empty,.rows [open]>summary .sub{display:none}
+.rows details[open]{padding-bottom:16px}.rows .variant{background:var(--page)}.rows .plot .dot{stroke:var(--pocket)}
+.fine{font-size:13px}
+/* Für Cardmarket: Summe als Kachel, darunter drei nummerierte Schritte */
+#wants-sum.filled{display:grid;grid-template-columns:1fr auto;gap:12px;padding:12px 16px;border-radius:16px;background:var(--pocket)}#wants-sum p{display:grid;align-content:start}#wants-sum p+p{text-align:right}#wants-sum b{font:700 22px/1.25 var(--display);font-variant-numeric:tabular-nums}
+.with-icon{display:flex;align-items:center;justify-content:center;gap:10px}.with-icon svg{flex:none;width:21px;height:21px}
+.steps{display:grid;grid-template-columns:minmax(0,1fr);margin:4px 0;padding:0;list-style:none;counter-reset:step}
+.steps>li{counter-increment:step;position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0 0 22px 44px}.steps>li:last-child{padding-bottom:4px}
+.steps>li::before{content:counter(step);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--raised);color:var(--accent);font:700 16px/30px var(--display);text-align:center}
+.steps>li:not(:last-child)::after{content:"";position:absolute;left:14px;top:36px;bottom:6px;width:2px;border-radius:1px;background:var(--raised)}
+.hints{margin:0;padding-left:18px;display:grid;gap:8px}
+@media(prefers-reduced-motion:reduce){.rows summary svg:last-child{transition:none}}
