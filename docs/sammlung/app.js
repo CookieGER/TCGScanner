@@ -36,9 +36,17 @@ class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehle
 let toastTimer;
 // Als Popover liegt der Hinweis auch über offenen Fenstern.
 function toast(t) {
-  const box = $('toast'); box.hidePopover?.(); box.textContent = t; box.showPopover?.();
+  const box = $('toast'); box.hidePopover?.(); box.textContent = t; box.showPopover?.(); placeToast();
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidePopover?.(); box.textContent = ''; }, 3000);
 }
+// Der Hinweis steht über den Knöpfen am unteren Rand, auch wenn darunter gerade ein Fenster auf- oder zugeht.
+function placeToast() {
+  if (!$('toast').textContent) return;
+  const controls = [$('tabs'), ...document.querySelectorAll('dialog[open] .bar, #binder-open[open] #binder-nav')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top < innerHeight).sort((a, b) => b.bottom - a.bottom);
+  let edge = innerHeight; for (const r of controls) if (r.bottom > edge - 60) edge = Math.min(edge, r.top);
+  $('toast').style.bottom = edge < innerHeight ? `${innerHeight - edge + 10}px` : '';
+}
+for (const type of ['close', 'transitionend']) document.addEventListener(type, e => { if (e.target.matches?.('dialog')) placeToast(); }, true);
 
 // Bei japanischen Karten steht der deutsche oder englische Name dabei.
 const translation = c => c.lang === 'ja' && c.other_names?.[0] || '';

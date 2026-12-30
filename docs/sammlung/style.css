@@ -203,7 +203,7 @@ details .pair{margin-bottom:12px}
 .finish{min-height:44px;padding:6px 22px 6px 8px;font-size:14px;background-position:right 6px center}
 #hits-slot{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px}#hits-photo canvas{width:100%;border-radius:7px;display:block}#hits-slot>div:last-child{display:grid;align-content:start;gap:12px}
 #hits .pocket[aria-pressed]{opacity:1}
-#toast{position:fixed;inset:auto;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);margin:0;border:0;background:var(--ink);color:#16213a;border-radius:12px;padding:10px 16px;font-weight:600;z-index:3}#toast:empty{display:none}
+#toast{position:fixed;inset:auto;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);margin:0;border:0;background:var(--ink);color:#16213a;border-radius:12px;padding:10px 16px;font-weight:600;z-index:3;pointer-events:none}#toast:empty{display:none}
 #versions-list{display:grid;gap:22px}#versions h3{font-size:18px;color:var(--ink);margin:0}#versions ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
 /* Tablet und Computer: mehrere Ordnerseiten liegen nebeneinander, jede behält ihre neun Taschen. */
 @media(min-width:700px){
