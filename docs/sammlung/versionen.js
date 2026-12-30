@@ -1,10 +1,28 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
-  { version: '1.26.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
+  { version: '1.30.1', date: '2026-12-30', title: 'Promokarten vervollständigt', news: [
     'Die MEP-Promos haben jetzt Bilder, und der Scanner erkennt sie. Bisher fehlten dort alle Bilder.',
     'Rund 30 MEP-Promos, die es nur unter „Englisch“ gab, stehen jetzt auch unter „Deutsch“, zum Beispiel Nidorina 101.',
     'Auch bei älteren Promos und einigen Trainer Kits sind fehlende Bilder ergänzt, bei neuen Promos zudem Preise.'] },
+  { version: '1.30', date: '2026-12-30', title: 'Ansicht für den Computer', news: [
+    'Im Browser am Computer steht das Menü jetzt links, und die Karten nutzen die ganze Breite.',
+    'Eine geöffnete Karte erscheint neben der Übersicht. Du klickst einfach auf die nächste oder nimmst die Pfeiltasten.',
+    'Esc schließt die Karte, die Taste / springt in die Suche. Auf iPhone und iPad bleibt alles wie bisher.'] },
+  { version: '1.29', date: '2026-12-30', title: 'Freundschaftsanfragen fallen auf', news: [
+    'Wartet eine Freundschaftsanfrage auf dich, steht unten am Punkt „Profil“ und dort bei „Freunde“ eine gelbe Markierung.',
+    'Hast du Mitteilungen eingeschaltet, meldet sich auch dein Gerät. Das kann tagsüber bis zu einer Stunde dauern, nachts bleibt es still.'] },
+  { version: '1.28', date: '2026-12-30', title: 'Schönere Kartenansicht und Cardmarket-Seite', news: [
+    'In der geöffneten Karte stehen Preisverlauf, Kaufpreis und Notiz sowie Ordner und Tausch jetzt kompakt untereinander, jeweils mit Symbol. Zugeklappt siehst du darunter, was schon eingetragen ist.',
+    '„Für Cardmarket“ führt dich jetzt in drei Schritten: Druck wählen, Liste kopieren, bei Cardmarket einfügen.',
+    'Anzahl und Preis stehen dort groß oben. Hilfe, der Text und die einzelnen Karten lassen sich bei Bedarf aufklappen.',
+    'Karten mit dem Aufdruck zum Jubiläum heißen in der Ausführung jetzt „30 Jahre“ statt „30th-anniversary“.'] },
+  { version: '1.27', date: '2026-12-30', title: 'Tauschbare Karten auf einen Blick', news: [
+    'Fehlt dir in einem Set eine Karte und ein Freund hat sie doppelt oder auf der Tauschliste, ist sie jetzt gelb umrandet und als „Tauschbar“ markiert.',
+    'Tippst du im Set auf einen Freund, stehen diese Karten vorn.',
+    'Dein Name lässt sich im Fenster „Freunde“ wieder ändern.'] },
+  { version: '1.26.1', date: '2026-12-30', title: 'Hinweise verdecken keine Knöpfe', news: [
+    'Kurze Hinweise wie „4 Karten auf die Wunschliste gesetzt“ stehen jetzt über den Knöpfen am unteren Rand.'] },
   { version: '1.26', date: '2026-12-30', title: 'Wantliste auswählen', news: [
     'In der Wantliste eines Set-Binders wählst du jetzt, welche fehlenden Karten du möchtest: nach Seltenheit, zum Beispiel nur Häufig, und mit einem Höchstpreis je Karte.',
     'Anzahl und Summe passen sich sofort an. Die Auswahl gilt für die Wunschliste und für den Text für Cardmarket.',

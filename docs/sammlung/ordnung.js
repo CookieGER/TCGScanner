@@ -215,7 +215,7 @@ export function initOrder(app) {
   function drawCardSummary() {
     const names = manual().filter(f => cardFolders().has(f.id)).map(f => f.name), n = Number($('trade-quantity').value);
     if (n) names.push(`${n} zum Tauschen`);
-    $('order-summary').textContent = names.length ? `Ordner und Tausch: ${names.join(', ')}` : 'Ordner und Tausch';
+    $('order-state').textContent = names.join(', ');
   }
   const cardFolders = () => new Set([...$('card-folders').querySelectorAll('input:checked')].map(i => i.value));
   function fillCard(existing) {

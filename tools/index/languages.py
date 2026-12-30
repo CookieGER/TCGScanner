@@ -123,7 +123,8 @@ def build():
 
     # Deutsche Karten, die neu sind oder erst jetzt ein Bild haben, kommen hinten ans deutsche Verzeichnis. Dazu Promos,
     # die TCGdex nur englisch führt, mit erschlossenem Namen wie in der Datenbank (store_missing_german).
-    behind = [c | {'name': sync.GERMAN_NAMES.get(c['id']) or lookup[0].get(c['name']) or lookup[1].get((c.get('dexId') or [0])[0])} for c in src['en']
+    behind = [c | {'name': sync.GERMAN_NAMES[c['id']] if c['id'] in sync.GERMAN_NAMES else
+                   lookup[0].get(c['name']) or lookup[1].get((c.get('dexId') or [0])[0])} for c in src['en']
               if c['set']['id'] in sync.GERMAN_BEHIND and c['localId'].isdigit()]
     german_sets, unseen = {s['id']: s for s in src['sets']['de']}, {c['id']: c for c in rest}
     for c in src['de'] + [c for c in behind if c['name']]:

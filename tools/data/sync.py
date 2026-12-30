@@ -12,6 +12,7 @@
   python sync.py sealed    versiegelte Produkte mit Preis von Cardmarket übernehmen
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
+  python sync.py requests  neue Freundschaftsanfragen als Mitteilung verschicken
 
 Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort in der URL).
 """
@@ -437,7 +438,8 @@ def store_english(conn, english):
 # TCGdex trägt die deutschen Fassungen neuer Promos oft erst Monate später nach. Bei älteren Reihen ist die Lücke
 # meist echt, dort gab es die Karte nie auf Deutsch.
 GERMAN_BEHIND = ['mep']
-GERMAN_NAMES = {'mep-120': 'Feierliche Fanfare'}   # was sich nicht erschließen lässt, vom Kartenbild
+# Vom Kartenbild abgelesen, wo der erschlossene Name fehlt oder falsch wäre. None: gibt es nur auf Englisch.
+GERMAN_NAMES = {'mep-120': 'Feierliche Fanfare', 'mep-028': None}
 
 
 def store_missing_german(conn, only_english):
@@ -452,7 +454,8 @@ def store_missing_german(conn, only_english):
         *fixed, image = rest
         if '/en/' in (image or '') and exists(image.replace('/en/', '/de/') + '/low.webp'):
             image = image.replace('/en/', '/de/')
-        german = GERMAN_NAMES.get(card_id) or by_english.get(name) or (by_dex.get(dex[0]) if len(dex) == 1 and ' ' not in name else None)
+        german = GERMAN_NAMES[card_id] if card_id in GERMAN_NAMES else \
+            by_english.get(name) or (by_dex.get(dex[0]) if len(dex) == 1 and ' ' not in name else None)
         if number.isdigit() and german:
             rows.append((card_id, 'de', german, *fixed, image, [name] if name != german else []))
     with conn.transaction(), conn.cursor() as cur:
@@ -1069,11 +1072,11 @@ def alert_text(alerts):
     return f'{len(alerts)} Preisalarme', '\n'.join(lines)
 
 
-def send_push(device, keys, title, body):
+def send_push(device, keys, title, body, page='#alarm'):
     """Liefert 'ok', 'gone' (Gerät hat sich abgemeldet) oder den Fehler ohne Angaben zum Gerät: Das Protokoll ist öffentlich."""
     import pywebpush
     # Dieses Format zeigt das iPhone ab iOS 18.4 ohne Mithilfe der App an, alle anderen über sw.js.
-    data = {'web_push': 8030, 'notification': {'title': title, 'body': body, 'lang': 'de', 'navigate': APP_URL + '#alarm'}}
+    data = {'web_push': 8030, 'notification': {'title': title, 'body': body, 'lang': 'de', 'navigate': APP_URL + page}}
     endpoint, p256dh, auth = device
     try:
         pywebpush.webpush({'endpoint': endpoint, 'keys': {'p256dh': p256dh, 'auth': auth}}, json.dumps(data, ensure_ascii=False),
@@ -1091,13 +1094,57 @@ def send_push(device, keys, title, body):
         return type(e).__name__
 
 
-def alerts(conn):
-    made = conn.execute('select public.make_price_alerts()').fetchone()[0]
-    conn.commit()
+def push_sender(conn):
+    """Liefert die Geräte je Person, den Versand an alle Geräte einer Person und die Zählung der Ergebnisse."""
     key = conn.execute('select private_key from sync.push_keys').fetchone()[0]
     devices = {}
     for user, *device in conn.execute('select user_id, endpoint, p256dh, auth from public.push_devices').fetchall():
         devices.setdefault(user, []).append(device)
+    conn.commit()
+    results = {}
+
+    def deliver(user, title, body, page='#alarm'):
+        got = []
+        for device in devices.get(user, []):
+            result = send_push(device, key, title, body, page)
+            if result == 'gone':
+                conn.execute('delete from public.push_devices where endpoint = %s', [device[0]])
+                conn.commit()
+            results[result] = results.get(result, 0) + 1
+            got.append(result)
+        # Klappt es bei keinem Gerät, versucht es der nächste Lauf noch einmal.
+        return 'ok' in got or all(g == 'gone' for g in got)
+    return devices, deliver, results
+
+
+def finish_push(text, results):
+    print(f"{text}, Versand: {', '.join(f'{n}× {r}' for r, n in results.items()) or 'nichts zu verschicken'}")
+    if set(results) - {'ok', 'gone'}:
+        sys.exit(1)
+
+
+def requests(conn):
+    """Offene Freundschaftsanfragen melden. Das Protokoll ist öffentlich, deshalb stehen dort keine Namen."""
+    # Eine Zeile ohne Gegenstück ist eine Anfrage. Nach zwei Tagen kommt keine Mitteilung mehr, in der App steht sie trotzdem.
+    waiting = conn.execute("""select l.user_id, l.friend_id, p.name from public.friend_links l
+                               left join public.profiles p on p.user_id = l.user_id
+                               where l.handled_at is null and l.created_at > now() - interval '2 days'
+                                 and not exists (select 1 from public.friend_links r
+                                                 where r.user_id = l.friend_id and r.friend_id = l.user_id)
+                               order by l.created_at""").fetchall()
+    conn.commit()
+    _, deliver, results = push_sender(conn)
+    for sender, receiver, name in waiting:
+        if deliver(receiver, 'Freundschaftsanfrage', f'{name or "Jemand"} möchte mit dir befreundet sein.', '#freunde'):
+            conn.execute('update public.friend_links set handled_at = now() where user_id = %s and friend_id = %s', [sender, receiver])
+            conn.commit()
+    finish_push(f'{len(waiting)} neue Anfragen', results)
+
+
+def alerts(conn):
+    made = conn.execute('select public.make_price_alerts()').fetchone()[0]
+    conn.commit()
+    devices, deliver, results = push_sender(conn)
     waiting = {}
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         # Was nach zwei Tagen nicht zugestellt ist, interessiert nicht mehr. In der App steht es trotzdem.
@@ -1107,36 +1154,18 @@ def alerts(conn):
             waiting.setdefault(a['user_id'], []).append(a)
     conn.commit()
 
-    results = {}
-
-    def deliver(user, title, body):
-        got = []
-        for device in devices.get(user, []):
-            result = send_push(device, key, title, body)
-            if result == 'gone':
-                conn.execute('delete from public.push_devices where endpoint = %s', [device[0]])
-                conn.commit()
-            results[result] = results.get(result, 0) + 1
-            got.append(result)
-        return got
-
     for user, some in waiting.items():
-        got = deliver(user, *alert_text(some))
-        # Klappt es bei keinem Gerät, versucht es der nächste Lauf noch einmal.
-        if 'ok' in got or all(g == 'gone' for g in got):
+        if deliver(user, *alert_text(some)):
             conn.execute('update public.price_alerts set handled_at = now() where id = any(%s)', [[a['id'] for a in some]])
             conn.commit()
     if os.environ.get('PUSH_TEST') == 'true':
         for user in devices:
             deliver(user, 'Preisalarm funktioniert', 'Das ist eine Testmitteilung. So meldet sich die App, wenn sich ein Preis bewegt.')
-    print(f'{made} neue Preisalarme, {sum(map(len, devices.values()))} Geräte angemeldet, Versand: '
-          + (', '.join(f'{n}× {r}' for r, n in results.items()) or 'nichts zu verschicken'))
-    if set(results) - {'ok', 'gone'}:
-        sys.exit(1)
+    finish_push(f'{made} neue Preisalarme, {sum(map(len, devices.values()))} Geräte angemeldet', results)
 
 
 if __name__ == '__main__':
-    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'sealed': sealed, 'backup': backup, 'alerts': alerts}
+    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'sealed': sealed, 'backup': backup, 'alerts': alerts, 'requests': requests}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:
