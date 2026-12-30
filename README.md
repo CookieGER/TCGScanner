@@ -147,6 +147,7 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Mas
 - `sync.py products` bereitet die Namen täglich aus der Produktliste vor (`cardmarket_products`). Die Versionsnummer ist der Rang der Produktnummer unter gleichen Karten einer Erweiterung. Verglichen mit bekannten Adressen bei Cardmarket stimmt das, dokumentiert ist es nicht.
 - Fehlt `expansion`, lässt sich der Druck nicht eindeutig angeben, und es bleibt bei Name und Attacken. Das betrifft Setnamen mit „&“, Trainer wie „Boss's Orders - Ghetsis“, Sonderdrucke in anderen Erweiterungen und verschiedene Karten gleichen Namens in einem Set, wenn keine Attacken sie unterscheiden.
 - Bei Lorcana erwartet Cardmarket Kürzel wie `(PR1)` statt Setnamen, die Liste der Kürzel fehlt uns. Dort steht nur der Name, und Cardmarket nimmt jeden Druck. Wants-Listen gelten je Spiel, die Wunschliste wird danach getrennt.
+- „Welche Karten?“ grenzt die Liste nach Seltenheit und Höchstpreis je Karte ein, für die Wunschliste und den Text. Mit Höchstpreis fallen Karten ohne bekannten Preis heraus.
 - Reverse, Foil und Kartennummern kennt das Feld nicht. Eine Wants-Liste fasst 150 Einträge, längere Listen teilt die App auf.
 
 ### Preisalarm
