@@ -2,7 +2,7 @@
 // Gespeichert ist nur, welche Binder es gibt und welches Cover sie haben (cover.js). Den Inhalt berechnet die App aus Katalog und Sammlung.
 import { gameId, GAMES } from './spiele.js?v=6';
 import { initWants } from './cardmarket.js?v=9';
-import { initCovers } from './cover.js?v=1';
+import { initCovers } from './cover.js?v=2';
 
 const $ = id => document.getElementById(id);
 const NOT_READY = ['PGRST205', 'PGRST202', '42P01'];
@@ -15,18 +15,20 @@ export function initSetBinders(app) {
   const wants = initWants({ get db() { return app.db; }, wishes: app.wishes, check, message: app.message, money, cents: app.cents, cards, toast: app.toast, el, refresh: app.refresh, label: c => `${app.title(c)} ${c.number}` });
   let binders = [], progress = new Map(), ready = false, openId = null, page = 0, run = 0;
   const contents = new Map(), left = new Map();   // Karten je Set und Sprache, zuletzt offene Seite je Binder
-  const BASE = 'id,set_id,lang,master,pockets,created_at', COVER = ',color,emoji,cover_card,photo';
-  let coverable = false;   // Kennt die Datenbank schon Cover?
+  const BASE = 'id,set_id,lang,master,pockets,created_at', COVER = ',color,emoji,cover_card,photo', PLACE = ',place';
+  let coverable = false, movable = false;   // Kennt die Datenbank schon Cover und ihre Ausschnitte?
   const best = b => app.items().filter(i => i.set_id === b.set_id && i.lang === b.lang).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
-  const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, best, cardsOf: async b => (await content(b)).map(c => c.card),
+  const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, movable: () => movable, best, cardsOf: async b => (await content(b)).map(c => c.card),
     saved(row) { binders = binders.map(b => b.id === row.id ? row : b); $('binder-edit').close(); app.changed(); load(); } });
   const current = () => binders.find(b => b.id === openId);
 
   // --- Laden ---
   async function list() {
     const get = columns => app.db.from('binders').select(columns).order('created_at').order('id');
-    const { data, error } = await get(BASE + COVER); coverable = !error;
-    return error?.code === '42703' ? check(await get(BASE)) : check({ data, error });
+    const { data, error } = await get(BASE + COVER + PLACE); coverable = movable = !error;
+    if (error?.code !== '42703') return check({ data, error });
+    const older = await get(BASE + COVER); coverable = !older.error;
+    return older.error?.code === '42703' ? check(await get(BASE)) : check(older);
   }
   async function load() {
     const mine = ++run;

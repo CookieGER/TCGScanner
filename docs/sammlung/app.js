@@ -11,7 +11,7 @@ import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=33';
+import { initVersions } from './versionen.js?v=34';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=8';
 import { initCounter } from './zaehler.js?v=2';
@@ -19,7 +19,7 @@ import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, qu
 import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=6';
-import { initSetBinders } from './setbinder.js?v=10';
+import { initSetBinders } from './setbinder.js?v=11';
 import { initSealed } from './versiegelt.js?v=2';
 import { initComputer } from './computer.js?v=1';
 
