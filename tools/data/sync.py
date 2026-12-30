@@ -346,7 +346,7 @@ def catalog(conn):
                 print(f"{'Japanisch: ' if lang_ja else ''}{min(start + 500, len(part))} von {len(part)} Karten", flush=True)
             if not lang_ja:
                 store_english(conn, english)
-                store_missing_german(conn)
+                store_missing_german(conn, [i for i, job in jobs.items() if job[0] == 'en'])
     print(f"Katalog: {len(de)} deutsche, {len(en)} englische, {len(ja)} japanische Sets. "
           f"Karten: {count['de']} deutsch, {count['en']} nur englisch, {count['ja']} japanisch, davon {len(new)} neu")
     if failed:
@@ -437,9 +437,10 @@ def store_english(conn, english):
 # TCGdex trägt die deutschen Fassungen neuer Promos oft erst Monate später nach. Bei älteren Reihen ist die Lücke
 # meist echt, dort gab es die Karte nie auf Deutsch.
 GERMAN_BEHIND = ['mep']
+GERMAN_NAMES = {'mep-120': 'Feierliche Fanfare'}   # was sich nicht erschließen lässt, vom Kartenbild
 
 
-def store_missing_german(conn):
+def store_missing_german(conn, only_english):
     """Deutsche Zeile für Promos, die TCGdex bisher nur englisch führt. Den Namen verraten andere Drucke, sonst
     die Pokédex-Nummer. Sobald TCGdex die deutsche Karte hat, ersetzt sie diese Zeile."""
     by_english, by_dex = german_names(conn)
@@ -447,10 +448,13 @@ def store_missing_german(conn):
     for card_id, number, dex, name, *rest in conn.execute('''
             select c.id, c.number, c.dex_ids, t.name, t.category, t.rarity, t.types, t.image_url from public.cards c
             join public.card_texts t on t.card_id = c.id and t.lang = 'en'
-            where c.set_id = any(%s) and not exists (select 1 from public.card_texts d where d.card_id = c.id and d.lang = 'de')''', [GERMAN_BEHIND]).fetchall():
-        german = by_english.get(name) or (by_dex.get(dex[0]) if len(dex) == 1 and ' ' not in name else None)
+            where c.set_id = any(%s) and c.id = any(%s)''', [GERMAN_BEHIND, only_english]).fetchall():
+        *fixed, image = rest
+        if '/en/' in (image or '') and exists(image.replace('/en/', '/de/') + '/low.webp'):
+            image = image.replace('/en/', '/de/')
+        german = GERMAN_NAMES.get(card_id) or by_english.get(name) or (by_dex.get(dex[0]) if len(dex) == 1 and ' ' not in name else None)
         if number.isdigit() and german:
-            rows.append((card_id, 'de', german, *rest, [name] if name != german else []))
+            rows.append((card_id, 'de', german, *fixed, image, [name] if name != german else []))
     with conn.transaction(), conn.cursor() as cur:
         upsert(cur, 'card_texts', ['card_id', 'lang'], ['card_id', 'lang', 'name', 'category', 'rarity', 'types', 'image_url', 'other_names'], rows)
         # Die Gesamtzahl der Reihe muss dazu passen, sonst stimmt der Fortschritt nicht.
@@ -459,7 +463,7 @@ def store_missing_german(conn):
                 where c.set_id = any(%s) group by 1, 2) n
             where t.set_id = n.set_id and t.lang = n.lang and t.total_count is distinct from n.n''', [GERMAN_BEHIND])
     if rows:
-        print(f'{len(rows)} Promos mit erschlossenem deutschem Namen ergänzt')
+        print(f'{len(rows)} Promos führt TCGdex nur englisch, der deutsche Name ist erschlossen')
 
 
 def store_cards(conn, cards, english, products, names, own={}):

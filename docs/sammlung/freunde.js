@@ -1,7 +1,7 @@
 // Freunde: Anfragen, Freigabe der eigenen Sammlung, Bestand der Freunde und Tauschabgleich.
 const $ = id => document.getElementById(id);
 const SLIM = 'id,friend_id,card_id,variant_key,lang,quantity,trade_quantity,finish,subtype,stamps,foil,size';
-import { portrait } from './profil.js?v=4';
+import { portrait } from './profil.js?v=5';
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 

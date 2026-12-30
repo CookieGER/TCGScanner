@@ -43,7 +43,7 @@ def save_image(args):
     path = Path(f'/tmp/img/{n}.webp')
     if not path.exists():
         try:
-            with sync.urllib.request.urlopen(card.get('source') or card['im'] + '/low.webp', timeout=30) as r:
+            with sync.urllib.request.urlopen(sync.urllib.request.Request(card.get('source') or card['im'] + '/low.webp', headers={'User-Agent': 'tcg-catalog-sync'}), timeout=30) as r:
                 path.write_bytes(r.read())
         except OSError:
             return 0
@@ -58,11 +58,16 @@ def load():
         de, en, ja = sync.german_sets(pool), sync.foreign_sets(pool, 'en'), sync.foreign_sets(pool, 'ja')
         have = {c['id'] for s in de for c in s['cards']}
         only = [s | {'cards': [c for c in s['cards'] if c['id'] not in have]} for s in en]
+        listed = sync.get_json(f'{sync.API}/en/cards')
         out = {'sets': {'de': de, 'en': en, 'ja': ja}, 'de': fetch_all(pool, de, 'de'),
                'en': fetch_all(pool, only, 'en'), 'ja': fetch_all(pool, ja, 'ja'),
-               'names': {c['id']: c['name'] for c in sync.get_json(f'{sync.API}/en/cards')},
+               'names': {c['id']: c['name'] for c in listed},
                'products': {p['idProduct']: [p['name'], p['idMetacard']] for p in sync.get_json(sync.PRODUCT_FILE.format(sync.PRICE_GAMES['pokemon'][0]))['products']}}
         # Promos, deren Bild TCGdex fehlt, liegen in der App unter „pkm:“ (sync.py pictures).
+        # Wie in der Datenbank gilt vorher noch das englische Bild.
+        pictures = {c['id']: c.get('image') for c in listed}
+        for c in out['de']:
+            c['image'] = c.get('image') or pictures.get(c['id']) or c.get('image_en')
         blank = [c for c in out['de'] + out['en'] if not c.get('image')]
         for c, found in zip(blank, pool.map(promo_image, blank)):
             if found:
@@ -118,7 +123,7 @@ def build():
 
     # Deutsche Karten, die neu sind oder erst jetzt ein Bild haben, kommen hinten ans deutsche Verzeichnis. Dazu Promos,
     # die TCGdex nur englisch führt, mit erschlossenem Namen wie in der Datenbank (store_missing_german).
-    behind = [c | {'name': lookup[0].get(c['name']) or lookup[1].get((c.get('dexId') or [0])[0])} for c in src['en']
+    behind = [c | {'name': sync.GERMAN_NAMES.get(c['id']) or lookup[0].get(c['name']) or lookup[1].get((c.get('dexId') or [0])[0])} for c in src['en']
               if c['set']['id'] in sync.GERMAN_BEHIND and c['localId'].isdigit()]
     german_sets, unseen = {s['id']: s for s in src['sets']['de']}, {c['id']: c for c in rest}
     for c in src['de'] + [c for c in behind if c['name']]:
