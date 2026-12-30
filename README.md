@@ -25,6 +25,7 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch
 
 - `docs/sw.js` hält alle Dateien der App auf dem Gerät. Er folgt ab `sammlung/index.html` den Verweisen, neue Module müssen also nirgends eingetragen werden. Bei jedem Start fragt er im Hintergrund nach Änderungen, tauscht den ganzen Satz auf einmal aus, und die App bietet „Jetzt laden“ an.
 - Die großen Dateien des Scanners werden nur einmal geladen. Ändert sich etwas in `docs/data/` oder `docs/vendor/`, muss sich die Adresse ändern (`?v=` oder Ordnername), sonst bleibt die alte Fassung auf den Geräten.
+- `docs/sammlung/computer.css` und `computer.js` bilden die Ansicht für den Computer. Wann sie gilt, steht nur einmal, als `media` am Verweis in `index.html` (ab 1000 Pixeln Breite, mit Maus). Auf iPhone und iPad bleiben beide ohne Wirkung. Regeln für alle Geräte gehören in `style.css`.
 - `docs/sammlung/geraet.js` merkt sich den letzten Stand der Sammlung. Er steht beim Start sofort da, danach kommt der aktuelle aus der Datenbank. Beim Abmelden wird er gelöscht. Neue persönliche Daten, die auch ohne Netz sichtbar sein sollen, gehören in `keepStand`.
 - Ohne Netz lässt sich alles ansehen, aber nichts ändern.
 

@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.29', date: '2026-12-30', title: 'Ansicht für den Computer', news: [
+    'Im Browser am Computer steht das Menü jetzt links, und die Karten nutzen die ganze Breite.',
+    'Eine geöffnete Karte erscheint neben der Übersicht. Du klickst einfach auf die nächste oder nimmst die Pfeiltasten.',
+    'Esc schließt die Karte, die Taste / springt in die Suche. Auf iPhone und iPad bleibt alles wie bisher.'] },
   { version: '1.27', date: '2026-12-30', title: 'Tauschbare Karten auf einen Blick', news: [
     'Fehlt dir in einem Set eine Karte und ein Freund hat sie doppelt oder auf der Tauschliste, ist sie jetzt gelb umrandet und als „Tauschbar“ markiert.',
     'Tippst du im Set auf einen Freund, stehen diese Karten vorn.',

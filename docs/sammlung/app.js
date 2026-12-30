@@ -20,6 +20,7 @@ import { isPrivate, showLater, usePictures } from './bilder.js?v=2';
 import { initProfile, portrait } from './profil.js?v=4';
 import { initSetBinders } from './setbinder.js?v=8';
 import { initSealed } from './versiegelt.js?v=2';
+import { initComputer } from './computer.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -755,6 +756,7 @@ const calendar = initCalendar({
 initCounter({ el, game: () => game, playable });
 setGame(game);
 initSheets();
+initComputer({ toast });
 initDevice(() => { updateReady = true; $('update').hidden = false; });
 $('update').lastElementChild.onclick = () => location.reload();
 initVersions({ el, toast });
