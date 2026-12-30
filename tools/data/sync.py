@@ -249,14 +249,15 @@ def prices(conn):
         # Lauf am selben Tag folgenlos.
         cur.execute('delete from public.price_history where day = %s', [day])
         cur.execute('''
-            insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil)
-            select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil
-            from neu n
+            insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil, price, price_foil)
+            select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil
+            from (select *, public.plausible_price(trend, avg30) as price,
+                         public.plausible_price(trend_foil, avg30_foil) as price_foil from neu) n
             left join lateral (select * from public.price_history h where h.product_id = n.product_id
                                order by h.day desc limit 1) h on true
             where h.product_id is null
-               or (h.trend, h.low, h.trend_foil, h.low_foil)
-                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil)''', [day])
+               or (h.trend, h.low, h.trend_foil, h.low_foil, h.price, h.price_foil)
+                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil)''', [day])
         changed = cur.rowcount
         cur.execute(f'''
             insert into public.prices_current (product_id, day, {', '.join(COLUMNS)})

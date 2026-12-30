@@ -1,5 +1,6 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=1';
+import { initTrend } from './verlauf.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -37,7 +38,7 @@ async function enter(next) {
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; $('set-filter').replaceChildren(); $('sort').value = 'new';
   $('results').replaceChildren(); $('binder').replaceChildren(); $('sets').replaceChildren();
-  $('worth').textContent = '–'; $('worth-note').textContent = ''; $('empty').hidden = true;
+  $('worth').textContent = '–'; $('worth-note').textContent = ''; $('empty').hidden = true; trend.load([]);
   if (!user) return;
   $('password').value = ''; $('who').textContent = user.email; tab('collection');
   await refresh();
@@ -79,7 +80,7 @@ async function refresh() {
       .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }) }));
     if (owner !== user?.id) return;
     items = all; sets = loaded;
-    drawCollection(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+    drawCollection(); trend.load(items); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
   } catch (e) {
     if (owner !== user?.id) return;
     $('worth-note').textContent = message(e);
@@ -217,7 +218,7 @@ async function openCard(c, existing = null) {
   $('extra').open = !!(existing && (existing.purchase_price != null || existing.purchase_date || existing.note));
   $('save').textContent = existing ? 'Änderungen speichern' : 'Zur Sammlung hinzufügen'; $('save').disabled = true;
   $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen'; $('remove').dataset.armed = '';
-  $('card-other').hidden = true; $('card-error').textContent = ''; $('card-prices').replaceChildren(); $('variants').lastElementChild.replaceChildren();
+  $('card-other').hidden = true; $('card-error').textContent = ''; $('card-prices').replaceChildren(); trend.clearCard(); $('variants').lastElementChild.replaceChildren();
   $('card').showModal(); $('card').scrollTop = 0;
   try {
     const [vs, ps] = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id)])).map(check);
@@ -243,6 +244,7 @@ function drawPrices() {
     const d = p.price - item.purchase_price; rows.push(['Seit Kauf', (d > 0 ? '+' : '') + money(d)]);
   }
   $('card-prices').replaceChildren(...rows.flatMap(([a, b, cls]) => [el('dt', '', a), el('dd', cls || '', b)]));
+  trend.card(card, chosenVariant());
 }
 
 const step = d => { $('quantity').value = Math.max(1, (parseInt($('quantity').value, 10) || 0) + d); };
@@ -287,6 +289,10 @@ $('remove').onclick = async () => {
   catch (e) { $('card-error').textContent = message(e); }
   $('remove').disabled = false; await refresh();
 };
+// --- Preisentwicklung --------------------------------------------------------
+
+const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, args)), el, money, face, openCard, variantName, numberOf, message });
+
 // --- Scannen ------------------------------------------------------------------
 
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf });
