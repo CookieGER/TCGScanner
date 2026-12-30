@@ -125,21 +125,21 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     movers();
   }
 
+  // Eine Karte als Zeile. Mit „from“ steht die Veränderung dabei, mit „n“ die Anzahl.
+  function row({ i, from, n }) {
+    const b = el('button', 'mover', face(i), el('span', 'name', `${n > 1 ? n + '× ' : ''}${title(i)}`), el('span', 'sub', `${numberOf(i)}${foreign(i)}, ${variantName(i)}`), el('span', 'price', money(i.price)), ...(from == null ? [] : [change(from, i.price)]));
+    b.type = 'button'; b.onclick = () => openCard(i, i); return b;
+  }
+
   function movers() {
     drawSpark();
     const before = new Map(current?.item_ids.map((id, n) => [id, current.prices_before[n]]));
     // Gleiche Karten in verschiedenen Einträgen nur einmal zeigen.
     const seen = new Map();
     for (const i of items) if (before.has(i.id) && i.price != null && i.price !== before.get(i.id)) seen.set(`${i.card_id} ${i.variant_key}`, { i, from: before.get(i.id), d: i.price - before.get(i.id) });
-    const list = [...seen.values()], bought = items.filter(i => i.purchase_price != null && i.price != null);
+    const list = [...seen.values()];
     $('movers').hidden = !total.drawn();
-    const row = ({ i, from }) => {
-      const b = el('button', 'mover', face(i), el('span', 'name', title(i)), el('span', 'sub', `${numberOf(i)}${foreign(i)}, ${variantName(i)}`), el('span', 'price', money(i.price)), change(from, i.price));
-      b.type = 'button'; b.onclick = () => openCard(i, i); return b;
-    };
     const group = (title, part) => part.length ? [el('section', '', el('h3', '', title), ...part.slice(0, 10).map(row))] : [];
-    const paid = bought.reduce((n, i) => n + i.purchase_price * i.quantity, 0), now = bought.reduce((n, i) => n + i.price * i.quantity, 0);
-    $('movers-paid').replaceChildren(...(bought.length ? [`Karten mit Kaufpreis: bezahlt ${money(paid)}, jetzt ${money(now)}. `, change(paid, now)] : []));
     $('movers-since').textContent = !list.length ? 'In diesem Zeitraum hat sich kein Preis geändert.' : `Preis je Karte seit ${date(ms(current.days[0]))}`;
     $('movers-list').replaceChildren(...group('Gestiegen', list.filter(m => m.d > 0).sort((a, b) => b.d - a.d)), ...group('Gefallen', list.filter(m => m.d < 0).sort((a, b) => a.d - b.d)));
   }
@@ -175,7 +175,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
   return {
     // history: gespeicherte Kurven vom Gerät, solange die Datenbank noch nicht geantwortet hat.
     load(list, history) { items = list; cache = new Map(history); drawTotal(); },
-    history: () => cache,
+    history: () => cache, row, change,
     card,
     clearCard() { cardRun++; shownCard = null; $('card-history').hidden = true; single.hide(); },
   };

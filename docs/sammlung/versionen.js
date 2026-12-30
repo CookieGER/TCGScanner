@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.9', date: '2026-12-30', title: 'Statistik und Tauschrechner', news: [
+    'Statistik hinter der Wert-Kachel: Gewinn seit dem Kauf, wertvollste Karten, Verteilung nach Set und Seltenheit.',
+    'Tauschrechner unter „Tausch“: beide Seiten zusammenstellen und sehen, ob der Tausch fair ist. Mit einem Freund oder jeder anderen Person.'] },
   { version: '1.8', date: '2026-12-30', title: 'Freunde', news: [
     'Freunde hinzufügen (im Kontofenster) und die eigene Sammlung für sie freigeben, jederzeit widerrufbar.',
     'Beim Ansehen einer Karte und in jedem Set siehst du, ob ein Freund sie hat.',
