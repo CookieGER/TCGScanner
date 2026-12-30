@@ -2,7 +2,7 @@
 // Lädt die App absichtlich nicht mit: Die Seite kennt nur, was shared_collection herausgibt, auch wenn der Besucher selbst angemeldet ist.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { FINISH, numberOf, pictureUrl } from './spiele.js?v=6';
-import { initSheets } from './fenster.js?v=1';
+import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 
 const $ = id => document.getElementById(id);
