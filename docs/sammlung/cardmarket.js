@@ -4,8 +4,8 @@ import { gameId, GAMES } from './spiele.js?v=6';
 //
 // Dokumentiert ist für Pokémon „2x Umbreon EX Moon Mirage Onyx“, also Name und Attacken. Das trifft jeden Druck der Karte.
 // Bei Magic und Yu-Gi-Oh! ist „4x High Tide (V.1) (Fallen Empires)“ dokumentiert, bei Lorcana nur der Name sicher.
-// Für Pokémon belegt ein fremder Test „Spewpa (V.2) (Perfect Order)“. Ohne Version lehnt Cardmarket den bloßen Namen
-// eines Pokémon ab, dann bleibt es bei Name und Attacken. Kartennummern und Reverse kennt das Feld nicht.
+// Pokémon brauchen auch mit Set die Attacken. Von Oliver bei Cardmarket getestet (30.12.2026): „Alolan Exeggutor Scale Up
+// Mega Drain (V.1) (30th Celebration)“ wird angenommen, ohne Attacken abgelehnt. Kartennummern und Reverse kennt das Feld nicht.
 export const LIMIT = 150;   // Einträge je Wants-Liste
 
 const PLAIN = ['normal', 'holo', 'reverse', 'foil'];
@@ -26,8 +26,9 @@ export function writeLines(found, exact) {
   const lines = new Map(), loose = new Set(), reverse = new Set(), foil = new Set(), unknown = [];
   for (const { card, product: p } of found) {
     if (!p) { unknown.push(card); continue; }
-    const pokemon = gameId(p.card_id) === 'pokemon', pinned = exact && p.expansion && (!pokemon || p.version || !p.attacks);
-    const text = pinned ? `${p.name}${p.version ? ` (V.${p.version})` : ''} (${p.expansion})` : `${pokemon ? p.name.replace(' - ', ' ') : p.name}${p.attacks ? ' ' + p.attacks : ''}`;
+    const pokemon = gameId(p.card_id) === 'pokemon', pinned = exact && p.expansion;
+    const name = `${pokemon ? p.name.replace(' - ', ' ') : p.name}${p.attacks ? ' ' + p.attacks : ''}`;
+    const text = pinned ? `${name}${p.version ? ` (V.${p.version})` : ''} (${p.expansion})` : name;
     lines.set(text, (lines.get(text) || 0) + 1);
     if (exact && !pinned) loose.add(text);
     if (card.variant_key && p.finish === 'reverse') reverse.add(card);
@@ -52,7 +53,7 @@ export function initWants(app) {
   const bare = () => app.wishes().filter(w => w.max_price == null && !w.note && chosen().some(c => same(w, c) && (w.variant_key || null) === c.variant_key));
 
   function open(title, list, gaps, first = 0) {
-    choices = list; at = first; wishable = gaps; found = null; exact = game() !== 'pokemon'; $('wants-title').textContent = title; $('wants-error').textContent = '';
+    choices = list; at = first; wishable = gaps; found = null; exact = true; $('wants-title').textContent = title; $('wants-error').textContent = '';
     $('wants-range').hidden = list.length < 2;
     $('wants-range').replaceChildren(...list.map((c, n) => { const b = app.el('button', '', c.label); b.type = 'button'; b.onclick = () => { at = n; pick(); }; return b; }));
     pick(); $('wants').showModal(); $('wants').scrollTop = 0;
@@ -86,7 +87,6 @@ export function initWants(app) {
     $('wants-preview').hidden = !count; $('wants-lines').value = parts.join('\n\n');
     if (named) notes.push(`Bei ${GAMES[game()].name} steht nur der Name in der Liste. Cardmarket nimmt dann jeden Druck, auch aus anderen Sets.`);
     else if (!exact) notes.push(`Cardmarket nimmt dann jeden Druck mit gleichem Namen${game() === 'pokemon' ? ' und gleichen Attacken' : ''}, auch aus anderen Sets.`);
-    if (exact && game() === 'pokemon') notes.push('Für Pokémon beschreibt Cardmarket diese Schreibweise nicht. Werden Zeilen rot gemeldet, nimm „Jeder Druck“.');
     if (loose) notes.push(`${loose === 1 ? 'Eine Zeile lässt' : `${loose} Zeilen lassen`} sich beim Einfügen nicht auf den Druck festlegen. Dort gilt jeder Druck.`);
     if (reverse) notes.push(`${reverse} Reverse-${reverse === 1 ? 'Karte steht' : 'Karten stehen'} als normale Karte in der Liste. „Reverse Holo“ stellst du bei Cardmarket am Eintrag ein.`);
     if (foil) notes.push(`${cards(foil)} in Foil ${foil === 1 ? 'steht' : 'stehen'} ohne diesen Zusatz in der Liste. „Foil“ stellst du bei Cardmarket am Eintrag ein.`);

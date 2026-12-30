@@ -620,10 +620,11 @@ def product_names(conn):
         prints, attacks = same[p['idExpansion'], p['idMetacard']], re.search(r'\[(.*)\]', p['name'])
         expansion = EXPANSIONS.get(set_id, set_name)
         # Namen mit „&“ erkennt das Einfügefeld nicht als Erweiterung, Namen wie „Boss's Orders - Ghetsis“ lehnt es
-        # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist.
+        # zusammen mit einer Erweiterung ab. Teilen sich verschiedene Karten einen Namen, bliebe offen, welche gemeint ist,
+        # außer bei Pokémon mit Attacken, denn die stehen in der Zeile.
         # Bei Lorcana erwartet Cardmarket Kürzel statt Setnamen, die Produktliste nennt sie nicht. Dort bleibt es beim Namen.
         exact = expansion and not set_id.startswith('lor:') and '&' not in expansion and ' - ' not in p['bare'] \
-            and len(meanings[p['idExpansion'], p['bare']]) == 1 and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
+            and (attacks or len(meanings[p['idExpansion'], p['bare']]) == 1) and p['idExpansion'] == max(counts[set_id], key=counts[set_id].get)
         rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
                          prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)
     with conn.transaction(), conn.cursor() as cur:
