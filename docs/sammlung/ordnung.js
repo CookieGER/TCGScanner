@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const FIXED = ['all', 'folders', 'wish', 'trade'];
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), items()
+// app: db, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items()
 export function initOrder(app) {
   const { el, check, message, money } = app;
   // scope: all, folders (Übersicht der Ordner), wish, trade oder die ID des offenen Ordners
@@ -200,6 +200,7 @@ export function initOrder(app) {
     $('wish-variant').replaceChildren(new Option('Egal', ''), ...variants.map(v => new Option(`${app.variantName(v)} (${money(v.price?.price)})`, v.variant_key)));
     $('wish-variant').value = wish?.variant_key || '';
     $('wish-price').value = wish?.max_price != null ? (wish.max_price / 100).toFixed(2).replace('.', ',') : ''; $('wish-note').value = wish?.note || '';
+    $('wish-alarm').replaceChildren(...app.wishHint());
     $('wish-error').textContent = ''; $('wish-remove').hidden = !wish; $('wish').showModal();
   }
   $('wish-form').onsubmit = async e => {

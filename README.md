@@ -49,6 +49,16 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
 - Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
 
+### Preisalarm
+
+`docs/sammlung/alarm.js` meldet das Gerät an und zeigt Einstellungen und letzte Alarme. Wann gemeldet wird, steht in `make_price_alerts` (Migration 0010).
+
+- Wunschpreis: einmal beim Erreichen. Erst wenn der Preis danach 5 % über dem Wunsch lag, zählt ein neues Erreichen. War er schon beim Eintragen erreicht, kommt keine Mitteilung.
+- Anstieg: Karten der Sammlung, verglichen mit dem Preis vor einer Woche, ab dem eingestellten Prozentwert und mindestens 2 €.
+- `.github/workflows/preisalarm.yml` ermittelt und verschickt morgens (`sync.py alerts`), getrennt vom nächtlichen Preisabruf. Von Hand gestartet schickt er auf Wunsch eine Testmitteilung an alle Geräte.
+- Das Schlüsselpaar für den Versand legt `sync.py migrate` an. Es liegt im Schema `sync`, das von außen nicht erreichbar ist. Wird es ersetzt, melden sich die Geräte beim nächsten Öffnen der App neu an.
+- Auf dem iPhone braucht es iOS 16.4 und die App auf dem Home-Bildschirm.
+
 ### Freunde und Tauschabgleich
 
 `docs/sammlung/freunde.js` enthält Anfragen, Freigabe, den Bestand der Freunde und den Tauschabgleich.

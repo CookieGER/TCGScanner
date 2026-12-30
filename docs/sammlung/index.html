@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <main id="login" hidden>
@@ -185,6 +185,7 @@
     <p id="wish-name"></p>
     <label>Ausführung<select id="wish-variant"></select></label>
     <label>Wunschpreis, höchstens (€)<input id="wish-price" type="text" inputmode="decimal" placeholder="kein Limit"></label>
+    <p id="wish-alarm" class="quiet"></p>
     <label>Notiz<textarea id="wish-note" rows="2"></textarea></label>
     <p class="error" id="wish-error" role="alert"></p>
     <button id="wish-save" class="primary">Speichern</button>
@@ -213,6 +214,7 @@
 <dialog id="account-dialog" aria-labelledby="account-title">
   <header class="top"><h2 id="account-title">Konto</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <p>Angemeldet als <b id="who"></b></p>
+  <button id="alarm-open" type="button" hidden>Preisalarm</button>
   <button id="friends-open" type="button" hidden>Freunde</button>
   <button id="backup-open">Sicherung und Import</button>
   <details id="password-box"><summary>Passwort ändern</summary>
@@ -224,6 +226,22 @@
   </details>
   <button id="versions-open" class="plain"></button>
   <button id="logout" class="danger">Abmelden</button>
+</dialog>
+
+<dialog id="alarm" aria-labelledby="alarm-title">
+  <div class="stack">
+    <header class="top"><h2 id="alarm-title">Preisalarm</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p id="alarm-state" role="status"></p>
+    <button id="alarm-switch" type="button"></button>
+    <p class="error" id="alarm-error" role="alert"></p>
+    <h3>Melden, wenn …</h3>
+    <label class="variant"><input id="alarm-wishes" type="checkbox"><span>ein Wunschpreis erreicht ist</span></label>
+    <label>eine Karte aus der Sammlung in einer Woche steigt<select id="alarm-rise">
+      <option value="">Aus</option><option value="10">ab 10 %</option><option value="25">ab 25 %</option><option value="50">ab 50 %</option><option value="100">ab 100 %</option></select></label>
+    <p class="quiet">Ein Anstieg zählt ab 2 €. Den Wunschpreis trägst du bei der Karte unter „Wünschen“ ein. Die Preise kommen einmal am Tag von Cardmarket, die Mitteilung meist zwischen 8 und 10 Uhr.</p>
+    <h3>Letzte Alarme</h3>
+    <div id="alarm-list" class="stack"></div>
+  </div>
 </dialog>
 
 <dialog id="friends" aria-labelledby="friends-title">
@@ -301,6 +319,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

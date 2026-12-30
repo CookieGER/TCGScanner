@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.9', date: '2026-12-30', title: 'Preisalarm', news: [
+    'Mitteilung aufs iPhone, wenn ein Wunschpreis erreicht ist oder eine Karte aus deiner Sammlung stark steigt.',
+    'Einschalten im Konto unter „Preisalarm“, auf jedem Gerät einmal. Dort stehen auch die letzten Alarme.'] },
   { version: '1.8', date: '2026-12-30', title: 'Freunde', news: [
     'Freunde hinzufügen (im Kontofenster) und die eigene Sammlung für sie freigeben, jederzeit widerrufbar.',
     'Beim Ansehen einer Karte und in jedem Set siehst du, ob ein Freund sie hat.',

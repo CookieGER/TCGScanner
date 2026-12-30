@@ -1,12 +1,13 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=3';
 import { initTrend } from './verlauf.js?v=4';
-import { initOrder } from './ordnung.js?v=6';
+import { initOrder } from './ordnung.js?v=7';
 import { initBackup } from './sicherung.js?v=3';
 import { initFriends } from './freunde.js?v=1';
+import { initAlarm } from './alarm.js?v=1';
 import { initSheets } from './fenster.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=2';
+import { initVersions } from './versionen.js?v=3';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -75,8 +76,8 @@ function rememberedUser() {
 
 async function enter(next) {
   if (next && next.id === user?.id) return;
-  if (!next) clearStand();
-  user = next; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset();
+  if (!next) { clearStand(); alarm.forget(); }
+  user = next; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); alarm.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -105,7 +106,7 @@ $('login-form').onsubmit = async e => {
   b.disabled = false;
 };
 $('account').onclick = () => { $('password-note').textContent = ''; $('new-password').value = ''; $('password-box').open = false; $('account-dialog').showModal(); };
-$('logout').onclick = () => db.auth.signOut({ scope: 'local' });
+$('logout').onclick = async () => { $('logout').disabled = true; await alarm.forget(); await db.auth.signOut({ scope: 'local' }); $('logout').disabled = false; };
 $('password-form').onsubmit = async e => {
   e.preventDefault(); $('password-note').textContent = '';
   const { error } = await db.auth.updateUser({ password: $('new-password').value });
@@ -151,7 +152,7 @@ async function refresh() {
     const before = fresh || standTime ? print() : '';
     items = all; sets = loaded; setsFresh = true; arrange(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
-    keepStand(); friends.load();
+    keepStand(); friends.load(); alarm.load();
   } catch (e) {
     if (owner !== user?.id || run !== refreshRun) return;
     loadError = message(e); drawOffline();
@@ -519,7 +520,7 @@ const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, ar
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection,
+  get db() { return db; }, items: () => items, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(),
 });
 initBackup({
   get db() { return db; }, items: () => items, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
@@ -528,6 +529,9 @@ initBackup({
 const friends = initFriends({
   get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user.id, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, words, search: matches,
   changed: () => { drawCollection(); markOwned(); },
+});
+const alarm = initAlarm({
+  get db() { return db; }, items: () => items, userId: () => user?.id, el, check, message, money, toast, face, openCard, variantName, numberOf, title, foreign,
 });
 const scan = initScan({ openCard, pocket, el, ownedCount, numberOf, language: () => lang });
 setLang(lang);

@@ -61,6 +61,23 @@ self.addEventListener('message', e => {
   if (e.data === 'pruefen') e.waitUntil(update().then(isNew => { if (isNew) e.source.postMessage('neue-version'); }).catch(() => {}));
 });
 
+// --- Preisalarm --------------------------------------------------------------
+
+// Ab iOS 18.4 zeigt das iPhone die Mitteilung selbst an und öffnet auch die Adresse (e.notification ist dann gesetzt).
+self.addEventListener('push', e => {
+  if (e.notification) return;
+  let n = {}; try { n = e.data.json().notification; } catch { /* Irgendetwas muss erscheinen, sonst entzieht der Browser die Erlaubnis. */ }
+  e.waitUntil(self.registration.showNotification(n.title || 'Preisalarm', { body: n.body || '', lang: 'de', icon: START + 'icon.png', data: n.navigate }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const url = e.notification.data || START + '#alarm';
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window' })).find(c => c.url.startsWith(START));
+    if (!open) return self.clients.openWindow(url);
+    await open.focus(); await open.navigate(url);
+  })());
+});
+
 // --- Anfragen beantworten ----------------------------------------------------
 
 self.addEventListener('fetch', e => {
