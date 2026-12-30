@@ -148,9 +148,12 @@ details .pair{margin-bottom:12px}
 #scan-photo{position:relative;place-items:center;align-content:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--raised);color:var(--ink);font-size:17px}#scan-photo.off{opacity:.55}
 #scan-photo:focus-within{outline:3px solid var(--accent);outline-offset:2px}#scan-file{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 /* Binderseite scannen */
-#scan-mode{position:absolute;z-index:1;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(280px,80vw);background:rgba(15,24,44,.8)}
+#scan-mode{position:absolute;z-index:1;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));background:rgba(15,24,44,.8)}
 #scan-count{bottom:calc(168px + env(safe-area-inset-bottom))}
 #scan.whole #scan-frame{top:calc(50% - 24px);width:min(94vw,calc((100dvh - 330px)*.74));aspect-ratio:.74;border-radius:10px}
+#scan-review{position:absolute;z-index:1;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--accent);color:var(--on-accent);font-weight:600;white-space:nowrap}
+#scan:has(#scan-review:not([hidden])) #scan-count{display:none}
+#scan.shot #scan-frame{animation:shot .35s}@keyframes shot{from{background:rgba(255,255,255,.75)}to{background:transparent}}
 #page-title{font-variant-numeric:tabular-nums}#page-owned{justify-self:start;padding:0}
 #page-grid{display:grid;grid-template-columns:repeat(var(--columns,3),minmax(0,1fr));gap:8px;background:var(--page);border-radius:14px;padding:8px}
 .slot{display:grid;align-content:start;gap:4px;min-width:0}.slot .pocket{width:100%}.slot .dim{opacity:.55}.slot .pocket:disabled{opacity:1}

@@ -562,7 +562,7 @@ const friends = initFriends({
   changed: () => { drawCollection(); markOwned(); },
 });
 const scan = initScan({
-  openCard, pocket, el, ownedCount, numberOf, language: () => lang, cards, message, variantName, lookup, addMany,
+  openCard, pocket, el, ownedCount, numberOf, language: () => lang, userId: () => user?.id, cards, message, variantName, lookup, addMany,
   folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
 });
 setLang(lang);
