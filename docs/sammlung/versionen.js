@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.36', date: '2026-12-30', title: 'Schönere Binder', news: [
+    'Bei Bindern ohne eigenes Cover füllt deine wertvollste Karte jetzt den ganzen Einband, der Buchrücken nimmt ihre Farben auf.',
+    'Hast du noch keine Karte aus dem Set, zeigt der Binder blass die wertvollste Karte des Sets.',
+    'Unter „Ändern“, „Cover gestalten“ blendest du auf Wunsch das Set-Logo ein, auch auf eigenen Covern. Gibt es kein Logo, steht dort der Name des Sets.'] },
   { version: '1.35', date: '2026-12-30', title: 'Einfacher zwischen den Spielen wechseln', news: [
     'Oben in der Sammlung und unter „Decks“ steht jetzt „Alle Spiele“. Ein Tipp darauf zeigt nur Pokémon, Lorcana, Magic oder Yu-Gi-Oh!, mit eigenem Wert und Verlauf. „Suchen“ und Scannen stellen sich gleich mit um.',
     'Unter „Suchen“ wechselst du das Spiel in der Überschrift.',

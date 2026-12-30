@@ -1,8 +1,8 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt und welches Cover sie haben (cover.js). Den Inhalt berechnet die App aus Katalog und Sammlung.
-import { gameId, GAMES } from './spiele.js?v=6';
+import { artOf, gameId, GAMES } from './spiele.js?v=6';
 import { initWants } from './cardmarket.js?v=9';
-import { initCovers } from './cover.js?v=2';
+import { initCovers } from './cover.js?v=3';
 
 const $ = id => document.getElementById(id);
 const NOT_READY = ['PGRST205', 'PGRST202', '42P01'];
@@ -15,20 +15,21 @@ export function initSetBinders(app) {
   const wants = initWants({ get db() { return app.db; }, wishes: app.wishes, check, message: app.message, money, cents: app.cents, cards, toast: app.toast, el, refresh: app.refresh, label: c => `${app.title(c)} ${c.number}` });
   let binders = [], progress = new Map(), ready = false, openId = null, page = 0, run = 0;
   const contents = new Map(), left = new Map();   // Karten je Set und Sprache, zuletzt offene Seite je Binder
-  const BASE = 'id,set_id,lang,master,pockets,created_at', COVER = ',color,emoji,cover_card,photo', PLACE = ',place';
-  let coverable = false, movable = false;   // Kennt die Datenbank schon Cover und ihre Ausschnitte?
-  const best = b => app.items().filter(i => i.set_id === b.set_id && i.lang === b.lang).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
-  const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, movable: () => movable, best, cardsOf: async b => (await content(b)).map(c => c.card),
+  // Spalten in der Reihenfolge, in der sie dazukamen. level sagt, wie viele davon die Datenbank schon kennt.
+  const COLUMN_SETS = ['id,set_id,lang,master,pockets,created_at', ',color,emoji,cover_card,photo', ',place', ',logo'];
+  let level = 0;
+  const best = b => app.items().filter(i => i.set_id === b.set_id && i.lang === b.lang && artOf(i)).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
+  const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, movable: () => level >= 2, titled: () => level >= 3, best, titleOf, cardsOf: async b => (await content(b)).map(c => c.card),
     saved(row) { binders = binders.map(b => b.id === row.id ? row : b); $('binder-edit').close(); app.changed(); load(); } });
   const current = () => binders.find(b => b.id === openId);
 
   // --- Laden ---
   async function list() {
-    const get = columns => app.db.from('binders').select(columns).order('created_at').order('id');
-    const { data, error } = await get(BASE + COVER + PLACE); coverable = movable = !error;
-    if (error?.code !== '42703') return check({ data, error });
-    const older = await get(BASE + COVER); coverable = !older.error;
-    return older.error?.code === '42703' ? check(await get(BASE)) : check(older);
+    for (let n = COLUMN_SETS.length - 1; ; n--) {
+      const result = await app.db.from('binders').select(COLUMN_SETS.slice(0, n + 1).join('')).order('created_at').order('id');
+      if (n && result.error?.code === '42703') continue;
+      const rows = check(result); level = n; return rows;
+    }
   }
   async function load() {
     const mine = ++run;
@@ -71,6 +72,8 @@ export function initSetBinders(app) {
 
   // --- Übersicht unter „Ordner“ ---
   const setOf = b => app.sets().find(s => s.id === b.set_id);
+  // Name und Logo des Sets in der Sprache des Binders
+  function titleOf(b) { const s = setOf(b), t = s?.set_texts?.find(t => t.lang === b.lang); return { name: t?.name || s?.name || b.set_id, logo: t?.logo_url || '' }; }
   function nameOf(b) {
     const s = setOf(b), t = s?.set_texts?.find(t => t.lang === b.lang) || s;
     return `${s ? app.setName({ ...s, set_id: s.id, set_name: t.name, lang: b.lang }) : b.set_id}${b.lang === 'de' ? '' : ` (${app.langs[b.lang]})`}`;
@@ -112,7 +115,7 @@ export function initSetBinders(app) {
   $('binder-lang').onchange = () => fillSets($('binder-lang').value, $('binder-set').value);
   $('binder-change').onclick = () => {
     editing = current(); $('binder-edit-title').textContent = 'Binder ändern'; $('binder-save').textContent = 'Speichern'; $('binder-which').hidden = true; $('binder-error').textContent = '';
-    $('binder-look').hidden = !coverable; $('binder-cover').replaceChildren(covers.draw(editing), el('span', '', 'Cover gestalten'));
+    $('binder-look').hidden = !level; $('binder-cover').replaceChildren(covers.draw(editing), el('span', '', 'Cover gestalten'));
     $('binder-remove').hidden = false; $('binder-remove').textContent = 'Binder löschen'; $('binder-remove').dataset.armed = '';
     press('binder-kind', 'master', editing.master); press('binder-pockets', 'pockets', editing.pockets); $('binder-edit').showModal();
   };

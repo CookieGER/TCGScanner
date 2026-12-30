@@ -1,4 +1,5 @@
-// Cover für Set-Binder. Die Farbe gilt immer, darauf liegt eine Karte, ein eigenes Foto oder ein Emoji.
+// Cover für Set-Binder. Die Farbe gilt immer, darauf liegt eine Karte, ein eigenes Foto oder ein Emoji, unten auf Wunsch das Logo des Sets.
+// Ohne eigenes Motiv füllt die wertvollste eigene Karte den Einband, ohne eigene Karten blass die wertvollste des Sets.
 // Fotos verkleinert die App vor dem Hochladen, sehen kann sie nur, wem der Binder gehört (binder_photos).
 import { gameId } from './spiele.js?v=6';
 
@@ -14,10 +15,12 @@ const FIT = .9936, CARD_ZOOM = 2.38;
 const ZOOM = { card: [1.01, 5], photo: [1, 4], color: [.5, 3] };
 const first = text => { const t = text.trim(); return globalThis.Intl?.Segmenter ? [...new Intl.Segmenter('de').segment(t)][0]?.segment || '' : [...t].slice(0, 2).join(''); };
 
-// app: db, el, check, message, toast, face, title, cardsOf(binder) → Karten des Sets, best(binder) → wertvollste eigene Karte, saved(zeile), movable() → kennt die Datenbank schon Ausschnitte?
+// app: db, el, check, message, toast, face, title, cardsOf(binder) → Karten des Sets, best(binder) → wertvollste eigene Karte, titleOf(binder) → { name, logo }, saved(zeile), movable() und titled() → kennt die Datenbank schon Ausschnitte und den Schalter fürs Logo?
 export function initCovers(app) {
   const { el, check } = app;
-  let photos = new Map(), cards = new Map();   // geladene Fotos nach Nummer, Karten nach „ID Sprache“
+  let photos = new Map(), cards = new Map(), tops = new Map();   // geladene Fotos nach Nummer, Karten nach „ID Sprache“, wertvollste Karte des Sets für Binder ohne eigene Karten
+  const broken = new Set();   // Logos, die es nicht gibt
+  const automatic = b => !b.photo && !b.cover_card && b.emoji == null;
   const key = (id, lang) => `${id} ${lang}`;
 
   // Holt, was die Binder zeigen und noch nicht da ist. Ein Foto ändert sich nie, ein neues bekommt eine neue Nummer.
@@ -25,6 +28,7 @@ export function initCovers(app) {
     const ids = binders.map(b => b.photo).filter(id => id && !photos.has(id)), wanted = binders.filter(b => b.cover_card && !cards.has(key(b.cover_card, b.lang)));
     if (ids.length) for (const p of check(await app.db.from('binder_photos').select('id,data').in('id', ids))) photos.set(p.id, p.data);
     if (wanted.length) for (const c of check(await app.db.from('card_texts').select('card_id,lang,name,image_url').in('card_id', wanted.map(b => b.cover_card)))) cards.set(key(c.card_id, c.lang), c);
+    if (app.titled() && binders.some(b => automatic(b) && !app.best(b))) tops = new Map(check(await app.db.rpc('binder_fronts')).map(c => [c.binder_id, c]));
   }
   // place: [x, y, Vergrößerung]. Bei Karten und Fotos ist x, y die Mitte des Ausschnitts, beim Emoji seine Mitte auf dem Cover.
   const start = (kind, card_id) => kind === 'card' ? [.5, MIDDLE[gameId(card_id)], CARD_ZOOM] : [.5, .5, 1];
@@ -33,13 +37,26 @@ export function initCovers(app) {
     else Object.assign(node.style, { left: `${x * 100}%`, top: `${y * 100}%`, fontSize: `calc(var(--w)*${.46 * zoom})` });
   }
   function motif(kind, node, place) { put(node, kind, place); return el('span', 'cover-art', node); }
+  // Logo des Sets, sonst sein Name. Ohne Motiv steht es in der Mitte.
+  function label(b, alone) {
+    const { name, logo } = app.titleOf(b), box = el('span', alone ? 'cover-title alone' : 'cover-title'), text = () => box.replaceChildren(el('b', name.length > 22 ? 'long' : '', name));
+    if (!logo || broken.has(logo)) text();
+    else { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.onerror = () => { broken.add(logo); text(); }; i.src = `${logo}.webp`; box.append(i); }
+    return box;
+  }
   function draw(b) {
-    const card = b.cover_card && cards.get(key(b.cover_card, b.lang)), photo = b.photo && photos.get(b.photo), inside = [];
+    const card = b.cover_card && cards.get(key(b.cover_card, b.lang)), photo = b.photo && photos.get(b.photo), auto = automatic(b), inside = [];
+    let look = 'cover';
     if (photo) { const i = new Image(); i.alt = ''; i.className = 'photo'; i.src = photo; inside.push(i); }
     else if (card) inside.push(motif('card', app.face(card, 'high'), b.place || start('card', b.cover_card)));
     else if (b.emoji != null) inside.push(...(b.emoji ? [motif('color', el('span', 'emoji', b.emoji), b.place || start('color'))] : []));
-    else { const best = app.best(b); if (best) inside.push(app.face(best)); }
-    const c = el('span', 'cover', ...inside); c.dataset.color = b.color || ''; c.setAttribute('aria-hidden', 'true'); return c;
+    else if (auto) {
+      const best = app.best(b), front = best || tops.get(b.id); look = best || !front ? 'cover album' : 'cover album pale';
+      // Der Buchrücken nimmt die Farben des Motivs auf, solange keine andere gewählt ist.
+      if (front) inside.push(...(b.color ? [] : [el('span', 'spine', app.face(front))]), motif('card', app.face(front, 'high'), start('card', front.card_id)));
+    }
+    if (b.logo || (auto && !inside.length)) inside.push(label(b, !inside.length));
+    const c = el('span', look, ...inside); c.dataset.color = b.color || ''; c.setAttribute('aria-hidden', 'true'); return c;
   }
 
   // --- Fenster „Cover gestalten“ ---
@@ -49,7 +66,7 @@ export function initCovers(app) {
   const now = () => places[kind] || start(kind, look.cover_card);
   const movable = () => kind === 'photo' ? !!source : app.movable() && !!(kind === 'card' ? look.cover_card : look.emoji);
   const row = () => ({ color: look.color || null, emoji: kind === 'color' ? look.emoji || '' : null, cover_card: kind === 'card' ? look.cover_card : null, photo: kind === 'photo' ? look.photo : null,
-    ...(app.movable() && { place: kind !== 'photo' && movable() ? places[kind] || null : null }) });
+    ...(app.titled() && { logo: look.logo }), ...(app.movable() && { place: kind !== 'photo' && movable() ? places[kind] || null : null }) });
   // Welcher Anteil von Karte oder Foto auf dem Cover zu sehen ist, quer und hoch
   function seen(zoom) {
     if (kind === 'card') return [1 / zoom, 1 / (zoom * FIT)];
@@ -74,12 +91,15 @@ export function initCovers(app) {
     for (const b of $('cover-colors').children) b.setAttribute('aria-pressed', String(b.dataset.color === (look.color || '')));
     for (const b of $('cover-emojis').children) b.setAttribute('aria-pressed', String(b.dataset.emoji === (look.emoji || '')));
     for (const b of $('cover-cards').children) b.setAttribute('aria-pressed', String(b.dataset.card === (look.cover_card || '')));
+    const auto = kind === 'card' && !look.cover_card, blue = $('cover-colors').firstChild; blue.classList.toggle('match', auto); blue.setAttribute('aria-label', auto ? 'Passend zum Motiv' : COLORS['']);
+    $('cover-logo').hidden = !app.titled(); $('cover-logo').setAttribute('aria-checked', String(look.logo)); $('cover-logo').textContent = hasLogo() ? 'Set-Logo zeigen' : 'Setnamen zeigen';
     $('cover-by-card').hidden = kind !== 'card'; $('cover-by-photo').hidden = kind !== 'photo'; $('cover-by-color').hidden = kind !== 'color';
     const own = kind === 'photo' && !!source, front = draw({ ...binder, ...row() });
-    if (kind === 'photo') { if (own) front.replaceChildren(canvas); else if (!photos.has(look.photo)) front.replaceChildren(); }
+    if (kind === 'photo') { front.className = 'cover'; const title = look.logo ? [label(binder, !own && !photos.has(look.photo))] : []; if (own) front.replaceChildren(canvas, ...title); else if (!photos.has(look.photo)) front.replaceChildren(...title); }
     canvas.hidden = !own; $('cover-crop').hidden = !movable(); $('cover-now').replaceChildren(front); $('cover-now').classList.toggle('movable', movable()); place();
     $('cover-save').disabled = kind === 'photo' && !own && !photos.has(look.photo);
   }
+  const hasLogo = () => { const { logo } = app.titleOf(binder); return !!logo && !broken.has(logo); };
   function choice(text, data, act, ...content) {
     const b = el('button', '', ...content); b.type = 'button'; b.setAttribute('aria-label', text); Object.assign(b.dataset, data); b.onclick = () => { act(); show(); }; return b;
   }
@@ -89,10 +109,11 @@ export function initCovers(app) {
   $('cover-emoji').oninput = () => { look.emoji = first($('cover-emoji').value); show(); };
   $('cover-emoji').onchange = () => { $('cover-emoji').value = look.emoji || ''; };
   $('cover-zoom').oninput = () => { const [x, y] = now(); move(x, y, Number($('cover-zoom').value)); };
+  $('cover-logo').onclick = () => { look.logo = !look.logo; show(); };
   $('cover-reset').onclick = () => { places[kind] = null; show(); $('cover-zoom').focus({ preventScroll: true }); };
 
   async function open(b) {
-    const mine = ++run; binder = b; look = { color: b.color, emoji: b.emoji, cover_card: b.cover_card, photo: b.photo }; source = null; places = {};
+    const mine = ++run; binder = b; look = { color: b.color, emoji: b.emoji, cover_card: b.cover_card, photo: b.photo, logo: !!b.logo }; source = null; places = {};
     kind = b.photo ? 'photo' : b.emoji != null ? 'color' : 'card'; $('cover-emoji').value = b.emoji || ''; $('cover-error').textContent = ''; if (kind !== 'photo') places[kind] = b.place || null;
     const auto = choice('Automatisch, deine wertvollste Karte aus dem Set', { card: '' }, () => { look.cover_card = places.card = null; }, 'Auto');
     $('cover-cards').replaceChildren(auto); show(); $('cover').showModal(); $('cover').scrollTop = 0;
@@ -149,5 +170,5 @@ export function initCovers(app) {
   // Aufräumen darf scheitern, dann bleibt nur ein ungenutztes Foto liegen.
   async function forget(id) { photos.delete(id); try { check(await app.db.from('binder_photos').delete().eq('id', id)); } catch (e) { console.warn(e); } }
 
-  return { load, draw, open, forget, reset() { photos = new Map(); cards = new Map(); if ($('cover').open) $('cover').close(); }, snapshot: () => ({ photos, cards }), restore: s => { if (s) ({ photos, cards } = s); } };
+  return { load, draw, open, forget, reset() { photos = new Map(); cards = new Map(); tops = new Map(); if ($('cover').open) $('cover').close(); }, snapshot: () => ({ photos, cards, tops }), restore: s => { if (s) ({ photos, cards, tops = new Map() } = s); } };
 }
