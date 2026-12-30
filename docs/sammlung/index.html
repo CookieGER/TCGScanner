@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main id="login" hidden>
@@ -56,6 +56,7 @@
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
     <div id="friend-trades" class="stack" hidden></div>
+    <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
     <div id="folders" hidden></div>
     <div id="binder"></div>
     <div id="empty" hidden>
@@ -101,6 +102,7 @@
   <div id="scan-frame" aria-hidden="true"></div>
   <div class="segments langs" role="group" aria-label="Sprache der Karte"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
   <p id="scan-hint" role="status"></p>
+  <div id="scan-mode" class="segments" role="group" aria-label="Was möchtest du scannen?"><button type="button" data-mode="card">Karte</button><button type="button" data-mode="page">Binderseite</button></div>
   <span id="scan-count" role="status"></span>
   <div id="scan-bar">
     <button type="button" data-close>Fertig</button>
@@ -110,10 +112,25 @@
 </dialog>
 
 <dialog id="hits" aria-labelledby="hits-title">
-  <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" data-close>Neu scannen</button></header>
+  <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" id="hits-close" data-close>Neu scannen</button></header>
+  <div id="hits-slot" hidden><div id="hits-photo"></div><div><p>Tippe auf die richtige Karte. Ist sie nicht dabei, suche sie.</p><button type="button" id="hits-drop"></button></div></div>
   <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Glurak 4/102" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
   <p id="hits-note" class="quiet" role="status"></p>
   <div id="hits-list" class="page"></div>
+</dialog>
+
+<dialog id="page" aria-labelledby="page-title">
+  <div class="stack">
+    <header class="top"><h2 id="page-title"></h2><button type="button" class="plain" data-close>Neu scannen</button></header>
+    <p id="page-note" role="status"></p>
+    <button id="page-owned" type="button" class="plain" hidden></button>
+    <div id="page-grid"></div>
+    <div class="pair">
+      <label>Zustand aller Karten<select id="page-condition"></select></label>
+      <label id="page-folder-row">In Ordner<select id="page-folder"></select></label>
+    </div>
+    <div class="bar"><p class="error" id="page-error" role="alert"></p><button id="page-save" type="button" class="primary"></button></div>
+  </div>
 </dialog>
 
 <dialog id="card" aria-labelledby="card-name">
@@ -159,9 +176,12 @@
   <div class="stack">
     <header class="top"><h2 id="value-title">Wert der Sammlung</h2><button type="button" class="plain" data-close>Schließen</button></header>
     <div><p id="value-now"></p><p id="value-note" class="quiet"></p></div>
-    <div id="trend-chart" class="trend" hidden></div>
-    <p id="movers-paid"></p>
-    <section id="movers" class="stack"><p id="movers-since" class="quiet"></p><div id="movers-list"></div></section>
+    <div id="value-parts" class="segments" role="group" aria-label="Ansicht"><button type="button" data-part="trend">Verlauf</button><button type="button" data-part="stats">Statistik</button></div>
+    <div id="value-trend" class="stack">
+      <div id="trend-chart" class="trend" hidden></div>
+      <section id="movers" class="stack"><p id="movers-since" class="quiet"></p><div id="movers-list"></div></section>
+    </div>
+    <div id="value-stats" hidden></div>
   </div>
 </dialog>
 
@@ -263,6 +283,35 @@
   </div>
 </dialog>
 
+<dialog id="deal" aria-labelledby="deal-title">
+  <div class="stack">
+    <header class="top"><h2 id="deal-title">Tauschrechner</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <label id="deal-partner-row">Tausch mit<select id="deal-partner"></select></label>
+    <p class="error" id="deal-error" role="alert"></p>
+    <section class="deal-side"><h3>Du gibst</h3><div id="deal-give" class="deal-lines"></div><button id="deal-give-add" type="button">Karten auswählen</button></section>
+    <section class="deal-side"><h3>Du bekommst</h3><div id="deal-get" class="deal-lines"></div><button id="deal-get-add" type="button">Karten auswählen</button></section>
+    <p class="quiet">Preise von Cardmarket je Karte, ohne Rücksicht auf den Zustand. Du kannst jeden Preis für diesen Tausch ändern. Als fair gilt ein Unterschied bis 5&nbsp;% oder 50&nbsp;Cent.</p>
+    <div id="deal-tools"><button id="deal-clear" type="button" class="plain">Leeren</button><button id="deal-share" type="button" class="plain">Vorschlag teilen</button></div>
+    <div class="bar" id="deal-balance">
+      <div id="deal-sums"><span>Du gibst <b id="deal-give-sum"></b></span><span>Du bekommst <b id="deal-get-sum"></b></span></div>
+      <div id="deal-scale" aria-hidden="true"></div>
+      <p role="status"><b id="deal-verdict"></b> <span id="deal-hint" class="quiet"></span></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="deal-pick" aria-labelledby="deal-pick-title">
+  <div class="stack">
+    <header class="top"><h2 id="deal-pick-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <div id="deal-from" class="segments" role="group" aria-label="Auswahl aus"><button type="button" data-from="friend"></button><button type="button" data-from="all">Alle Karten</button></div>
+    <div id="deal-langs" class="segments langs" role="group" aria-label="Sprache der Karten"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">Englisch</button><button type="button" data-lang="ja">Japanisch</button></div>
+    <input id="deal-query" type="search" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <p id="deal-note" class="quiet" role="status"></p>
+    <div id="deal-cards" class="stack"></div>
+    <div class="bar"><span id="deal-picked" role="status"></span><button type="button" class="primary" data-close>Fertig</button></div>
+  </div>
+</dialog>
+
 <dialog id="versions" aria-labelledby="versions-title">
   <header class="top"><h2 id="versions-title">Was ist neu?</h2><button type="button" class="plain" data-close>Schließen</button></header>
   <div id="versions-list"></div>
@@ -310,6 +359,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

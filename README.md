@@ -11,7 +11,7 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Den Anfang machen Pokémon-K
 
 ### Aufbau der Oberfläche
 
-- Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und größte Veränderungen.
+- Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und Statistik.
 - Darunter wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
 - Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.
 - Nach dem Speichern einer Karte lädt die App nur diesen Eintrag neu (`refreshOne`), nicht die ganze Sammlung.
@@ -50,6 +50,13 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Die Sammlungskurve bewertet die heutigen Karten mit den Preisen von damals. Eine neu eingetragene Karte lässt sie also nicht springen.
 - Auch im Verlauf gilt der bereinigte Preis. `sync.py` speichert ihn beim Abruf in `price_history.price` und `price_foil`.
 
+### Statistik
+
+`docs/sammlung/statistik.js` rechnet im Browser aus den geladenen Einträgen, ohne eigene Abfrage.
+
+- Der Gewinn seit dem Kauf zählt nur Karten, die einen Kaufpreis und einen heutigen Preis haben. Wie viele das sind, steht dabei.
+- Ein Tipp auf eine Zeile der Verteilung filtert die Sammlung danach.
+
 ### Ordnung
 
 `docs/sammlung/ordnung.js` enthält Ordner, Wunschliste, Tauschliste und die Mehrfachauswahl.
@@ -68,6 +75,14 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 - Der Abgleich vergleicht Wunschlisten mit dem Bestand der anderen Seite und zeigt zusätzlich Tauschkarten, die drüben fehlen. Sprache und gewünschte Ausführung müssen passen.
 - Freundschaften und Freigaben stehen nicht in der Sicherung, sonst könnte ein alter Stand eine zurückgenommene Freigabe wiederherstellen.
 
+### Tauschrechner
+
+`docs/sammlung/tausch.js` stellt zwei Seiten gegenüber. Er rechnet nur und ändert keine Sammlung.
+
+- „Du gibst“ kommt aus der eigenen Sammlung, „Du bekommst“ aus der Sammlung eines Freundes oder aus dem ganzen Katalog.
+- Fair heißt: höchstens 5 % oder 50 Cent Unterschied (`FAIR`, `FAIR_CENTS`). Fehlt ein Preis, gibt es kein Urteil.
+- Ein Tausch wird nicht gespeichert, auch weil Daten von Freunden nicht auf dem Gerät bleiben sollen.
+
 ### Sicherung und Import
 
 `docs/sammlung/sicherung.js` ist das Fenster dazu, `docs/sammlung/import.js` liest fremde CSV-Dateien und ordnet die Zeilen dem Katalog zu.
@@ -81,6 +96,17 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 ### Scannen
 
 `docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Verglichen wird nur mit Karten der gewählten Sprache. Ob eine Karte deutsch oder englisch ist, erkennt er zusätzlich am Namen. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
+
+#### Ganze Binderseiten
+
+Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung/seite.js`). Er erkennt beliebig viele Karten auf einem Foto, eine Fächerzahl muss niemand einstellen.
+
+1. `docs/binder.js` sucht Rechtecke im Kartenformat. Alle Karten einer Seite sind etwa gleich groß, das sortiert Fächer, Nähte und Toploader aus.
+2. Das Bildmodell schlägt je Fundstelle Karten vor. `docs/align.js` legt deren Vergleichsbild (von TCGdex geladen) genau auf das Foto. Die Übereinstimmung entscheidet: richtige Karten erreichen meist über 0,75, falsche selten 0,6. Die Schwelle ist `MATCH`.
+3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
+4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
+
+Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
 
 ## Scanner-Test
 
