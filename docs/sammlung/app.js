@@ -9,8 +9,9 @@ import { initStats } from './statistik.js?v=2';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=2';
 import { initSheets } from './fenster.js?v=2';
+import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=21';
+import { initVersions } from './versionen.js?v=22';
 import { initCalendar } from './kalender.js?v=6';
 import { initDecks } from './decks.js?v=7';
 import { initCounter } from './zaehler.js?v=1';
@@ -598,6 +599,7 @@ async function openCard(c, existing = null, wish = null) {
     drawPrices(); $('save').disabled = $('wish-open').disabled = false;
   } catch (e) { if (card === c) $('card-error').textContent = message(e); }
 }
+initZoom($('card-image'), () => $('card-name').textContent);
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(face(c, 'high')); }
