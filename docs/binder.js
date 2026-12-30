@@ -242,7 +242,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   // Der Namenszug auf dem Vergleichsbild ist deutsch, der auf der Karte nicht (oder umgekehrt).
   let doubt = false, print = null;
   if (matched) {
-    const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.image(row).slice(0, 2);
+    const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.game.pictures || scanner.image(row).slice(0, 2);
     const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n);
     if (fit != null && first.lang === 'ja' && from !== 'ja') { if (fit > 0.55) { const there = rankIn('de', []); if (there[0].match >= MATCH) results = there; } }
     else if (fit != null && fit < 0.47 && from === (first.lang === 'ja' ? 'ja' : 'de')) {
@@ -254,7 +254,8 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   const l = results[0].lang; scanner.setLang(l); let [top] = results;
   if (matched) { // sicher, wenn keine zweite Karte mit demselben Bild infrage kommt oder die Nummer entscheidet
     top.sure = !doubt && top.match >= MATCH && (top.number || !twins(results));
-  } else top.sure = top.name >= 0.8 && (top.number || top.match > 0.5);
+  // Nachdrucke teilen sich bei Magic das Motiv, dort muss zusätzlich feststehen, welcher Druck es ist.
+  } else top.sure = top.name >= 0.8 && (top.number || top.match > 0.5 && !(scanner.game.codes && twins(results)));
   // Ohne Vergleichsbilder muss das Bildmodell klar für eine Karte sprechen. Nachdrucke mit gleichem Motiv liegen gleichauf und bleiben offen.
   if (!scanner.game.compare && !top.sure) {
     const ahead = top.score - Math.max(-1, ...results.slice(1).map(r => r.score));

@@ -89,6 +89,8 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
       hide: () => { box.hidden = true; box.classList.remove('busy'); points = []; plot.replaceChildren(); },
       note: text => { box.hidden = false; box.classList.remove('busy'); points = []; plot.replaceChildren(); plot.hidden = chips.hidden = true; readout.textContent = text; },
       draw(days, values, from, to) {
+        // Bei Spielen mit sehr vielen Karten speichert die Datenbank den Verlauf nur für Karten, die jemand hat oder sucht.
+        if (!days.length) return this.note('Die Preiskurve beginnt am Tag, nachdem die Karte in die Sammlung oder auf die Wunschliste gekommen ist.');
         points = daily(days, values, from, to);
         if (points.length < 2) return this.note(`Preise werden seit dem ${date(ms(days[0]))} täglich gespeichert. Ab dem zweiten Tag erscheint hier die Kurve.`);
         box.hidden = plot.hidden = chips.hidden = false; box.classList.remove('busy');

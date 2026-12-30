@@ -24,3 +24,11 @@ Lorcana hat ein eigenes Verzeichnis in `docs/data/lorcana`. Mit leeren Arbeitsor
 3. `python3 lorcana.py build`, danach bei `lorcana` in `docs/scanner.js` die Nummer der Daten hochzählen.
 
 Neue Lorcana-Karten erscheinen von selbst in der Suche. Der Scanner kennt sie erst nach diesen Schritten.
+
+# Magic
+
+Magic hat ein eigenes Verzeichnis in `docs/data/magic`. Mit leeren Arbeitsordnern:
+
+1. `python3 magic.py load` lädt rund 2,5 GB Bilder.
+2. `ART=.07,.11,.86,.44 node index.mjs` braucht etwa 25 Minuten.
+3. `python3 magic.py build`, danach bei `magic` in `docs/scanner.js` die Nummer der Daten hochzählen.

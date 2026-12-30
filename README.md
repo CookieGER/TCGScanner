@@ -1,6 +1,6 @@
 # TCGScanner
 
-Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch, Englisch, Japanisch) und Disney Lorcana (Deutsch, Englisch).
+Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch, Englisch, Japanisch), Disney Lorcana und Magic: The Gathering (jeweils Deutsch, Englisch).
 
 ## Sammlung
 
@@ -36,7 +36,7 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 
 ### Mehrere Kartenspiele
 
-`docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.
+`docs/sammlung/spiele.js` sagt, was die App über ein Spiel wissen muss: Name, Sprachen, Beispiele, Ausführungen. Zu welchem Spiel eine Karte gehört, steht am Anfang ihrer ID: `lor:` ist Lorcana, `mtg:` ist Magic, ohne Vorsatz oder mit `ja:` ist es Pokémon. Zur Wahl steht ein Spiel erst, wenn der Katalog Sets davon hat.
 
 Ein weiteres Spiel braucht:
 
@@ -51,6 +51,15 @@ Lorcana:
 - Promos haben eigene Sets (`lor:P1`), weil ihre Nummern sonst doppelt wären.
 - Normal und Foil sind bei Cardmarket ein Produkt mit zwei Preisen.
 - Die Kartenbilder lassen sich anzeigen, aber nicht auslesen, weil der Bildserver das anderen Seiten nicht erlaubt. Der genaue Bildvergleich bei Binderseiten und die Ablage auf dem Gerät entfallen deshalb.
+
+Magic:
+
+- Die Karten kommen aus den Massendaten von Scryfall (`sync.py magic`, `tools/data/magic.py`), im Zeitplan nur montags. Nur gedruckte Karten auf Deutsch oder Englisch, ohne Art Series und Sammlerstücke.
+- Setnamen gibt es dort nur auf Englisch. Fehlt ein deutsches Bild, erscheint das englische.
+- `image_url` enthält nur die Kennung (`scryfall:…`), `pictureUrl` in `spiele.js` macht daraus die Adresse.
+- Ein Preisverlauf entsteht nur für Karten in Sammlungen und Wunschlisten (`OWNED_HISTORY` in `sync.py`), aktuelle Preise gibt es für alle. Der ganze Verlauf passt nicht in die 500 MB des kostenlosen Tarifs.
+- Viele Drucke gibt es nur auf Englisch. Wie viele Karten ein Set je Sprache hat, steht in `set_texts.total_count`.
+- Commander stehen nicht gesondert im Deck. Geprüft wird, ob eine legendäre Kreatur zu allen Farben passt. Für Sideboards fehlt die Oberfläche.
 
 ### Kalender für neue Sets
 
@@ -173,6 +182,8 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
 4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
 
+Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis. Den Druck bestimmen Nummer und Setkürzel unten links, sonst wählt man ihn aus.
+
 Bei Lorcana gibt es kein Vergleichsbild. Dort entscheiden der gelesene Name und der Abstand zum zweitbesten Treffer, es bleiben also mehr Karten zum Bestätigen.
 
 Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
@@ -204,10 +215,10 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 
 - Lorcana kommt täglich als Ganzes von LorcanaJSON (`sync.py lorcana`, `tools/data/lorcana.py`). Geschrieben werden nur geänderte Zeilen.
 - Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
-- Nach 90 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
+- Nach 30 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
 - Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, für Freunde, denen sie freigegeben wurde, und über einen Link, den die Person selbst erstellt.
 
 Zugang: Die Repository-Secrets `DATABASE_URL` (Session Pooler) und `DATABASE_PASSWORD`. Ohne sie tut der Lauf nichts.
 
-Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney oder Ravensburger.
+Kartendaten und Bilder: [TCGdex](https://tcgdex.dev) für Pokémon, [LorcanaJSON](https://lorcanajson.org) und Ravensburger für Lorcana, [Scryfall](https://scryfall.com) für Magic. Preise: Cardmarket. Das Projekt steht in keiner Verbindung zu Nintendo, The Pokémon Company, Disney, Ravensburger oder Wizards of the Coast.

@@ -1,7 +1,7 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt. Den Inhalt berechnet die App aus Katalog und Sammlung.
-import { gameId, GAMES } from './spiele.js?v=1';
-import { initWants } from './cardmarket.js?v=2';
+import { gameId, GAMES } from './spiele.js?v=2';
+import { initWants } from './cardmarket.js?v=3';
 
 const $ = id => document.getElementById(id);
 const NOT_READY = ['PGRST205', 'PGRST202', '42P01'];

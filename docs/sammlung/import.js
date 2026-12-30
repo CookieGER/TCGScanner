@@ -1,7 +1,7 @@
 // Liest Kartenlisten aus anderen Apps (CSV) und ordnet jede Zeile einer Karte im Katalog zu.
 // Kennt weder Seite noch Datenbank, der Katalog kommt über loadCards herein.
 
-import { FINISHES, gameId } from './spiele.js?v=1';
+import { FINISHES, gameId } from './spiele.js?v=2';
 
 // --- Tabelle lesen -----------------------------------------------------------
 
@@ -104,13 +104,13 @@ export function readRows({ rows }, columns) {
     const condition = words(r.condition).replace(/\b(1st edition|unlimited|reverse|holofoil|holo|foil)\b/g, '').trim();
     e.condition = american && condition === 'lp' ? 'EX' : CONDITIONS[condition] || 'NM';
     const language = words(r.lang);
-    e.game = /lorcana/i.test(r.game + ' ' + r.set) ? 'lorcana' : 'pokemon';
+    e.game = /lorcana/i.test(r.game + ' ' + r.set) ? 'lorcana' : /magic|\bmtg\b/i.test(r.game) ? 'magic' : 'pokemon';
     e.lang = LANGS[language] || (/japan/i.test(r.game + ' ' + r.set) ? 'ja' : '');
     const grade = /^(|ungraded|raw|none|no|false|n a|0)$/.test(words(r.grade)) ? '' : `Bewertung: ${r.grade}`;
     e.note = [grade, r.note].filter(Boolean).join('. ') || null;
     e.price = toCents(r.price); e.bought = toDay(r.bought); e.added = toDay(r.added);
     e.wish = yes(r.watch) && !(e.quantity > 0);
-    if (r.game && /magic|yu-?gi|one piece|digimon|dragon ?ball|flesh|weiss|star wars|riftbound|sports?|union arena|gundam/i.test(r.game)) e.problem = 'Anderes Spiel';
+    if (r.game && /yu-?gi|one piece|digimon|dragon ?ball|flesh|weiss|star wars|riftbound|sports?|union arena|gundam/i.test(r.game)) e.problem = 'Anderes Spiel';
     else if (language && !LANGS[language]) e.problem = `Sprache ${r.lang} gibt es hier nicht`;
     else if (!(e.quantity > 0) && !e.wish) e.problem = 'Anzahl ist 0';
     else if (e.quantity > 99999) e.problem = 'Anzahl ist zu groß';
@@ -144,7 +144,7 @@ export function setFinder(sets) {
     put(byCode, codeKey(s.id.replace(/^ja:/, '')), s.id); put(byCode, codeKey(s.abbreviation || ''), s.id);
   }
   // Teilsets wie "swsh9tg" gehören zum Hauptset "swsh9".
-  const family = id => [id, ...sets.filter(s => s.id.startsWith(id) && /^[a-z]{2}$/.test(s.id.slice(id.length))).map(s => s.id)];
+  const family = id => [id, ...sets.filter(s => gameId(id) === 'pokemon' && s.id.startsWith(id) && /^[a-z]{2}$/.test(s.id.slice(id.length))).map(s => s.id)];
   function find(e, lang) {
     const local = list => [...(list || [])].filter(id => ids.has(id) && gameId(id) === (e.game || 'pokemon') && (id.startsWith('ja:') === (lang === 'ja')));
     const [, prefix = '', rest = ''] = e.set.match(/^([a-z]{1,5}[\d.]*[a-z]{0,2})\s*(?::|\s-)\s*(.+)$/i) || [];

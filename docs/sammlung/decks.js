@@ -1,6 +1,6 @@
 // Decks: zusammenstellen, Regeln prüfen und sehen, was in der Sammlung fehlt.
-import { gameId } from './spiele.js?v=1';
-import { compare, gameOf, GAMES, parseList, writeList } from './deckregeln.js?v=2';
+import { gameId } from './spiele.js?v=2';
+import { compare, gameOf, GAMES, parseList, sizeOf, writeList } from './deckregeln.js?v=3';
 
 const $ = id => document.getElementById(id);
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
@@ -58,10 +58,10 @@ export function initDecks(app) {
     if (!ready) { $('decks').replaceChildren(el('p', 'quiet', 'Decks gibt es, sobald die Datenbank aktualisiert ist und du verbunden bist.')); return; }
     const add = el('button', 'folder add', '+ Neues Deck'); add.type = 'button'; add.onclick = () => edit(null);
     $('decks').replaceChildren(...decks.map(d => {
-      const n = total(d), l = lacking(d), size = gameOf(d).size;
+      const n = total(d), l = lacking(d), { size } = sizeOf(d);
       const fan = el('span', 'fan', ...d.cards.filter(c => c.kind !== 'energy').toSorted((a, b) => (b.best_price || 0) - (a.best_price || 0)).slice(0, 3).map(c => app.face(c)));
       const b = el('button', 'folder', fan, el('span', 'name', d.name), el('span', 'sub', `${n} von ${size} Karten`),
-        el('span', l.count || !n ? 'sub' : 'sub good', !n ? 'Noch leer' : l.count ? `${l.count} ${l.count === 1 ? 'fehlt' : 'fehlen'}, ${money(l.cost)}` : l.energy ? 'Nur Energien fehlen' : 'Alles vorhanden'));
+        el('span', l.count || !n ? 'sub' : 'sub good', !n ? 'Noch leer' : l.count ? `${l.count} ${l.count === 1 ? 'fehlt' : 'fehlen'}, ${money(l.cost)}` : l.energy ? `Nur ${gameOf(d).basics?.[1] || 'Energien'} fehlen` : 'Alles vorhanden'));
       b.type = 'button'; b.onclick = () => open(d.id); return b;
     }), add);
   }
@@ -71,16 +71,16 @@ export function initDecks(app) {
 
   function drawDeck() {
     const d = current(); if (!d) { $('deck').close(); return; }
-    const game = gameOf(d), n = total(d), l = lacking(d), problems = game.problems(d.cards, d.format, app.title);
+    const game = gameOf(d), { size, open } = sizeOf(d), n = total(d), l = lacking(d), problems = game.problems(d.cards, d.format, app.title);
     $('deck-title').textContent = d.name;
-    $('deck-count').textContent = `${n} von ${game.size} Karten, ${game.formats[d.format] || d.format}`;
-    const lines = [...problems.map(p => el('li', 'bad', p.text)), ...(n > game.size && !game.open ? [el('li', 'bad', `${cards(n - game.size)} zu viel`)] : n && n < game.size ? [el('li', '', `Noch ${cards(game.size - n)} bis zum vollständigen Deck`)] : [])];
-    if (n === game.size && !problems.length && d.cards.every(c => c.kind)) lines.push(el('li', 'good', 'Das Deck erfüllt die Regeln.'));
+    $('deck-count').textContent = `${n} von ${size} Karten, ${game.formats[d.format] || d.format}`;
+    const lines = [...problems.map(p => el('li', 'bad', p.text)), ...(n > size && !open ? [el('li', 'bad', `${cards(n - size)} zu viel`)] : n && n < size ? [el('li', '', `Noch ${cards(size - n)} bis zum vollständigen Deck`)] : [])];
+    if ((n === size || open && n > size) && !problems.length && d.cards.every(c => c.kind)) lines.push(el('li', 'good', 'Das Deck erfüllt die Regeln.'));
     $('deck-rules').replaceChildren(...lines);
     $('deck-missing').hidden = !n;
-    $('deck-missing-count').textContent = l.count ? `Dir fehlen ${cards(l.count)}` : l.energy ? 'Dir fehlen nur Basis-Energien' : 'Du hast alle Karten';
+    $('deck-missing-count').textContent = l.count ? `Dir fehlen ${cards(l.count)}` : l.energy ? `Dir fehlen nur ${gameOf(d).basics?.[1] || 'Basis-Energien'}` : 'Du hast alle Karten';
     $('deck-missing-cost').textContent = [l.count && `Zusammen ab etwa ${money(l.cost)}${l.unpriced ? ', nicht jede hat einen Preis' : ''}, jeweils im günstigsten Druck.`,
-      l.energy && (l.count ? `Dazu ${l.energy} Basis-${l.energy === 1 ? 'Energie' : 'Energien'}.` : `Es sind ${l.energy}.`)].filter(Boolean).join(' ');
+      l.energy && (l.count ? `Dazu ${l.energy} ${(gameOf(d).basics || ['Basis-Energie', 'Basis-Energien'])[l.energy === 1 ? 0 : 1]}.` : `Es sind ${l.energy}.`)].filter(Boolean).join(' ');
     const wishable = l.special.filter(c => !wished(c)); $('deck-wish').hidden = !l.count; $('deck-wish').disabled = !wishable.length;
     $('deck-wish').textContent = wishable.length ? 'Fehlende auf die Wunschliste' : 'Fehlende stehen auf der Wunschliste';
     $('deck-show').hidden = !(l.count + l.energy); if ($('deck-show').hidden) onlyMissing = false;
@@ -226,7 +226,8 @@ export function initDecks(app) {
       const plain = n => n.replace(/^(Basic |Basis-)/i, ''), names = [...new Set(byName.flatMap(l => [l.name, plain(l.name), l.set ? `${l.name} ${l.set} ${l.number}` : l.name]))], hits = [];
       for (let n = 0; n < names.length; n += 40) hits.push(...await pages(() => app.db.from('card_texts').select('card_id,lang,name').in('name', names.slice(n, n + 40)).in('lang', ['de', 'en']).order('card_id').order('lang')));
       const cardIds = [...new Set(hits.map(h => h.card_id))], play = new Map(), released = new Map(app.sets().map(s => [s.id, s.release_date || '']));
-      for (let n = 0; n < cardIds.length; n += 200) for (const p of check(await app.db.from('card_rules').select('card_id,formats,cards(set_id)').in('card_id', cardIds.slice(n, n + 200)))) play.set(p.card_id, p);
+      const parts = []; for (let n = 0; n < cardIds.length; n += 200) parts.push(cardIds.slice(n, n + 200));
+      for (const p of (await Promise.all(parts.map(ids => app.db.from('card_rules').select('card_id,formats,cards(set_id)').in('card_id', ids)))).flatMap(check)) play.set(p.card_id, p);
       for (const l of byName) {
         const fits = hits.filter(h => gameId(h.card_id) === game && play.has(h.card_id) && [same(l.name), same(plain(l.name))].includes(same(h.name)));
         const rank = h => (format === 'free' || play.get(h.card_id).formats.includes(format) ? 1 : 0), date = h => released.get(play.get(h.card_id).cards.set_id) || '';
@@ -288,7 +289,7 @@ export function initDecks(app) {
   }
   function markPicked() {
     const d = current(); if (!d) return; const n = total(d);
-    $('deck-picked').textContent = `${n} von ${gameOf(d).size} Karten`;
+    $('deck-picked').textContent = `${n} von ${sizeOf(d).size} Karten`;
     const nodes = $('deck-cards').firstElementChild?.children || [];
     hits.forEach((c, i) => {
       const b = nodes[i]; if (!b) return; b.querySelector('.count')?.remove();
