@@ -56,7 +56,8 @@ export function initAlarm(app) {
 
   function draw() {
     $('alarm-open').hidden = !ready; if (!ready) return;
-    const on = isOn(), denied = supported && Notification.permission === 'denied', home = navigator.standalone === false;
+    const on = isOn(); $('alarm-on').textContent = on ? 'An' : 'Aus';
+    const denied = supported && Notification.permission === 'denied', home = navigator.standalone === false;
     $('alarm-state').textContent = on ? 'Dieses Gerät bekommt Mitteilungen.'
       : home ? 'Auf dem iPhone gehen Mitteilungen nur, wenn die App auf dem Home-Bildschirm liegt: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Öffne sie danach von dort und schalte den Alarm hier ein.'
         : !supported ? 'Dieser Browser kann keine Mitteilungen anzeigen. Auf dem iPhone brauchst du mindestens iOS 16.4.'
