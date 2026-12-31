@@ -147,9 +147,9 @@ Yu-Gi-Oh!:
 
 ### Master-Sets
 
-In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Master-Sets zählen“) jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
+In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Als Master-Sets zählen“) jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.
 
-### Set-Binder und Wantliste
+### Set-Binder und Cardmarket
 
 `docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst.
 

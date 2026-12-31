@@ -102,7 +102,7 @@ export function initDecks(app) {
     less.setAttribute('aria-label', c.quantity > 1 ? `${label}: eine weniger` : `${label} aus dem Deck nehmen`); more.setAttribute('aria-label', `${label}: eine mehr`);
     less.dataset.step = `${keyOf(c)} -`; more.dataset.step = `${keyOf(c)} +`;
     less.onclick = () => change(d, c, -1); more.onclick = () => change(d, c, 1);
-    const state = c.missing ? el('span', 'deck-state lacks', c.have ? `Du hast ${c.have} von ${c.quantity}` : c.quantity > 1 ? `Fehlt ${c.quantity}×` : 'Fehlt', ...(c.best_price != null && !gameOf(d).unlimited(c) ? [`, ab ${money(c.best_price)}`] : [])) : el('span', 'deck-state good', 'Vorhanden');
+    const state = c.missing ? el('span', 'deck-state lacks', c.have ? `${c.have} von ${c.quantity} da` : c.quantity > 1 ? `Fehlt ${c.quantity}×` : 'Fehlt', ...(c.best_price != null && !gameOf(d).unlimited(c) ? [`, ab ${money(c.best_price)}`] : [])) : el('span', 'deck-state good', 'Vorhanden');
     const swap = gameOf(d).side ? el('button', 'plain deck-swap', c.zone === 'side' ? 'Zurück ins Deck' : `Eine ins ${gameOf(d).side}`) : null;
     if (swap) { swap.type = 'button'; swap.onclick = () => { const zone = c.zone === 'side' ? 'main' : 'side', by = zone === 'main' ? c.quantity : 1, there = d.cards.find(x => keyOf(x) === keyOf({ ...c, zone })); change(d, c, -by); change(d, there || { ...c, zone }, by); }; }
     return el('div', problems.some(p => p.hits(d.cards.find(x => keyOf(x) === keyOf(c)))) ? 'deck-line wrong' : 'deck-line', look, el('span', 'name', label), el('span', 'sub', `${app.setName(c)} ${app.numberOf(c)}${app.foreign(c)}`),

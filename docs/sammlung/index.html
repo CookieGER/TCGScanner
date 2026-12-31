@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=39">
-<link rel="stylesheet" id="computer" href="computer.css?v=3" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
+<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" id="computer" href="computer.css?v=4" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
 <main id="login" hidden>
@@ -56,13 +56,14 @@
       <p id="filtered" class="quiet" role="status"></p>
       <button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button>
       <button id="wish-market" type="button" class="plain" aria-haspopup="dialog" hidden>Cardmarket</button>
-      <button id="scope-share" type="button" class="plain" hidden>Als Text teilen</button>
+      <button id="scope-share" type="button" class="plain" hidden>Teilen</button>
       <button id="pick" type="button" class="plain" hidden>Auswählen</button>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
-    <div id="friend-trades" class="stack" hidden></div>
-    <button id="deal-open" type="button" class="friend-row" aria-haspopup="dialog" hidden><span class="name">Tauschrechner</span><span class="sub">Beide Seiten zusammenstellen und den Wert vergleichen</span></button>
+    <div id="trade-menu" class="menu" hidden><button id="deal-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M7 20h10M4.500 7h15M4.500 7 2 13.500h5zM19.500 7 17 13.500h5z"/></svg><span class="name">Tauschrechner</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    <div id="binders-head" class="part-head" hidden><h2>Set-Binder</h2><button type="button" class="plain" aria-label="Neuer Set-Binder">+ Neu</button></div>
     <div id="binders" hidden></div>
+    <div id="folders-head" class="part-head" hidden><h2>Ordner</h2><button type="button" class="plain" aria-label="Neuer Ordner">+ Neu</button></div>
     <div id="folders" hidden></div>
     <div id="sealed-own" class="stack" hidden></div>
     <div id="binder"></div>
@@ -91,7 +92,7 @@
     </section>
     <div id="search-what" class="segments" role="group" aria-label="Was suchst du?" hidden><button type="button" data-what="cards">Karten</button><button type="button" data-what="sealed">Versiegelt</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
-    <div id="set-mode"><span class="quiet"></span><button type="button" class="plain"></button></div>
+    <button id="set-mode" type="button" class="toggle" role="switch">Als Master-Sets zählen</button>
     <div id="have" class="segments" role="group" aria-label="Karten im Set" hidden>
       <button type="button" data-have="">Alle</button>
       <button type="button" data-have="have">Habe ich</button>
@@ -121,7 +122,7 @@
     <div class="menu">
       <button id="alarm-open" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20.5h4"/></svg><span class="name">Preisalarm</span><span class="sub" id="alarm-on"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <button id="games-open" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="10" height="14" rx="1.8"/><path d="m16 5.5 3.4.9a1.7 1.7 0 0 1 1.2 2.1L18 18"/></svg><span class="name">Meine Spiele</span><span class="sub" id="games-now"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-      <button id="backup-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V15"/></svg><span class="name">Import und Backup</span><span class="sub"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="backup-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V15"/></svg><span class="name">Import und Sicherung</span><span class="sub"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <div class="menu">
       <button id="account" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l3 3"/></svg><span class="name">Konto und Passwort</span><span class="sub"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -349,7 +350,7 @@
       <div class="pair"><label>Seltenheit<select id="rule-rarity"></select></label><label>Ausführung<select id="rule-finish"></select></label></div>
       <label>Spiel<select id="rule-game"></select></label>
       <label>Sprache<select id="rule-lang"></select></label>
-      <label class="variant"><input id="rule-double" type="checkbox"><span>Nur doppelte</span></label>
+      <label class="onoff"><input id="rule-double" type="checkbox" role="switch"><span>Nur doppelte</span></label>
       <p id="folder-fits" role="status"></p>
     </div>
     <p class="error" id="folder-error" role="alert"></p>
@@ -429,7 +430,7 @@
     <span id="binder-at" role="status"></span>
     <button id="binder-next" type="button" aria-label="Weiterblättern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
-  <div class="bar"><button id="binder-change" type="button">Ändern</button><button id="binder-gap" type="button">Nächste Lücke</button><button id="binder-wants" type="button" class="primary">Wantliste</button></div>
+  <div class="bar"><button id="binder-change" type="button">Bearbeiten</button><button id="binder-gap" type="button">Nächste Lücke</button><button id="binder-wants" type="button" class="primary">Cardmarket</button></div>
 </dialog>
 
 <dialog id="binder-edit" aria-labelledby="binder-edit-title">
@@ -538,10 +539,10 @@
     <button id="alarm-switch" type="button"></button>
     <p class="error" id="alarm-error" role="alert"></p>
     <h3>Melden, wenn …</h3>
-    <label class="variant"><input id="alarm-wishes" type="checkbox"><span>ein Wunschpreis erreicht ist</span></label>
+    <label class="onoff"><input id="alarm-wishes" type="checkbox" role="switch"><span>ein Wunschpreis erreicht ist</span></label>
     <label>eine Karte aus der Sammlung in einer Woche steigt<select id="alarm-rise">
       <option value="">Aus</option><option value="10">ab 10 %</option><option value="25">ab 25 %</option><option value="50">ab 50 %</option><option value="100">ab 100 %</option></select></label>
-    <p class="quiet">Ein Anstieg zählt ab 2 €. Den Wunschpreis trägst du bei der Karte unter „Wünschen“ ein. Die Preise kommen einmal am Tag von Cardmarket, die Mitteilung meist zwischen 8 und 10 Uhr.</p>
+    <p class="quiet">Ein Anstieg zählt ab 2 €. Den Wunschpreis trägst du bei der Karte ein. Mitteilungen kommen meist zwischen 8 und 10 Uhr.</p>
     <h3>Letzte Alarme</h3>
     <div id="alarm-list" class="stack"></div>
   </div>
@@ -563,7 +564,7 @@
     </details>
     <h3>So sehen dich deine Freunde</h3>
     <div id="friends-me"></div>
-    <p class="quiet">Wem du deine Sammlung freigibst, der sieht deine Karten mit Anzahl, Zustand und Sprache, deine Tauschliste und deine Wünsche. Kaufpreise, Notizen, Ordner und Wunschpreise bleiben bei dir. Du kannst die Freigabe jederzeit zurücknehmen.</p>
+    <p class="quiet">Mit Freigabe sehen Freunde deine Karten, Tauschliste und Wünsche. Kaufpreise, Wunschpreise, Notizen und Ordner bleiben privat.</p>
   </div>
 </dialog>
 
@@ -581,12 +582,12 @@
 <dialog id="share" aria-labelledby="share-title">
   <div class="stack">
     <header class="top"><h2 id="share-title">Sammlung per Link zeigen</h2><button type="button" class="plain" data-close>Schließen</button></header>
-    <p>Wer den Link hat, sieht deine Karten ohne Konto, immer auf dem aktuellen Stand. Ändern kann dort niemand etwas.</p>
+    <p>Jeder mit dem Link sieht deine Karten samt Zustand und Tauschliste, auch ohne Konto.</p>
     <p class="error" id="share-error" role="alert"></p>
     <form id="share-form" class="stack" hidden>
       <label>Name auf der Seite (freiwillig)<input id="share-name" type="text" maxlength="40" autocomplete="off"></label>
-      <label class="variant"><input id="share-prices" type="checkbox"><span>Preise und Gesamtwert zeigen</span></label>
-      <label class="variant"><input id="share-wishes" type="checkbox"><span>Wunschliste zeigen</span></label>
+      <label class="onoff"><input id="share-prices" type="checkbox" role="switch"><span>Preise und Gesamtwert zeigen</span></label>
+      <label class="onoff"><input id="share-wishes" type="checkbox" role="switch"><span>Wunschliste zeigen</span></label>
     </form>
     <div id="share-off" class="stack" hidden><button id="share-create" type="button" class="primary act">Link erstellen</button></div>
     <div id="share-on" class="stack" hidden>
@@ -595,7 +596,7 @@
       <a id="share-view" class="button" target="_blank" rel="noopener">Ansehen, was andere sehen</a>
       <button id="share-remove" type="button" class="danger act">Link abschalten</button>
     </div>
-    <p class="quiet">Zu sehen sind Anzahl, Zustand, Sprache und was du zum Tauschen vorgemerkt hast. Kaufpreise, Notizen, Ordner, Wunschpreise und deine E-Mail-Adresse bleiben bei dir.</p>
+    <p class="quiet">Kaufpreise, Wunschpreise, Notizen, Ordner und deine E-Mail-Adresse bleiben privat.</p>
   </div>
 </dialog>
 
@@ -615,7 +616,7 @@
     <p class="error" id="deal-error" role="alert"></p>
     <section class="deal-side"><h3>Du gibst</h3><div id="deal-give" class="deal-lines"></div><button id="deal-give-add" type="button">Karten auswählen</button></section>
     <section class="deal-side"><h3>Du bekommst</h3><div id="deal-get" class="deal-lines"></div><button id="deal-get-add" type="button">Karten auswählen</button></section>
-    <p class="quiet">Preise von Cardmarket je Karte, ohne Rücksicht auf den Zustand. Du kannst jeden Preis für diesen Tausch ändern. Als fair gilt ein Unterschied bis 5&nbsp;% oder 50&nbsp;Cent.</p>
+    <p class="quiet">Cardmarket-Preise ohne Zustand, je Karte änderbar. Fair heißt: höchstens 5 % oder 50 Cent Unterschied.</p>
     <div id="deal-tools"><button id="deal-clear" type="button" class="plain">Leeren</button><button id="deal-share" type="button" class="plain">Vorschlag teilen</button></div>
     <div class="bar" id="deal-balance">
       <div id="deal-sums"><span>Du gibst <b id="deal-give-sum"></b></span><span>Du bekommst <b id="deal-get-sum"></b></span></div>
@@ -644,17 +645,17 @@
 
 <dialog id="backup" aria-labelledby="backup-title">
   <div class="stack">
-    <header class="top"><h2 id="backup-title">Import und Backup</h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <header class="top"><h2 id="backup-title">Import und Sicherung</h2><button type="button" class="plain" data-close>Schließen</button></header>
     <h3>Sichern</h3>
-    <p>Die Datei enthält Karten, Ordner, Decks, Wunsch- und Tauschliste. Bewahre sie außerhalb der App auf, zum Beispiel in iCloud.</p>
+    <p>Karten, Ordner, Decks, Wunsch- und Tauschliste in einer Datei. Am besten in iCloud aufbewahren.</p>
     <button id="backup-save" class="primary">Sicherung speichern</button>
     <button id="backup-table">Als Tabelle für Excel speichern</button>
     <h3>Einlesen</h3>
-    <p>Eine Sicherung aus dieser App oder eine CSV-Datei aus Collectr, TCGplayer, Sparkl und anderen Apps. Vor dem Speichern siehst du eine Vorschau.</p>
+    <p>Sicherung aus dieser App oder CSV-Datei, etwa aus Collectr oder Sparkl. Du siehst zuerst eine Vorschau.</p>
     <label id="backup-pick" class="filepick">Datei auswählen<input id="backup-file" type="file"></label>
     <p class="error" id="backup-note" role="status"></p>
     <h3>Automatische Sicherungen</h3>
-    <p>Jede Nacht, wenn sich etwas geändert hat, und vor jedem Import. <span id="backup-auto"></span></p>
+    <p>Jede Nacht nach Änderungen und vor jedem Import. <span id="backup-auto"></span></p>
     <details id="backup-older" hidden><summary>Früheren Stand wiederherstellen</summary><div id="backup-list"></div></details>
   </div>
 </dialog>
@@ -671,8 +672,8 @@
       <label><span>Karten, die du schon hast (<span id="load-known-count"></span>)</span><select id="load-known">
         <option value="skip">Überspringen</option>
         <option value="add">Dazuzählen</option></select></label>
-      <label class="variant"><input id="load-prices" type="checkbox" checked><span>Kaufpreise als Euro übernehmen</span></label>
-      <label class="variant"><input id="load-folders" type="checkbox" checked><span>Ordner anlegen: <span id="load-folders-names"></span></span></label>
+      <label class="onoff"><input id="load-prices" type="checkbox" role="switch" checked><span>Kaufpreise als Euro übernehmen</span></label>
+      <label class="onoff"><input id="load-folders" type="checkbox" role="switch" checked><span>Ordner anlegen: <span id="load-folders-names"></span></span></label>
     </div>
     <p class="error" id="load-error" role="alert"></p>
     <section id="load-check" class="stack"><h3 id="load-check-title"></h3><div id="load-check-list" class="stack"></div></section>
@@ -684,6 +685,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=45"></script>
+<script type="module" src="app.js?v=47"></script>
 </body>
 </html>

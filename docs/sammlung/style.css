@@ -10,6 +10,10 @@ h1{font-size:28px}h2{font-size:22px}p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:48px;border:0;border-radius:12px;background:var(--raised);padding:10px 16px;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.55}
+/* Jeder Knopf gibt schon beim Drücken nach. */
+button,summary,.button{-webkit-tap-highlight-color:transparent}
+button:not(:disabled,[aria-disabled=true]):active,.button:active,.rows summary:active,#scan-photo:active{filter:brightness(1.18)}
+@media(prefers-reduced-motion:no-preference){button{transition:scale .12s}button:not(:disabled,[aria-disabled=true]):active{scale:.97;transition-duration:0s}}
 .primary{background:var(--accent);color:var(--on-accent);font-weight:600;width:100%}
 .plain{background:none;color:var(--accent);padding:10px 0;min-height:44px;flex:none}
 .danger{background:none;color:var(--bad);width:100%}
@@ -63,7 +67,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 /* Eine Seite im Sammelordner: neun Taschen, die Karten stecken darin. */
 #binder,#binder section{display:grid;grid-template-columns:minmax(0,1fr)}#binder{gap:18px}#binder section{gap:10px}#binder h2{font-size:18px}
 .page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--page);border-radius:14px;padding:8px}.page:empty{display:none}
-#binder .page{content-visibility:auto;contain-intrinsic-height:auto 230px}
+#binder .page{content-visibility:auto;--full:calc(16px + var(--rows)*var(--row,230px) + (var(--rows) - 1)*8px);contain-intrinsic-height:auto var(--full)}#binder .page.wait{display:grid;min-height:var(--full)}
 .pocket{position:relative;display:grid;align-content:start;gap:4px;min-height:0;padding:5px 5px 7px;border-radius:7px 7px 9px 9px;background:var(--pocket);text-align:left;font-size:13px;line-height:1.3}
 .face{display:grid;place-items:center;aspect-ratio:63/88;border-radius:5px;overflow:hidden;background:var(--raised);text-align:center;font-weight:600;overflow-wrap:anywhere;hyphens:auto}
 .face img{display:block;width:100%;height:100%;object-fit:cover}
@@ -95,7 +99,7 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 #pool .segments{grid-auto-columns:1fr;gap:8px;padding:0;background:none}#pool .games{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 #pool .segments button{min-height:50px;border-radius:14px;background:var(--pocket);color:var(--ink);font-size:16px}#pool .games button{min-height:56px;font-size:17px}#pool .segments [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 #pool .stack>button{min-height:52px;font-weight:600}
-#set-mode{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-block:-8px}
+#set-mode{margin-block:-8px}#set-mode,#match-turned{width:100%;justify-content:space-between}
 .games{grid-auto-columns:auto}.games button{white-space:nowrap;padding:6px 2px;font-size:min(16px,4.1vw)}
 #empty{display:grid;gap:12px;padding:28px 0;max-width:420px}
 
@@ -112,6 +116,7 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 
 /* Ansichten, Auswahl und Ordner */
 #folders,#decks,#binders{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.part-head{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-block:-4px -10px}.part-head h2{font-size:18px}
 .folder{display:grid;align-content:end;gap:2px;min-width:0;min-height:196px;padding:14px;border-radius:16px;background:var(--pocket);text-align:left}
 .folder .name{font:700 17px/1.25 var(--display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.folder .sub{font-size:14px;color:var(--quiet)}
 .folder.add{place-content:center;background:none;border:1.5px dashed #50628e;color:var(--accent)}
@@ -132,6 +137,10 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 #set-switches{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px}
 .toggle{display:flex;align-items:center;gap:10px;min-height:44px;padding:0;background:none;font-size:15px;color:var(--quiet);text-align:left}
 .toggle::after{content:"";width:40px;height:24px;border-radius:12px;background:radial-gradient(circle at 12px 50%,var(--quiet) 8px,transparent 8.6px) var(--page)}
+/* Dieselbe Form für Kontrollkästchen, die etwas ein- oder ausschalten. Wo man mehreres auswählt, bleiben Kästchen (.variant). */
+.onoff{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;color:var(--ink);font-size:16px;cursor:pointer}
+.onoff input{order:1;-webkit-appearance:none;appearance:none;width:40px;height:24px;min-height:24px;margin:0;padding:0;border:0;border-radius:12px;background:radial-gradient(circle at 12px 50%,var(--quiet) 8px,transparent 8.6px) var(--page)}
+.onoff input:checked{background:radial-gradient(circle at 28px 50%,var(--on-accent) 8px,transparent 8.6px) var(--accent)}.onoff input:disabled{opacity:.55}
 .toggle[aria-checked=true]{color:var(--ink)}.toggle[aria-checked=true]::after{background:radial-gradient(circle at 28px 50%,var(--on-accent) 8px,transparent 8.6px) var(--accent)}
 #have{display:flex;overflow-x:auto;scrollbar-width:none}#have::-webkit-scrollbar{display:none}
 #have button{flex:1 0 auto;padding-inline:10px;border-radius:11px;white-space:nowrap}
@@ -141,7 +150,7 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 .pocket.missing .face{opacity:.4}.pocket.swap{box-shadow:0 0 0 2px var(--accent)}.pocket.swap .face{opacity:1}
 .target{color:var(--quiet)}.target.met{color:var(--accent);font-weight:600}
 .stack,#card-folders{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}#card-folders{gap:6px;margin-bottom:12px}
-h3{font:600 15px/1.3 var(--display);color:var(--quiet);margin:6px 0 0}
+h3{font:600 18px/1.3 var(--display);color:var(--ink);margin:6px 0 0}.stack.tight h3{font-size:15px;color:var(--quiet)}
 .variant input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
 #pick-bar{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--cover);border-top:1px solid #33446c;padding:6px var(--edge) max(6px,env(safe-area-inset-bottom));font-size:15px}
 #pick-bar button{width:auto;padding-inline:12px}#pick-count{flex:1 0 40%}#pick-sort,#pick-trade{flex:1 1 40%}
@@ -168,6 +177,10 @@ dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:
 #card-head{display:grid;grid-template-columns:38% minmax(0,1fr);gap:16px}#card-image .face{border-radius:9px}
 #card-head>div:last-child{display:grid;gap:10px;align-content:start}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:15px}dt{color:var(--quiet)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}dd.big{font:700 20px/1.2 var(--display)}
+/* Eine Karte oder ein Set lädt noch: graue Flächen in der späteren Größe. */
+.pocket.waiting .face,.loading #variants .variant{animation:waiting 1.4s ease-in-out infinite alternate}@keyframes waiting{to{opacity:.55}}
+.loading #variants~*:not(.bar),.loading #card-lang-row{visibility:hidden}
+@media(prefers-reduced-motion:reduce){.pocket.waiting .face,.loading #variants .variant{animation:none}}
 #card-have{display:grid;gap:8px}#card-have p{margin:0}#card-have-list{display:grid;gap:6px}
 .have-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--pocket);overflow-wrap:anywhere}
 .have-row .stepper{grid-template-columns:44px minmax(64px,auto) 44px;align-items:center}.have-row .state{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;padding-inline:6px}
@@ -220,13 +233,14 @@ details .pair{margin-bottom:12px}
 #hits-slot{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px}#hits-photo canvas{width:100%;border-radius:7px;display:block}#hits-slot>div:last-child{display:grid;align-content:start;gap:12px}
 #hits .pocket[aria-pressed]{opacity:1}
 #toast{position:fixed;inset:auto;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);margin:0;border:0;background:var(--ink);color:#16213a;border-radius:12px;padding:10px 16px;font-weight:600;z-index:3;pointer-events:none}#toast:empty{display:none}
-#versions-list{display:grid;gap:22px}#versions h3{font-size:18px;color:var(--ink);margin:0}#versions ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
+#toast.undo{padding:6px 6px 6px 16px;pointer-events:auto}#toast.undo:popover-open{display:flex;align-items:center;gap:14px}#toast button{flex:none;min-height:44px;padding:8px 14px;border-radius:9px;background:#16213a;color:var(--accent)}
+#versions-list{display:grid;gap:22px}#versions h3{margin:0}#versions ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
 /* Tablet und Computer: mehrere Ordnerseiten liegen nebeneinander, jede behält ihre neun Taschen. */
 @media(min-width:700px){
   #binder{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));align-items:start}#binder section.wide{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px 18px;align-items:start}#binder section h2{grid-column:1/-1}
   #results,#hits-list{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
   #sets section,#sets .sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 28px}#sets h2{grid-column:1/-1}
-  #value-tile{flex:0 1 420px}.top{justify-content:space-between}#scopes,.langs,.games,#set-mode,#set-tile,#have,#query,.notice{max-width:560px}#tools{max-width:560px}
+  #value-tile{flex:0 1 420px}.top{justify-content:space-between}#scopes,.langs,.games,#set-mode,#set-tile,#have,#query,.notice,#trade-menu{max-width:560px}#tools{max-width:560px}
   #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
   #tabs{grid-template-columns:repeat(5,112px);justify-content:center}#view-profile{max-width:560px!important}
 }
@@ -238,7 +252,7 @@ details .pair{margin-bottom:12px}
 @media(prefers-reduced-motion:reduce){dialog,dialog::backdrop{transition:none}}
 
 /* Sicherung und Import */
-#backup-note:empty{display:none}
+#backup-note:empty{display:none}#backup .stack>p:not(.error){font-size:15px;color:var(--quiet)}
 .filepick{position:relative;place-items:center;align-content:center;min-height:48px;border-radius:12px;background:var(--raised);color:var(--ink);font-size:17px}.filepick.off{opacity:.55;pointer-events:none}
 .filepick:focus-within{outline:3px solid var(--accent);outline-offset:2px}.filepick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #backup-list,#load-missing-list{display:grid;gap:6px}
@@ -253,12 +267,11 @@ details .pair{margin-bottom:12px}
 
 /* Freunde */
 #friend-ask{background:var(--accent);color:var(--on-accent);font-weight:600}
-.friend-row{display:grid;gap:2px;width:100%;text-align:left;border-radius:14px;background:var(--pocket);padding:12px 16px}.friend-row .name{font-weight:600}.friend-row .sub{color:var(--quiet);font-size:15px}
 .friend-box{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--page);overflow-wrap:anywhere}
 .pocket .friend{color:var(--good);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #card-friends{display:grid;gap:4px;font-size:15px}#card-friends:empty,#friend-note:empty{display:none}
 #friend-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-#friend[open]{min-height:min(92dvh,640px)}#friend-list{gap:18px}#friend-list section{gap:6px}#friend-list h3{font-size:18px;color:var(--ink)}
+#friend[open]{min-height:min(92dvh,640px)}#friend-list{gap:18px}#friend-list section{gap:6px}
 #friend-list .page{content-visibility:auto;contain-intrinsic-height:auto 230px}
 
 /* Statistik */
@@ -271,7 +284,7 @@ details .pair{margin-bottom:12px}
 
 /* Tauschrechner */
 #deal[open]{min-height:min(92dvh,640px)}
-.deal-side,.deal-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.deal-lines:empty{display:none}.deal-side h3{font-size:18px;color:var(--ink)}
+.deal-side,.deal-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.deal-lines:empty{display:none}
 .deal-line{display:grid;grid-template-columns:58px minmax(0,1fr);gap:2px 12px;align-items:center;padding:8px;border-radius:12px;background:var(--pocket);font-size:15px}
 .deal-line .face{grid-row:1/5;align-self:start;font-size:9px}.deal-line .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.deal-line>.sub{color:var(--quiet);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .deal-line select{min-height:44px;padding-block:6px;font-size:16px;margin-top:4px}
@@ -290,7 +303,7 @@ details .pair{margin-bottom:12px}
 
 /* Kalender für neue Sets */
 .next-set{display:grid;gap:2px;width:100%;max-width:560px;padding:12px 16px 14px;border-radius:16px;background:var(--pocket);text-align:left}.next-set b{font:700 20px/1.25 var(--display)}
-#calendar-list,#calendar-list section{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}#calendar-list{gap:22px}#calendar-list h3{font-size:18px;color:var(--ink);margin:0}
+#calendar-list,#calendar-list section{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}#calendar-list{gap:22px}#calendar-list h3{margin:0}
 .release{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;min-height:64px;padding:8px 14px 8px 8px;border-radius:12px;background:var(--pocket);text-align:left}
 .release .day{grid-row:1/3;display:grid;justify-items:center;padding:5px 0;border-radius:8px;background:var(--page);font-size:13px;line-height:1.2}.release .day b{font:700 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
 .release .name{font-weight:600;overflow-wrap:anywhere}.release .side,.release .sub{color:var(--quiet);font-size:14px}.release .side{font-variant-numeric:tabular-nums;white-space:nowrap}.release .sub{grid-column:2/-1}
@@ -309,7 +322,7 @@ details .pair{margin-bottom:12px}
 #deck>.stack>.bar,#deck-pick>.stack>.bar{align-self:end}
 #deck-count{font-weight:600}#deck-rules{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px;color:var(--quiet)}#deck-rules:empty{display:none}#deck-rules .bad{color:var(--bad)}#deck-rules .good{color:var(--good)}
 #deck-missing b{font:700 20px/1.2 var(--display)}#deck-missing-cost:empty,#deck-pick-note:empty{display:none}
-#deck-list{gap:20px}#deck-list section{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}#deck-list h3{font-size:18px;color:var(--ink)}
+#deck-list{gap:20px}#deck-list section{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .deck-line{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:1px 12px;align-items:center;align-content:center;padding:6px 10px 6px 6px;border-radius:12px;background:var(--pocket);font-size:15px}
 .deck-line.wrong{box-shadow:inset 0 0 0 1.5px var(--bad)}
 .deck-look{grid-row:1/5;align-self:start;min-height:0;padding:0;background:none;border-radius:5px}.deck-look .face{font-size:8px}
@@ -323,7 +336,7 @@ details .pair{margin-bottom:12px}
 @media(min-width:700px){#deck-cards .page{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
 
 /* Set-Binder */
-#binders .folder{align-content:start}#binders .folder.add{place-content:center;min-height:0;text-align:center}#binders progress{width:100%;height:4px;margin-top:6px;appearance:none;-webkit-appearance:none;border:0;background:var(--raised);border-radius:2px}
+#binders .folder{align-content:start}:is(#binders,#folders) .folder.add{place-content:center;min-height:0;text-align:center}#binders progress{width:100%;height:4px;margin-top:6px;appearance:none;-webkit-appearance:none;border:0;background:var(--raised);border-radius:2px}
 #binders progress::-webkit-progress-bar{background:var(--raised);border-radius:2px}#binders progress::-webkit-progress-value{background:var(--accent);border-radius:2px}#binders progress::-moz-progress-bar{background:var(--accent)}
 /* Geschlossener Binder: Rücken links, vorn das Motiv */
 .cover{--w:104px;--edge-color:#33456f;--back:#24345a;position:relative;display:grid;place-items:center;width:var(--w);height:calc(var(--w)*1.23);margin:0 auto 12px;padding-left:12.5%;border-radius:4px 10px 10px 4px;background:linear-gradient(90deg,rgba(5,9,18,.72) 0 10.5%,var(--edge-color) 10.5% 12.5%,transparent 12.5%) var(--back);box-shadow:0 3px 10px rgba(5,9,18,.5);overflow:hidden}
@@ -363,8 +376,8 @@ details .pair{margin-bottom:12px}
 .sleeve .tag{position:absolute;left:3px;bottom:3px;max-width:calc(100% - 6px);padding:2px 6px;border-radius:0 5px 0 4px;background:rgba(11,19,35,.86);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sleeve .star{position:absolute;top:2px;right:5px;color:var(--accent);font-size:18px;line-height:1.2;text-shadow:0 1px 3px #000}
 #binder-nav{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;text-align:center;font-variant-numeric:tabular-nums}#binder-nav button{display:grid;place-items:center;padding:0;min-height:44px}#binder-nav svg{width:24px;height:24px}
-#binder-open .bar{position:static;flex-wrap:nowrap}#binder-open .bar button{padding-inline:12px}#binder-open .bar .primary{flex:2 1 auto}
-.stack.tight{gap:6px}#wants h3{font-size:18px;color:var(--ink);margin:0}#wants .steps h3{font-size:17px;line-height:30px}#wants-text:empty,#wants-notes:empty,#wants-copies:empty{display:none}#wants-notes{margin:0;padding:0;list-style:none;display:grid;gap:4px}#wants-lines{font-size:14px;line-height:1.5;white-space:pre;overflow:auto}
+#binder-open .bar{position:static;flex-wrap:nowrap}#binder-open .bar button{padding-inline:8px;white-space:nowrap}@media(max-width:429px){#binder-open .bar button{font-size:15px}}#binder-open .bar .primary{flex:2 1 auto}
+.stack.tight{gap:6px}#wants h3{margin:0}#wants .steps h3{font-size:17px;line-height:30px}#wants-text:empty,#wants-notes:empty,#wants-copies:empty{display:none}#wants-notes{margin:0;padding:0;list-style:none;display:grid;gap:4px}#wants-lines{font-size:14px;line-height:1.5;white-space:pre;overflow:auto}
 @media(min-width:700px){#binder-open{max-width:640px}}
 @media(min-width:900px){
   #binder-open{max-width:min(1240px,94vw)}#binder-pages .leaf,.leaf.inside{display:grid;flex-basis:50%}.leaf:nth-child(even){scroll-snap-align:none;justify-items:start}.leaf:nth-child(odd){justify-items:end}

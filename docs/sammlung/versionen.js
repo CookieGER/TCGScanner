@@ -1,6 +1,18 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.38', date: '2026-12-31', title: 'Aufgeräumt', news: [
+    'Hat eine Karte nur eine Ausführung, steht sie jetzt neben dem Bild statt als Auswahl darunter. Anzahl und Zustand rücken nach oben.',
+    'Unter „Tausch“ beginnen deine Karten weiter oben, Freunde und Tauschrechner stehen als Zeilen darüber.',
+    'Set-Binder und Ordner haben Überschriften, mit „+ Neu“ legst du dort neue an.',
+    'Ein- und Ausschalten geht überall mit demselben Schalter, auch „Als Master-Sets zählen“ unter „Suchen“.',
+    'Erklärtexte sind kürzer. „Backup“ heißt jetzt überall „Sicherung“, die „Wantliste“ im Binder „Cardmarket“.'] },
+  { version: '1.37', date: '2026-12-31', title: 'Schneller und ruhiger', news: [
+    'Öffnest du eine Karte, ist ihr Bild sofort da und nichts rutscht mehr nach unten, während die Preise laden.',
+    'Sets zeigen gleich ihre Kartenplätze. Einmal geöffnete Sets erscheinen sofort, auch ohne Netz.',
+    'Entfernte Karten verschwinden sofort. Statt einer Nachfrage steht kurz „Rückgängig“ da und bringt alles zurück, auch Ordner, Tauschzahl, Kaufpreis und Notiz.',
+    'Große Sammlungen starten, sortieren und filtern schneller.',
+    'Knöpfe geben beim Drücken nach, und beim ersten Laden zeigt der Scanner, wie viel noch fehlt.'] },
   { version: '1.36', date: '2026-12-30', title: 'Schönere Binder', news: [
     'Bei Bindern ohne eigenes Cover füllt deine wertvollste Karte jetzt den ganzen Einband, der Buchrücken nimmt ihre Farben auf.',
     'Hast du noch keine Karte aus dem Set, zeigt der Binder blass die wertvollste Karte des Sets.',

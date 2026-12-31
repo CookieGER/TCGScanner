@@ -74,10 +74,12 @@ export function initStats(app) {
       b.onclick = () => { by = k; draw(); $('value-stats').querySelector('.segments [aria-pressed=true]').focus(); }; return b;
     }));
     choice.setAttribute('role', 'group'); choice.setAttribute('aria-label', 'Verteilung berechnen');
-    $('value-stats').replaceChildren(el('section', '', ...profit(items)), ...(top.length ? [el('section', '', ...top)] : []), ...closed(worth),
+    // Ohne einen einzigen Kaufpreis steht nur ein Hinweis da, er kommt dann zuletzt.
+    const gain = el('section', '', ...profit(items)), known = items.some(i => i.purchase_price != null && i.price != null);
+    $('value-stats').replaceChildren(...(known ? [gain] : []), ...(top.length ? [el('section', '', ...top)] : []), ...closed(worth),
       el('section', '', title('Verteilung der Karten'), choice, note('Tippe auf eine Zeile, um ihre Karten zu sehen.')),
       spread('Sets', 'set-filter', items, i => i.set_id, app.setName),
-      spread('Seltenheit', 'rarity-filter', items, i => i.rarity || '', i => !i.rarity ? UNKNOWN : i.rarity === 'Keine' ? 'Ohne Seltenheit' : i.rarity));
+      spread('Seltenheit', 'rarity-filter', items, i => i.rarity || '', i => !i.rarity ? UNKNOWN : i.rarity === 'Keine' ? 'Ohne Seltenheit' : i.rarity), ...(known ? [] : [gain]));
   }
   $('value-parts').onclick = e => { const next = e.target.closest('[data-part]')?.dataset.part; if (next) { view = next; draw(); } };
   $('value-open').addEventListener('click', () => { full.clear(); draw(); });
