@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.39', date: '2026-12-31', title: 'Binder aufschlagen', news: [
+    'Beim Öffnen klappt das Cover auf, und die leeren Fächer liegen sofort da. Die Karten blenden an ihrem Platz ein.',
+    'Binder und Master-Sets laden deutlich schneller, weil die Datenbank nur noch die Karten des Sets durchsieht.',
+    'Einmal geöffnete Binder stehen beim nächsten Mal sofort da, auch ohne Netz.',
+    'Behoben: Unter „Bearbeiten“ ließ sich ein Binder manchmal nicht speichern.'] },
   { version: '1.38', date: '2026-12-31', title: 'Aufgeräumt', news: [
     'Hat eine Karte nur eine Ausführung, steht sie jetzt neben dem Bild statt als Auswahl darunter. Anzahl und Zustand rücken nach oben.',
     'Unter „Tausch“ beginnen deine Karten weiter oben, Freunde und Tauschrechner stehen als Zeilen darüber.',
