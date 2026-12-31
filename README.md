@@ -151,7 +151,7 @@ In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Als
 
 ### Set-Binder und Cardmarket
 
-`docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst.
+`docs/sammlung/setbinder.js` zeigt ein Set als Binder. In `binders` steht nur Set, Sprache, Art und Fächerzahl, den Inhalt berechnet die App aus Katalog und Sammlung. Ein Binder füllt sich deshalb von selbst. Beim Öffnen liegen sofort leere Hüllen da, die Karten kommen aus demselben Vorrat auf dem Gerät wie in der Set-Ansicht (`keptSet` und `freshSet` in `app.js`) und werden nach einer Stunde nebenher erneuert.
 
 Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte des Sets, Emoji oder eigenes Foto. Karte und Emoji lassen sich verschieben und vergrößern (`place`: Mitte und Vergrößerung, leer ist der Startwert). Ohne eigenes Motiv füllt die wertvollste eigene Karte den Einband. Gibt es keine, liefert `binder_fronts` die wertvollste des Sets, die App zeigt sie blass. `logo` blendet das Set-Logo ein, ersatzweise den Setnamen. Fotos verkleinert die App auf 273 × 384 Punkte (höchstens 100.000 Zeichen) und legt sie in `binder_photos` ab, lesbar nur für die eigene Person. Ein neues Foto bekommt eine neue Nummer, deshalb lädt die App jedes nur einmal. Die nächtliche Sicherung merkt sich nur die Nummer, die selbst gespeicherte Datei enthält auch das Foto.
 

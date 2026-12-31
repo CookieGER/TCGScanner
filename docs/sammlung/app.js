@@ -11,7 +11,7 @@ import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=40';
+import { initVersions } from './versionen.js?v=41';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=10';
 import { initCounter } from './zaehler.js?v=2';
@@ -19,7 +19,7 @@ import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, qu
 import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=7';
-import { initSetBinders } from './setbinder.js?v=15';
+import { initSetBinders } from './setbinder.js?v=16';
 import { initSealed } from './versiegelt.js?v=4';
 import { initComputer } from './computer.js?v=1';
 
@@ -593,20 +593,36 @@ async function loadCards(id, l, total) {
   while (parts.at(-1).length === 200) { parts.push(await part(all.length)); all.push(...parts.at(-1)); }
   return all;
 }
+// Fassung auf dem Gerät, sonst null
+async function keptSet(id, l) {
+  const owner = user.id, key = `${id} ${l}`; let kept = shelf.get(key);
+  if (!kept) { kept = await readSet(owner, key); if (owner !== user?.id) return null; if (kept && !shelf.has(key)) shelf.set(key, kept); kept = shelf.get(key) || kept; }
+  return kept || null;
+}
+// Frisch aus der Datenbank. Wer dasselbe Set gleichzeitig braucht (Vorausladen, Binder, Suche), teilt sich den Abruf.
+const fetching = new Map();
+function freshSet(id, l, withVariants) {
+  const owner = user.id, key = `${id} ${l}`, all = withVariants || !!shelf.get(key)?.variants, name = `${owner} ${key} ${all}`;
+  if (!fetching.has(name)) fetching.set(name, (async () => {
+    const [cards, variants] = await Promise.all([loadCards(id, l, sets.find(s => s.id === id)?.total_count), all ? loadVariants(id) : null]);
+    const next = { time: Date.now(), cards, tiles: await splitCards(cards), variants };
+    if (owner === user?.id) { shelf.set(key, next); saveSet(owner, key, next); }
+    return next;
+  })().finally(() => fetching.delete(name)));
+  return fetching.get(name);
+}
 async function showWhole(run) {
-  const set = openSet, owner = user.id, key = `${set.id} ${lang}`, l = lang;
+  const set = openSet, owner = user.id, l = lang;
   const show = kept => {
     if (kept.variants) setVariants = { id: set.id, of: variantMap(kept.variants) };
     found = whole = kept.cards; tiles = kept.tiles; $('more').hidden = true; drawSet();
   };
   if (!whole) drawWaiting(set);
-  let kept = shelf.get(key); if (!kept) { kept = await readSet(owner, key); if (run !== searchRun) return; if (kept) shelf.set(key, kept); }
+  const kept = await keptSet(set.id, l); if (run !== searchRun) return;
   const usable = kept && (!master || kept.variants); if (usable) show(kept);
   if (usable && Date.now() - kept.time < HOUR) return;
   try {
-    const [cards, variants] = await Promise.all([loadCards(set.id, l, set.total_count), master ? loadVariants(set.id) : null]);
-    const next = { time: Date.now(), cards, tiles: await splitCards(cards), variants }; if (owner !== user?.id) return;
-    shelf.set(key, next); saveSet(owner, key, next);
+    const next = await freshSet(set.id, l, master); if (owner !== user?.id) return;
     if (run === searchRun && !(usable && JSON.stringify([kept.tiles, kept.variants]) === JSON.stringify([next.tiles, next.variants]))) show(next);
   } catch (e) { if (!usable) throw e; }   // Ohne Netz bleibt der letzte Stand.
 }
@@ -951,7 +967,7 @@ const decks = initDecks({
   changed: () => { drawGames(); decks.draw(); keepStand(); },
 });
 const setBinders = initSetBinders({
-  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, view: () => view, myGames, reveal, game: () => game, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cents, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh,
+  get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, scope: () => order.scope, view: () => view, myGames, reveal, game: () => game, language: () => lang, langs: LANGS, finishes: FINISHES, el, check, message, money, cents, cards, toast, face, title, setName, numberOf, variantName, openCard, refresh, keptSet, freshSet, stale: s => Date.now() - s.time > HOUR,
   changed: () => { drawCollection(); $('set-binder').hidden = !setBinders.ready; keepStand(); },
 });
 $('wish-market').onclick = () => setBinders.exportWishes(order.wishes);
