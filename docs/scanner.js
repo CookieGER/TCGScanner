@@ -23,11 +23,17 @@ const GAMES = {
 export const CARD_W = 630, CARD_H = 880; // Kartenformat 63 x 88 mm
 export const MARGIN = 0.12;              // Rand um den Rahmen, je Seite, relativ zur Kartenbreite
 
-const load = async (p, type) => {
+const load = async (p, type, onBytes) => {
   const r = await fetch(url(p));
   if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`);
-  return type === 'json' ? r.json() : r.arrayBuffer();
+  if (type === 'json') return r.json();
+  if (!onBytes || !r.body) return r.arrayBuffer();
+  const parts = [], reader = r.body.getReader(); let size = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; onBytes(value.length); }
+  const all = new Uint8Array(size); let at = 0; for (const x of parts) { all.set(x, at); at += x.length; } return all.buffer;
 };
+// Größe der Dateien des Bildmodells, nur für die Anzeige beim Laden.
+const WASM = 11153617, MODEL = 10889458, MB = 1e6;
 
 // Gleicht Helligkeit und Hintergrund örtlich aus, damit kleine Schrift lesbar bleibt.
 // light: helle Schrift auf dunklem Grund, wird umgekehrt.
@@ -95,20 +101,23 @@ export class Scanner {
     const at = this.game = GAMES[game], file = name => at.path + name + at.data;
     const meta = unpack(await load(file('cards.json'), 'json'));
     this.meta = meta; this.pools = {}; this.dim = meta.dim; this.inDim = meta.inDim; this.views = meta.views; this.scale = meta.scale;
-    this.index = new Int8Array(await load(file('index.bin')));
-    this.proj = new Float32Array(await load(file('projection.bin')));
-    const own = meta.ja.filter(c => c.im).length;
-    if (this.index.length !== (meta.rows || meta.cards.length + own) * this.dim * this.views.length) throw new Error('Kartenverzeichnis passt nicht zusammen');
+    const own = meta.ja.filter(c => c.im).length, rows = meta.rows || meta.cards.length + own;
+    // Die Größe steht im Verzeichnis, daher lässt sich sagen, wie viel noch fehlt.
+    const total = this.views.length * (rows * this.dim + 4 * (this.dim + 1) * this.inDim) + (shared ? 0 : WASM + MODEL); let got = 0, told = -1;
+    const onBytes = n => { got += n; const now = Math.min(Math.round(got / MB), Math.round(total / MB)); if (now >= told + 2 || told < 0) { told = now; onStep(`Scanner laden, ${now} von ${Math.round(total / MB)} MB`); } };
+    this.index = new Int8Array(await load(file('index.bin'), '', onBytes));
+    this.proj = new Float32Array(await load(file('projection.bin'), '', onBytes));
+    if (this.index.length !== rows * this.dim * this.views.length) throw new Error('Kartenverzeichnis passt nicht zusammen');
     this.setLang('de');
-    Object.assign(this, await (shared ||= this.tools(meta, onStep).catch(e => { shared = null; throw e; })));
+    Object.assign(this, await (shared ||= this.tools(meta, onStep, onBytes).catch(e => { shared = null; throw e; })));
   }
 
-  async tools(meta, onStep) {
-    const all = {};
-    onStep('Bildmodell laden');
-    all.embedder = await ImageEmbedder.createFromOptions(
-      { wasmLoaderPath: url('vendor/mediapipe/vision_wasm_internal.js'), wasmBinaryPath: url('vendor/mediapipe/vision_wasm_internal.wasm') },
-      { baseOptions: { modelAssetPath: url('vendor/mediapipe/' + meta.model), delegate: 'CPU' }, runningMode: 'IMAGE', l2Normalize: true });
+  async tools(meta, onStep, onBytes) {
+    const all = {}, model = new Uint8Array(await load('vendor/mediapipe/' + meta.model, '', onBytes));
+    const wasm = URL.createObjectURL(new Blob([await load('vendor/mediapipe/vision_wasm_internal.wasm', '', onBytes)], { type: 'application/wasm' }));
+    try { all.embedder = await ImageEmbedder.createFromOptions(
+      { wasmLoaderPath: url('vendor/mediapipe/vision_wasm_internal.js'), wasmBinaryPath: wasm },
+      { baseOptions: { modelAssetBuffer: model, delegate: 'CPU' }, runningMode: 'IMAGE', l2Normalize: true }); } finally { URL.revokeObjectURL(wasm); }
     all.small = document.createElement('canvas'); all.small.width = all.small.height = 224;
     all.sctx = all.small.getContext('2d', { willReadFrequently: true });
     all.sctx.imageSmoothingQuality = 'high';

@@ -6,6 +6,8 @@ export function initSheets() {
   tapped(matchMedia('(pointer:coarse)').matches);
   addEventListener('pointerdown', () => tapped(true), { capture: true, passive: true });
   addEventListener('keydown', e => { if (/^(Tab|Escape|Arrow)/.test(e.key)) tapped(false); }, true);
+  // Erst mit einem Empfänger für Berührungen zeigt Safari gedrückte Knöpfe an (:active in style.css).
+  document.addEventListener('touchstart', () => {}, { passive: true });
   for (const d of document.querySelectorAll('dialog:not(#scan, #match)')) {
     let from = null, moved = 0, began = 0;
     const settle = () => { from = null; d.classList.remove('dragged'); d.style.translate = ''; };

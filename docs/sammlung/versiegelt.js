@@ -114,7 +114,7 @@ export function initSealed(app) {
     field('market').href = `https://www.cardmarket.com/de/${GAMES[p.game_id].market}/Products?idProduct=${p.product_id}`;
     field('source').textContent = `Preise von Cardmarket${p.only_lang ? '' : ', alle Sprachen zusammen'}. Alte Produkte werden selten verkauft, ihr Preis ist deshalb nur ein Anhaltspunkt.`;
     field('save').textContent = existing ? 'Speichern' : 'Hinzufügen'; field('save').disabled = false; field('error').textContent = '';
-    field('remove').hidden = !existing; field('remove').textContent = 'Aus der Sammlung entfernen'; field('remove').dataset.armed = '';
+    field('remove').hidden = !existing; field('remove').textContent = 'Aus der Sammlung entfernen';
     app.trend.product(items.some(i => i.product_id === p.product_id) && p.price != null ? p : null);
     $('sealed').showModal(); $('sealed').scrollTop = 0;
   }
@@ -142,11 +142,12 @@ export function initSealed(app) {
     field('save').disabled = false;
   };
   field('remove').onclick = async () => {
-    const b = field('remove');
-    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = `Wirklich entfernen? (${products(item.quantity)})`; return; }
-    b.disabled = true;
-    try { check(await app.db.from('sealed_items').delete().eq('id', item.id)); $('sealed').close(); app.toast(`${product.title} entfernt`); await reload(); }
-    catch (err) { field('error').textContent = app.message(err); }
+    const b = field('remove'), i = item, name = product.title, table = () => app.db.from('sealed_items'); b.disabled = true;
+    const back = row => ({ run: async () => { try { check(await table().upsert(row, { onConflict: 'id', ignoreDuplicates: true })); await reload(); } catch (err) { app.toast(app.message(err), { ...back(row), label: 'Noch einmal' }); } } });
+    try {
+      const [row] = check(await table().delete().eq('id', i.id).select('*')); $('sealed').close();
+      app.toast(`${i.quantity > 1 ? i.quantity + '× ' : ''}${name} entfernt`, row && back(row)); await reload();
+    } catch (err) { field('error').textContent = app.message(err); }
     b.disabled = false;
   };
 
