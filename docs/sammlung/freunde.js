@@ -19,7 +19,8 @@ export function initFriends(app) {
   }
   // Bestand eines Freundes mit Namen, Bildern und Preisen
   const full = id => pages(() => app.db.rpc('friend_items', { p_friend: id }).select('*'));
-  function reset() { run++; people = []; ready = false; open = null; draw(); }
+  let last = '';
+  function reset() { run++; last = ''; people = []; ready = false; open = null; draw(); }
 
   // Lädt im Hintergrund. Scheitert es, bleibt der letzte Stand stehen und die eigene Sammlung läuft weiter.
   async function load() {
@@ -33,7 +34,9 @@ export function initFriends(app) {
         p.items = items.filter(i => i.friend_id === p.friend_id); p.wishes = wishes.filter(w => w.friend_id === p.friend_id);
         p.have = count(p.items);
       }
-      people = list; setProfile(profile[0]); ready = true; app.changed(); openIfAsked();
+      // Unverändert, dann bleibt alles stehen. Neu gezeichnet würde sonst bei jedem Start die ganze Sammlung.
+      const now = JSON.stringify([list, profile[0]]), changed = !ready || now !== last; last = now;
+      people = list; setProfile(profile[0]); ready = true; if (changed) app.changed(); openIfAsked();
       if ($('friends').open) drawFriends();
       if (open) { open = sharing().find(p => p.friend_id === open.friend_id) || null; open ? await loadOpen() : $('friend').close(); }
     } catch (e) {

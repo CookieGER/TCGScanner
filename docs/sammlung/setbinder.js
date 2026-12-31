@@ -37,7 +37,8 @@ export function initSetBinders(app) {
       const [rows, counts] = await Promise.all([list(), app.db.rpc('binder_progress').then(check)]);
       if (mine !== run) return;
       await covers.load(rows).catch(e => console.warn(e)); if (mine !== run) return;
-      ready = true; binders = rows; progress = new Map(counts.map(c => [c.binder_id, c])); app.changed();
+      const was = JSON.stringify([ready, binders, [...progress.values()]]);
+      ready = true; binders = rows; progress = new Map(counts.map(c => [c.binder_id, c])); if (JSON.stringify([ready, binders, [...progress.values()]]) !== was) app.changed();
     } catch (e) { if (mine === run && NOT_READY.includes(e?.code)) { ready = false; app.changed(); } }   // Ohne Netz bleibt der letzte Stand.
   }
   function reset() { run++; binders = []; progress = new Map(); ready = false; openId = null; covers.reset(); contents.clear(); left.clear(); $('binders').replaceChildren(); }

@@ -10,6 +10,10 @@ h1{font-size:28px}h2{font-size:22px}p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:48px;border:0;border-radius:12px;background:var(--raised);padding:10px 16px;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.55}
+/* Jeder Knopf gibt schon beim Drücken nach. */
+button,summary,.button{-webkit-tap-highlight-color:transparent}
+button:not(:disabled,[aria-disabled=true]):active,.button:active,.rows summary:active,#scan-photo:active{filter:brightness(1.18)}
+@media(prefers-reduced-motion:no-preference){button{transition:scale .12s}button:not(:disabled,[aria-disabled=true]):active{scale:.97;transition-duration:0s}}
 .primary{background:var(--accent);color:var(--on-accent);font-weight:600;width:100%}
 .plain{background:none;color:var(--accent);padding:10px 0;min-height:44px;flex:none}
 .danger{background:none;color:var(--bad);width:100%}
@@ -63,7 +67,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 /* Eine Seite im Sammelordner: neun Taschen, die Karten stecken darin. */
 #binder,#binder section{display:grid;grid-template-columns:minmax(0,1fr)}#binder{gap:18px}#binder section{gap:10px}#binder h2{font-size:18px}
 .page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--page);border-radius:14px;padding:8px}.page:empty{display:none}
-#binder .page{content-visibility:auto;contain-intrinsic-height:auto 230px}
+#binder .page{content-visibility:auto;--full:calc(16px + var(--rows)*var(--row,230px) + (var(--rows) - 1)*8px);contain-intrinsic-height:auto var(--full)}#binder .page.wait{display:grid;min-height:var(--full)}
 .pocket{position:relative;display:grid;align-content:start;gap:4px;min-height:0;padding:5px 5px 7px;border-radius:7px 7px 9px 9px;background:var(--pocket);text-align:left;font-size:13px;line-height:1.3}
 .face{display:grid;place-items:center;aspect-ratio:63/88;border-radius:5px;overflow:hidden;background:var(--raised);text-align:center;font-weight:600;overflow-wrap:anywhere;hyphens:auto}
 .face img{display:block;width:100%;height:100%;object-fit:cover}
@@ -173,6 +177,10 @@ dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:
 #card-head{display:grid;grid-template-columns:38% minmax(0,1fr);gap:16px}#card-image .face{border-radius:9px}
 #card-head>div:last-child{display:grid;gap:10px;align-content:start}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:15px}dt{color:var(--quiet)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}dd.big{font:700 20px/1.2 var(--display)}
+/* Eine Karte oder ein Set lädt noch: graue Flächen in der späteren Größe. */
+.pocket.waiting .face,.loading #variants .variant{animation:waiting 1.4s ease-in-out infinite alternate}@keyframes waiting{to{opacity:.55}}
+.loading #variants~*:not(.bar),.loading #card-lang-row{visibility:hidden}
+@media(prefers-reduced-motion:reduce){.pocket.waiting .face,.loading #variants .variant{animation:none}}
 #card-have{display:grid;gap:8px}#card-have p{margin:0}#card-have-list{display:grid;gap:6px}
 .have-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--pocket);overflow-wrap:anywhere}
 .have-row .stepper{grid-template-columns:44px minmax(64px,auto) 44px;align-items:center}.have-row .state{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;padding-inline:6px}
@@ -225,6 +233,7 @@ details .pair{margin-bottom:12px}
 #hits-slot{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px}#hits-photo canvas{width:100%;border-radius:7px;display:block}#hits-slot>div:last-child{display:grid;align-content:start;gap:12px}
 #hits .pocket[aria-pressed]{opacity:1}
 #toast{position:fixed;inset:auto;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);margin:0;border:0;background:var(--ink);color:#16213a;border-radius:12px;padding:10px 16px;font-weight:600;z-index:3;pointer-events:none}#toast:empty{display:none}
+#toast.undo{padding:6px 6px 6px 16px;pointer-events:auto}#toast.undo:popover-open{display:flex;align-items:center;gap:14px}#toast button{flex:none;min-height:44px;padding:8px 14px;border-radius:9px;background:#16213a;color:var(--accent)}
 #versions-list{display:grid;gap:22px}#versions h3{margin:0}#versions ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
 /* Tablet und Computer: mehrere Ordnerseiten liegen nebeneinander, jede behält ihre neun Taschen. */
 @media(min-width:700px){

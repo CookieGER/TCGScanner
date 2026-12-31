@@ -21,6 +21,16 @@ export const readStand = user => run('readonly', s => s.get(user)).catch(() => n
 export const saveStand = (user, stand) => run('readwrite', s => s.put(stand, user)).catch(() => {});
 export const clearStand = () => run('readwrite', s => s.clear()).catch(() => {});
 
+// Geöffnete Sets, höchstens 40. Der Schlüssel „sets“ nennt sie in der Reihenfolge, in der sie zuletzt geladen wurden.
+const setKey = (user, key) => `set ${user} ${key}`;
+export const readSet = (user, key) => run('readonly', s => s.get(setKey(user, key))).catch(() => null);
+export async function saveSet(user, key, set) {
+  try {
+    const name = setKey(user, key), names = [name, ...(await run('readonly', s => s.get('sets')) || []).filter(n => n !== name)];
+    await run('readwrite', s => { for (const n of names.slice(40)) s.delete(n); s.put(names.slice(0, 40), 'sets'); return s.put(set, name); });
+  } catch { /* Ohne Speicher lädt das Set beim nächsten Mal neu. */ }
+}
+
 // Meldet über onUpdate, wenn eine neue Fassung bereitliegt. Sie gilt ab dem nächsten Laden.
 export function initDevice(onUpdate) {
   if (!('serviceWorker' in navigator)) return;

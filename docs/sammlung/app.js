@@ -1,17 +1,17 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=16';
-import { initTrend } from './verlauf.js?v=8';
+import { initScan } from './scan.js?v=17';
+import { initTrend } from './verlauf.js?v=9';
 import { initOrder } from './ordnung.js?v=19';
 import { initBackup } from './sicherung.js?v=13';
-import { initFriends } from './freunde.js?v=13';
+import { initFriends } from './freunde.js?v=14';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=3';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=3';
-import { initSheets } from './fenster.js?v=3';
+import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=1';
-import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=39';
+import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
+import { initVersions } from './versionen.js?v=40';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=10';
 import { initCounter } from './zaehler.js?v=2';
@@ -19,8 +19,8 @@ import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, qu
 import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=7';
-import { initSetBinders } from './setbinder.js?v=14';
-import { initSealed } from './versiegelt.js?v=3';
+import { initSetBinders } from './setbinder.js?v=15';
+import { initSealed } from './versiegelt.js?v=4';
 import { initComputer } from './computer.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -36,10 +36,20 @@ const message = e => !navigator.onLine || /fetch|network|load failed/i.test(e?.m
 const check = ({ data, error }) => { if (error) throw error; return data; };
 class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler
 let toastTimer;
-// Als Popover liegt der Hinweis auch über offenen Fenstern.
-function toast(t) {
-  const box = $('toast'); box.hidePopover?.(); box.textContent = t; box.showPopover?.(); placeToast();
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidePopover?.(); box.textContent = ''; }, 3000);
+const clearToast = () => { const box = $('toast'); clearTimeout(toastTimer); box.hidePopover?.(); box.replaceChildren(); box.classList.remove('undo'); };
+// Als Popover liegt der Hinweis auch über offenen Fenstern. undo: { label, run } stellt einen Knopf dazu.
+function toast(t, undo) {
+  const box = $('toast'); clearToast(); box.classList.toggle('undo', !!undo); box.append(el('span', '', t));
+  if (undo) { const b = el('button', '', undo.label || 'Rückgängig'); b.type = 'button'; b.onclick = () => { clearToast(); undo.run(); }; box.append(b); }
+  seatToast(); toastTimer = setTimeout(clearToast, undo ? 6000 : 3000);
+}
+// Hinter einem offenen Fenster ließe sich der Knopf nicht antippen, deshalb zieht der Hinweis in das Fenster um.
+function seatToast() {
+  const box = $('toast'); if (!box.firstChild) return;
+  const home = box.classList.contains('undo') && ($('card').matches(':modal') ? $('card') : [...document.querySelectorAll('dialog')].findLast(d => d.matches(':modal'))) || document.body;
+  if (box.parentElement !== home) { box.hidePopover?.(); home.append(box); }
+  if (!box.matches(':popover-open')) box.showPopover?.();
+  placeToast();
 }
 // Der Hinweis steht über den Knöpfen am unteren Rand, auch wenn darunter gerade ein Fenster auf- oder zugeht.
 function placeToast() {
@@ -48,7 +58,7 @@ function placeToast() {
   let edge = innerHeight; for (const r of controls) if (r.bottom > edge - 60) edge = Math.min(edge, r.top);
   $('toast').style.bottom = edge < innerHeight ? `${innerHeight - edge + 10}px` : '';
 }
-for (const type of ['close', 'transitionend']) document.addEventListener(type, e => { if (e.target.matches?.('dialog')) placeToast(); }, true);
+for (const type of ['close', 'transitionend']) document.addEventListener(type, e => { if (e.target.matches?.('dialog')) type === 'close' ? seatToast() : placeToast(); }, true);
 
 // Bei japanischen Karten steht der deutsche oder englische Name dabei.
 const translation = c => c.lang === 'ja' && c.other_names?.[0] || '';
@@ -225,7 +235,7 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) { clearStand(); alarm.forget(); profile.forget(); keepView(''); } known = null; started = new Set(); $('start-games').replaceChildren();
-  user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
+  shelf.clear(); details.clear(); gone.clear(); user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -272,8 +282,8 @@ let settled = Promise.resolve();  // Der letzte Abruf
 let refreshRun = 0, fresh = false, setsFresh = false, loading = 0, standTime = null, loadError = '';
 // Vergleicht zwei Stände, damit ein unveränderter nicht neu gezeichnet wird.
 const print = () => JSON.stringify([items, sealed.items(), order.snapshot(), sets.length], (_, v) => v instanceof Set ? [...v].sort() : v);
-function redrawAll(history) {
-  $('search-what').hidden = !!openSet || !sealed.ready; revealNew(); drawGames(); drawCollection(); trend.load(shownItems(), history, view); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
+function redrawAll(history, curve = true) {
+  $('search-what').hidden = !!openSet || !sealed.ready; revealNew(); drawGames(); drawCollection(); if (curve) trend.load(shownItems(), history, view); stats.draw(); deal.refresh(); if (!$('query').value.trim() && !openSet) drawSets(); markOwned();
 }
 let standTimer;
 function keepStand() {
@@ -298,12 +308,13 @@ async function refresh() {
       const part = check(await db.from('collection_view').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999));
       all.push(...part.map(ownRarity)); if (part.length < 1000) break;
     }
-    const [arrange, stock] = await Promise.all([order.load(all), sealed.load()]);
+    const kept = all.filter(i => !gone.has(i.id));
+    const [arrange, stock] = await Promise.all([order.load(kept), sealed.load()]);
     const loaded = setsFresh ? sets : (await paged(() => db.from('sets').select('id,game_id,abbreviation,release_date,total_count,official_count,set_texts(*)').order('release_date', { ascending: false, nullsFirst: false }).order('id')))
       .map(s => ({ ...s, ...(s.set_texts.find(t => t.lang === 'de') || s.set_texts[0] || { name: s.id }), total_count: s.total_count }));
     if (owner !== user?.id || run !== refreshRun) return;  // Ein neuerer Abruf ist unterwegs.
     const before = fresh || standTime ? print() : '';
-    items = all; sets = loaded; setsFresh = true; arrange(); stock(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
+    items = kept.filter(i => !gone.has(i.id)); sets = loaded; setsFresh = true; arrange(); stock(); fresh = true; standTime = Date.now(); loadError = ''; drawOffline();
     if (print() !== before) redrawAll();
     keepStand(); friends.load(); alarm.load(); decks.load(); setBinders.load();
   } catch (e) {
@@ -322,7 +333,7 @@ async function refreshOne(id, extra) {
   const owner = user?.id, run = ++refreshRun;
   try {
     const [row] = check(await db.from('collection_view').select('*').eq('id', id));
-    if (owner !== user?.id) return;
+    if (owner !== user?.id || gone.has(id)) return;
     if (!row || run !== refreshRun) return refresh();
     Object.assign(row, ownRarity(row), extra); const n = items.findIndex(i => i.id === id);
     items = n < 0 ? [row, ...items] : items.with(n, row); redrawAll(); keepStand(); setBinders.load();
@@ -393,10 +404,32 @@ function drawCollection() {
   }
   $('binder').replaceChildren(...groups.flatMap(g => {
     const pages = [];
-    for (let n = 0; n < g.list.length; n += 9) pages.push(el('div', 'page', ...g.list.slice(n, n + 9).map(binderPocket)));
+    for (let n = 0; n < g.list.length; n += 9) pages.push(binderPage(g.list.slice(n, n + 9)));
     return g.title ? [el('section', pages.length > 1 ? 'wide' : '', el('h2', '', g.title), ...pages)] : pages;
   }));
+  fillNear();
 }
+// Eine Seite bekommt ihre Karten erst kurz bevor man sie sieht. Vorher hält sie nur den Platz frei, so bleibt auch eine
+// Sammlung mit Tausenden Karten schnell. Am Computer stehen alle Karten in einem Raster, dort wird sofort gefüllt.
+const wide = matchMedia($('computer').media), unfilled = new Map();
+const filler = new IntersectionObserver(seen => { for (const s of seen) if (s.isIntersecting) fillPage(s.target); }, { rootMargin: '1500px 0px' });
+function binderPage(list) {
+  const p = el('div', 'page'); p.style.setProperty('--rows', Math.ceil(list.length / 3));
+  if (wide.matches) p.append(...list.map(binderPocket)); else { p.classList.add('wait'); unfilled.set(p, list); filler.observe(p); }
+  return p;
+}
+function fillPage(p) {
+  const list = unfilled.get(p); if (!list) return;
+  unfilled.delete(p); filler.unobserve(p); p.append(...list.map(binderPocket)); p.classList.remove('wait');
+}
+// Füllt sofort, was zu sehen ist, und merkt sich die Höhe einer Reihe, damit die leeren Seiten genauso hoch sind.
+function fillNear() {
+  for (const p of [...unfilled.keys()]) if (!p.isConnected) { unfilled.delete(p); filler.unobserve(p); }
+  const first = $('binder').querySelector('.page'); if (!first || !unfilled.size) return;
+  fillPage(first); const row = first.firstChild.offsetHeight; if (row) $('binder').style.setProperty('--row', `${row}px`);
+  for (const [p] of [...unfilled]) { const r = p.getBoundingClientRect(); if (r.height && r.bottom > -300 && r.top < innerHeight + 300) fillPage(p); }
+}
+wide.addEventListener('change', () => { if (user) drawCollection(); });
 // Suche und Filter als Regeln für einen automatischen Ordner. „Ohne Ordner“ und „Ohne Preis“ ergeben dort keinen Sinn.
 function currentFilter() {
   const all = { text: $('filter').value.trim(), set_id: $('set-filter').value, rarity: $('rarity-filter').value, lang: $('lang-filter').value, game: view, double: showOnly === 'double' };
@@ -463,6 +496,7 @@ function variantName(v) {
 // --- Suche und Sets ----------------------------------------------------------
 
 // Master-Set: Jede Karte zählt in jeder gewöhnlichen Ausführung. Was dazugehört, entscheidet die Datenbank (master_variants).
+const variantMap = list => { const of = new Map(); for (const v of list) of.set(v.card_id, [...(of.get(v.card_id) || []), v]); return of; };
 let master = false, extras = false, setVariants = null, progress = null; try { master = localStorage.getItem('master-set') === '1'; } catch { /* privater Modus */ }
 const drawMode = () => { for (const id of ['set-mode', 'set-master']) $(id).setAttribute('aria-checked', String(master)); };
 drawMode();
@@ -495,7 +529,7 @@ function tab(name) {
   for (const v of VIEWS) $('view-' + v).hidden = v !== name;
   if (name === 'decks') decks.draw(); if (name === 'profile') share.peek();
   for (const b of $('tabs').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  scrollTo(0, name === before ? 0 : scrolled[name] || 0);
+  scrollTo(0, name === before ? 0 : scrolled[name] || 0); if (name === 'collection') fillNear();
 }
 $('tabs').onclick = e => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (!t) return;
   // Zurück im Tab geht es dort weiter, wo man war. Ein zweiter Tipp führt an den Anfang.
@@ -531,9 +565,9 @@ async function search(more = false) {
   if (sealed.searching && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; return sealed.search(); }
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
-  if (!more) $('search-note').textContent = 'Suche läuft …';
+  if (!more && (q || !openSet)) $('search-note').textContent = 'Suche läuft …';
   try {
-    if (openSet) return await searchSet(q, run);
+    if (openSet) return await (q ? searchSet(q, run) : showWhole(run));
     const part = check(await db.rpc('search_cards', { p_query: queryOf(q, game), p_lang: lang, ...gameArg(), p_limit: PAGE + 1, p_offset: more ? found.length : 0 }));
     if (run !== searchRun) return;
     const fresh = part.slice(0, PAGE), tiles = await splitCards(fresh); if (run !== searchRun) return;
@@ -542,23 +576,51 @@ async function search(more = false) {
     more ? $('results').append(...nodes) : $('results').replaceChildren(...nodes);
     $('more').hidden = part.length <= PAGE;
     $('search-note').textContent = found.length ? '' : `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`;
-  } catch (e) { if (run === searchRun) $('search-note').textContent = e instanceof Hint ? e.message : message(e); }
+  } catch (e) { if (run === searchRun && $('results').querySelector('.waiting')) $('results').replaceChildren(); if (run === searchRun) $('search-note').textContent = e instanceof Hint ? e.message : message(e); }
   if (run === searchRun) $('more').disabled = false;
 }
 
-// Ein Set kommt vollständig, damit sich „Fehlt“ und der Fortschritt berechnen lassen.
+// Ein Set kommt vollständig, damit sich „Fehlt“ und der Fortschritt berechnen lassen. Einmal geöffnete Sets bleiben
+// auf dem Gerät und stehen sofort da. Sind sie älter als eine Stunde, holt die App sie nebenher neu.
+const HOUR = 3600000, shelf = new Map();
+async function loadVariants(id) {
+  try { return await paged(() => db.rpc('set_variants', { p_set_id: id }).order('card_id').order('variant_key')); } catch (e) { throw new Hint(missingFunction(e)); }
+}
+async function loadCards(id, l, total) {
+  const part = async from => check(await db.rpc('search_cards', { p_query: '', p_lang: l, p_set_id: id, p_limit: 200, p_offset: from }));
+  // Wie viele Karten es sind, ist meist bekannt. Dann laufen die Abfragen gleichzeitig.
+  const parts = await Promise.all(Array.from({ length: Math.max(1, Math.ceil((total || 0) / 200)) }, (_, n) => part(n * 200))), all = parts.flat();
+  while (parts.at(-1).length === 200) { parts.push(await part(all.length)); all.push(...parts.at(-1)); }
+  return all;
+}
+async function showWhole(run) {
+  const set = openSet, owner = user.id, key = `${set.id} ${lang}`, l = lang;
+  const show = kept => {
+    if (kept.variants) setVariants = { id: set.id, of: variantMap(kept.variants) };
+    found = whole = kept.cards; tiles = kept.tiles; $('more').hidden = true; drawSet();
+  };
+  if (!whole) drawWaiting(set);
+  let kept = shelf.get(key); if (!kept) { kept = await readSet(owner, key); if (run !== searchRun) return; if (kept) shelf.set(key, kept); }
+  const usable = kept && (!master || kept.variants); if (usable) show(kept);
+  if (usable && Date.now() - kept.time < HOUR) return;
+  try {
+    const [cards, variants] = await Promise.all([loadCards(set.id, l, set.total_count), master ? loadVariants(set.id) : null]);
+    const next = { time: Date.now(), cards, tiles: await splitCards(cards), variants }; if (owner !== user?.id) return;
+    shelf.set(key, next); saveSet(owner, key, next);
+    if (run === searchRun && !(usable && JSON.stringify([kept.tiles, kept.variants]) === JSON.stringify([next.tiles, next.variants]))) show(next);
+  } catch (e) { if (!usable) throw e; }   // Ohne Netz bleibt der letzte Stand.
+}
+// Bis die Karten da sind, stehen ihre leeren Plätze da und oben schon der Fortschritt.
+function drawWaiting(set) {
+  found = []; const own = new Set(items.filter(i => i.set_id === set.id && i.lang === lang).map(i => i.card_id)).size, total = set.total_count || set.official_count || 0;
+  $('set-tile').hidden = false; $('set-count').replaceChildren(el('b', '', master ? '…' : String(own)), master || !total ? '' : ` von ${total}`);
+  $('set-bar').max = total || 1; $('set-bar').value = master ? 0 : own; $('set-cost').textContent = 'Karten werden geladen';
+  $('results').replaceChildren(...Array.from({ length: Math.min(total || 9, 30) }, () => { const p = el('div', 'pocket waiting', el('div', 'face'), el('span', 'name', '\u00a0'), el('span', 'sub', '\u00a0'), el('span', 'price', '\u00a0')); p.setAttribute('aria-hidden', 'true'); return p; }));
+}
 async function searchSet(q, run) {
   if (master && setVariants?.id !== openSet.id) {
-    const id = openSet.id, list = [];
-    try {
-      for (;;) {
-        const part = check(await db.rpc('set_variants', { p_set_id: id }).order('card_id').order('variant_key').range(list.length, list.length + 999));
-        list.push(...part); if (part.length < 1000) break;
-      }
-    } catch (e) { throw new Hint(missingFunction(e)); }
-    if (run !== searchRun) return;
-    const of = new Map(); for (const v of list) of.set(v.card_id, [...(of.get(v.card_id) || []), v]);
-    setVariants = { id, of };
+    const id = openSet.id, list = await loadVariants(id); if (run !== searchRun) return;
+    setVariants = { id, of: variantMap(list) };
   }
   const all = [];
   for (;;) {
@@ -567,7 +629,7 @@ async function searchSet(q, run) {
     all.push(...part); if (part.length < 200) break;
   }
   const split = master ? all : await splitCards(all); if (run !== searchRun) return;
-  found = all; tiles = split; if (!q) whole = all; $('more').hidden = true; drawSet();
+  found = all; tiles = split; $('more').hidden = true; drawSet();
 }
 function drawSet() {
   // Beim Umschalten steht kurz noch die alte Liste da, bis die Ausführungen geladen sind.
@@ -692,6 +754,14 @@ async function addMany(list, folder, condition) {
   } };
 }
 
+// Ausführungen, Preise und Namen einer Karte. Einmal geladene gelten eine Stunde.
+const details = new Map();
+async function loadDetails(c) {
+  const data = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id),
+    db.from('card_texts').select('lang,name,rarity,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
+  details.set(c.card_id, { time: Date.now(), data }); return data;
+}
+
 async function openCard(c, existing = null, wish = null) {
   c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true; $('variants').hidden = false;
   const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
@@ -704,15 +774,18 @@ async function openCard(c, existing = null, wish = null) {
   $('extra').open = !!(existing && (existing.purchase_price != null || existing.purchase_date || existing.note));
   drawExtra();
   $('save').textContent = existing ? 'Speichern' : 'Hinzufügen'; $('save').disabled = true;
-  $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen'; $('remove').dataset.armed = '';
+  $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen';
   order.fillCard(existing); $('card-history').open = !!existing;
   const wished = wish || order.wishesFor(c)[0]; $('wish-open').disabled = true;
   $('wish-open').textContent = wished ? 'Wunsch ändern' : 'Wünschen'; $('wish-open').onclick = () => order.openWish(c, variants, wished);
-  $('card-other').hidden = true; $('card-error').textContent = ''; $('card-prices').replaceChildren(); trend.clearCard(); $('variants').lastElementChild.replaceChildren();
-  $('card').showModal(); $('card').scrollTop = 0;
+  $('card-other').hidden = true; $('card-error').textContent = ''; trend.clearCard();
+  // Bis alle Angaben da sind, halten graue Zeilen den Platz und der Rest bleibt unsichtbar. So rutscht nichts unter dem Finger weg.
+  const kept = details.get(c.card_id), ready = kept && Date.now() - kept.time < HOUR ? kept.data : null, bar = () => el('div', 'variant');
+  $('card').classList.toggle('loading', !ready); $('card-prices').replaceChildren(...(ready ? [] : Array.from({ length: 6 }, (_, n) => el(n % 2 ? 'dd' : 'dt', '', '\u00a0'))));
+  $('variants').lastElementChild.replaceChildren(...(ready ? [] : [bar(), bar()]));
+  $('card').showModal(); $('card').scrollTop = 0; seatToast();
   try {
-    const [vs, ps, ts, st] = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id),
-      db.from('card_texts').select('lang,name,rarity,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
+    const [vs, ps, ts, st] = ready || await loadDetails(c);
     if (card !== c) return;
     const preset = existing?.variant_key ?? wish?.variant_key ?? c.variant_key;
     variants = arrange(vs, ps);
@@ -728,12 +801,20 @@ async function openCard(c, existing = null, wish = null) {
     $('card-lang').value = c.lang; $('card-lang-row').hidden = prints.length < 2;
     Object.assign(card, prints.find(t => t.lang === c.lang)); drawHead();
     drawPrices(); $('save').disabled = $('wish-open').disabled = false;
-  } catch (e) { if (card === c) $('card-error').textContent = message(e); }
+  } catch (e) { if (card === c) { $('card-error').textContent = message(e); $('variants').lastElementChild.replaceChildren(); $('card-prices').replaceChildren(); } }
+  if (card === c) $('card').classList.remove('loading');
 }
 initZoom($('card-image'), () => $('card-name').textContent);
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
-  if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(face(c, 'high')); }
+  if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(bigFace(c)); }
+}
+// Das kleine Bild liegt meist schon auf dem Gerät. Es füllt den Platz, bis das große da ist, und bleibt, falls das nicht lädt.
+function bigFace(c) {
+  const f = face(c, 'high'), i = f.querySelector('img'), art = artOf(c); if (!i || isPrivate(art)) return f;
+  const small = pictureUrl(art, 'low'), failed = i.onerror; if (small === i.src) return f;
+  i.style.background = `url("${small}") center/cover`; i.onload = () => { i.style.background = ''; };
+  i.onerror = () => { i.style.background = ''; i.onload = null; i.onerror = failed; i.src = small; }; return f;
 }
 function drawHead() {
   $('price-note').textContent = gameId(card.card_id) !== 'pokemon' ? 'Preise von Cardmarket, alle Sprachen und Zustände zusammen.' : card.lang === 'ja' ? 'Preise von Cardmarket für die japanische Karte, alle Zustände zusammen.' : 'Preise von Cardmarket. Sie fassen Zustände und alle Sprachen außer Japanisch zusammen.';
@@ -814,12 +895,32 @@ $('card-form').onsubmit = async e => {
   } catch (err) { $('card-error').textContent = message(err); settled = refresh(); }
   $('save').disabled = false;
 };
-$('remove').onclick = async () => {
-  if (!$('remove').dataset.armed) { $('remove').dataset.armed = '1'; $('remove').textContent = `Wirklich entfernen? (${cards(item.quantity)})`; return; }
-  $('remove').disabled = true;
-  try { check(await db.from('collection_items').delete().eq('id', item.id)); $('card').close(); toast(`${title(card)} entfernt`); }
-  catch (e) { $('card-error').textContent = message(e); }
-  $('remove').disabled = false; await refresh();
+// Entfernen wirkt sofort und lässt sich kurz zurücknehmen, deshalb fragt die App nicht nach. gone: Einträge, die auch ein
+// gerade laufender Abruf nicht wieder zeigen darf.
+const gone = new Set();
+const withItem = i => { gone.delete(i.id); if (!items.some(o => o.id === i.id)) items = [...items, i].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)); redrawAll(undefined, false); };
+const withoutItem = i => { gone.add(i.id); items = items.filter(o => o.id !== i.id); redrawAll(undefined, false); };
+const recount = () => { trend.load(shownItems(), undefined, view); keepStand(); setBinders.load(); progress = null; if (master && !openSet && !$('query').value.trim()) drawSets(); };
+$('remove').onclick = () => {
+  const i = item, owner = user.id, here = () => user?.id === owner; if (!navigator.onLine) { $('card-error').textContent = message('Load failed'); return; }
+  $('card').close(); withoutItem(i);
+  // Die Datenbank gibt die gelöschte Zeile vollständig zurück. Genau sie kommt bei „Rückgängig“ wieder hinein, mit Kaufdatum, Notiz und Tauschzahl.
+  let failed = false;
+  const removed = db.from('collection_items').delete().eq('id', i.id).select('*').then(check).then(([row]) => { if (here() && gone.has(i.id)) recount(); return row; })
+    .catch(e => { failed = true; if (here()) { withItem(i); toast(`${title(i)} ist noch da. ${message(e)}`); } });
+  settled = removed;
+  const restore = async () => {
+    if (!here()) return; withItem(i);
+    const row = await removed; if (failed || !here()) return;
+    try {
+      if (!row) throw new Error('Der Eintrag ist nicht mehr vorhanden.');
+      check(await db.from('collection_items').upsert(row, { onConflict: 'id', ignoreDuplicates: true }));
+      for (const f of order.folderList()) if (i.folders.has(f.id)) await order.putInFolder(f.id, [i.id]);
+      if (here()) recount();
+    } catch (e) { if (here()) { withoutItem(i); toast(message(e), row && { label: 'Noch einmal', run: undo }); } }
+  };
+  const undo = () => { settled = restore(); };
+  toast(`${i.quantity > 1 ? i.quantity + '× ' : ''}${title(i)} entfernt`, { run: undo });
 };
 
 // --- Preisentwicklung --------------------------------------------------------

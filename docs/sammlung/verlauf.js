@@ -85,6 +85,8 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
 
     return {
       drawn: () => points.length > 1, points: () => points,
+      // Hält schon beim Laden die volle Höhe frei.
+      wait: () => { if (!points.length) { box.hidden = plot.hidden = chips.hidden = false; readout.textContent = ''; } box.classList.add('busy'); },
       busy: on => box.classList.toggle('busy', on),
       hide: () => { box.hidden = true; box.classList.remove('busy'); points = []; plot.replaceChildren(); },
       note: text => { box.hidden = false; box.classList.remove('busy'); points = []; plot.replaceChildren(); plot.hidden = chips.hidden = true; readout.textContent = text; },
@@ -165,7 +167,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
     const mine = ++cardRun; shownCard = null;
     $('card-history').hidden = variant?.price?.price == null;
     if ($('card-history').hidden) return single.hide();
-    single.busy(true);
+    single.wait();
     try {
       const data = (await rpc('variant_price_history', { p_card_id: c.card_id, p_variant_key: variant.variant_key }))[0];
       if (mine !== cardRun) return;

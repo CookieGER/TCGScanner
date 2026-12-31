@@ -3,7 +3,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { FINISH, numberOf, pictureUrl } from './spiele.js?v=6';
 import { stampName } from './stempel.js?v=1';
-import { initSheets } from './fenster.js?v=3';
+import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=1';
 
 const $ = id => document.getElementById(id);
