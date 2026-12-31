@@ -29,15 +29,15 @@ input,select,button{min-height:42px}
 #results{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;padding:0;background:none}
 #binder .pocket,#results .pocket{padding:8px 8px 10px;border-radius:10px;font-size:14px;transition:background .12s,translate .12s}#binder .face,#results .face{border-radius:7px}
 #binder .pocket{content-visibility:auto;contain-intrinsic-height:auto 290px}
-.pocket:hover,.folder:hover,.product:hover,.friend-row:hover,.mover:hover{background:var(--raised)}#binder .pocket:hover,#results .pocket:hover{translate:0 -2px}
+.pocket:hover,.folder:hover,.product:hover,.menu button:hover,.mover:hover{background:var(--raised)}#binder .pocket:hover,#results .pocket:hover{translate:0 -2px}
 .pocket.current{background:var(--raised);box-shadow:0 0 0 2px var(--accent)}
 #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-#sealed-own,#sealed-results,#friend-trades{max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}#sealed-find{max-width:none}#sealed-own>p:first-child{grid-column:1/-1}
+#sealed-own,#sealed-results{max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}#sealed-find{max-width:none}#sealed-own>p:first-child{grid-column:1/-1}
 
 /* Suche: Umschalter und Feld nebeneinander. Im Set steht der Fortschritt links, Suche und Filter rechts. */
 #app>#view-search{grid-template-columns:320px minmax(0,1fr)}#view-search>*{grid-column:1/-1}
 #sealed-kinds{max-width:none}#search-what:not([hidden]){grid-column:1}#search-what:not([hidden])~#query{grid-column:2}#query{max-width:none}
-#set-mode{max-width:none;justify-content:flex-start}
+#set-mode{width:auto;justify-self:start}
 #app>#view-search:has(>#set-tile:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start}
 #set-tile{grid-column:1!important;grid-row:2/4;max-width:none}#set-tile:not([hidden])~#query{grid-column:2;grid-row:2}#set-tile:not([hidden])~#have{grid-column:2;grid-row:3;max-width:none}
 #app>#view-profile{margin-left:calc(var(--side) + (100vw - var(--side) - 560px)/2)}

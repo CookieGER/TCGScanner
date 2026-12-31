@@ -76,7 +76,7 @@ export function initOrder(app) {
     $('scopes').hidden = !ready || !(app.items().length || wishes.length || folders.length || app.sealed().length);
     for (const b of $('scopes').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope || b.dataset.scope === 'folders' && !!here));
     $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || ''; $('folder-rule-shown').hidden = !here?.rules; $('folder-rule-shown').textContent = here?.rules ? `Automatisch: ${describe(here.rules)}` : '';
-    $('folders').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
+    $('folders').hidden = $('folders-head').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
     $('scope-empty').hidden = ['all', 'folders', 'sealed'].includes(scope) || !!source().length;
@@ -88,15 +88,18 @@ export function initOrder(app) {
 
   // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer, ein leerer drei Umrisse.
   function drawFolders() {
-    const add = el('button', 'folder add', '+ Neuer Ordner'); add.type = 'button'; add.onclick = () => editFolder(null);
-    $('folders').replaceChildren(...folders.flatMap(f => {
+    const tiles = folders.flatMap(f => {
       const whole = contents(f), list = whole.filter(app.inView); if (whole.length && !list.length) return [];
       const total = list.reduce((n, i) => n + (i.price || 0) * i.quantity, 0);
       const fan = el('span', 'fan', ...(list.length ? list.toSorted((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 3).map(i => app.face(i)) : [1, 2, 3].map(() => el('span', 'face blank'))));
       const b = el('button', 'folder', fan, el('span', 'name', f.name), el('span', 'sub', list.length ? `${app.cards(list.reduce((n, i) => n + i.quantity, 0))}, ${money(total)}` : 'Leer'), ...(f.rules ? [el('span', 'sub', 'Automatisch')] : []));
       b.type = 'button'; b.onclick = () => setScope(f.id); return [b];
-    }), add);
+    });
+    // Ohne Ordner lädt eine Kachel zum Anlegen ein, sonst reicht der Knopf in der Überschrift.
+    if (!tiles.length) { const add = el('button', 'folder add', '+ Neuer Ordner'); add.type = 'button'; add.onclick = () => editFolder(null); tiles.push(add); }
+    $('folders-head').lastElementChild.hidden = tiles[0].matches('.add'); $('folders').replaceChildren(...tiles);
   }
+  $('folders-head').lastElementChild.onclick = () => editFolder(null);
 
   // --- Ordner anlegen, umbenennen, löschen ---
   let editing = null, afterFolder = null, auto = false;

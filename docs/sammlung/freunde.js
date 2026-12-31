@@ -60,10 +60,11 @@ export function initFriends(app) {
     return spares.get(p.items);
   }
   function describe(c) {
-    return sharing().map(p => {
+    return sharing().flatMap(p => {
       const has = p.items.filter(i => i.card_id === c.card_id), wants = p.wishes.some(w => w.card_id === c.card_id && w.lang === c.lang);
+      if (!has.length && !wants) return [];
       const list = has.map(i => `${i.quantity}× ${app.variantName(i)}${i.lang === c.lang ? '' : ` (${app.langs[i.lang] || i.lang})`}${i.trade_quantity ? `, ${i.trade_quantity} zum Tauschen` : ''}`).join('; ');
-      return el('p', '', el('b', '', p.name), has.length ? ` hat: ${list}` : wants ? ' hat sie nicht und sucht sie' : ' hat sie nicht', has.length && wants ? '. Sucht sie noch.' : '');
+      return el('p', '', el('b', '', p.name), has.length ? ` hat: ${list}` : ' sucht sie', has.length && wants ? '. Sucht sie noch.' : '');
     });
   }
 
@@ -80,13 +81,15 @@ export function initFriends(app) {
   }
   const match = p => { const mine = app.items(); return { give: offers(mine, p.wishes, p.have), get: offers(p.full || p.items, app.wishes(), count(mine)) }; };
 
+  // Je Freund eine Zeile über dem Tauschrechner
   function drawTrades(scope) {
-    $('friend-trades').hidden = scope !== 'trade' || !sharing().length;
+    for (const b of $('trade-menu').querySelectorAll('.with-friend')) b.remove();
     if (scope !== 'trade') return;
-    $('friend-trades').replaceChildren(...sharing().map(p => {
+    $('deal-open').before(...sharing().map(p => {
       const { give, get } = match(p), n = [...give.wanted, ...get.wanted].filter(o => o.rank < 2).length, more = give.extra.length + get.extra.length;
-      const row = button('', 'friend-row', () => openFriend(p, 'trade'));
-      row.append(el('span', 'name', `Mit ${p.name} tauschen`), el('span', 'sub', n ? `${n} gesuchte ${n === 1 ? 'Karte passt' : 'Karten passen'}` : more ? `${more} ${more === 1 ? 'Karte' : 'Karten'} von euren Tauschlisten` : 'Noch nichts Passendes'));
+      const row = button('', 'with-friend', () => openFriend(p, 'trade'));
+      row.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+      row.firstChild.after(el('span', 'name', `Mit ${p.name} tauschen`), el('span', 'sub', n ? `${n} ${n === 1 ? 'Karte passt' : 'Karten passen'}` : more ? `${more} ${more === 1 ? 'Vorschlag' : 'Vorschläge'}` : 'Noch nichts'));
       return row;
     }));
   }
@@ -162,7 +165,7 @@ export function initFriends(app) {
       else if (p.state === 'outgoing') box.append(el('p', '', `Deine Anfrage an ${p.email} wartet auf Antwort.`),
         button('Anfrage zurückziehen', 'danger', () => act(() => app.db.rpc('friend_remove', { p_friend: id }), 'Anfrage zurückgezogen')));
       else {
-        const c = el('input'); c.type = 'checkbox'; c.checked = p.i_share;
+        const c = el('input'); c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.checked = p.i_share;
         c.onchange = () => act(() => app.db.rpc('friend_share', { p_friend: id, p_share: c.checked }), c.checked ? `${p.name} sieht jetzt deine Sammlung` : `${p.name} sieht deine Sammlung nicht mehr`);
         const gone = button('Freundschaft beenden', 'danger', () => {
           if (!gone.dataset.armed) { gone.dataset.armed = '1'; gone.textContent = 'Wirklich beenden? Danach seht ihr eure Karten nicht mehr.'; return; }
@@ -170,7 +173,7 @@ export function initFriends(app) {
         });
         box.append(el('div', 'person', portrait(p), el('div', '', el('h2', '', p.name), el('p', 'quiet', p.items ? `Teilt ${cards(sum(p.items, i => i.quantity))} mit dir` : 'Teilt die eigene Sammlung noch nicht mit dir'))),
           ...(p.items ? [button('Karten und Tausch ansehen', 'primary', () => openFriend(p, 'trade'))] : []),
-          el('label', 'variant', c, el('span', '', `Meine Sammlung für ${p.name} freigeben`)), gone);
+          el('label', 'onoff', c, el('span', '', `Meine Sammlung für ${p.name} freigeben`)), gone);
       }
       return box;
     })); drawMe(); $('friends-alarm').replaceChildren(...app.alarmHint());

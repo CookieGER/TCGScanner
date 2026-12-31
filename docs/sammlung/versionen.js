@@ -1,6 +1,12 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.38', date: '2026-12-31', title: 'Aufgeräumt', news: [
+    'Hat eine Karte nur eine Ausführung, steht sie jetzt neben dem Bild statt als Auswahl darunter. Anzahl und Zustand rücken nach oben.',
+    'Unter „Tausch“ beginnen deine Karten weiter oben, Freunde und Tauschrechner stehen als Zeilen darüber.',
+    'Set-Binder und Ordner haben Überschriften, mit „+ Neu“ legst du dort neue an.',
+    'Ein- und Ausschalten geht überall mit demselben Schalter, auch „Als Master-Sets zählen“ unter „Suchen“.',
+    'Erklärtexte sind kürzer. „Backup“ heißt jetzt überall „Sicherung“, die „Wantliste“ im Binder „Cardmarket“.'] },
   { version: '1.36', date: '2026-12-30', title: 'Schönere Binder', news: [
     'Bei Bindern ohne eigenes Cover füllt deine wertvollste Karte jetzt den ganzen Einband, der Buchrücken nimmt ihre Farben auf.',
     'Hast du noch keine Karte aus dem Set, zeigt der Binder blass die wertvollste Karte des Sets.',

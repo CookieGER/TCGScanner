@@ -1,25 +1,25 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=16';
 import { initTrend } from './verlauf.js?v=8';
-import { initOrder } from './ordnung.js?v=18';
+import { initOrder } from './ordnung.js?v=19';
 import { initBackup } from './sicherung.js?v=13';
-import { initFriends } from './freunde.js?v=12';
+import { initFriends } from './freunde.js?v=13';
 import { initDeal } from './tausch.js?v=7';
-import { initStats } from './statistik.js?v=2';
+import { initStats } from './statistik.js?v=3';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=3';
 import { initZoom } from './gross.js?v=1';
 import { clearStand, initDevice, readStand, saveStand } from './geraet.js?v=1';
-import { initVersions } from './versionen.js?v=38';
+import { initVersions } from './versionen.js?v=39';
 import { initCalendar } from './kalender.js?v=7';
-import { initDecks } from './decks.js?v=9';
+import { initDecks } from './decks.js?v=10';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=7';
-import { initSetBinders } from './setbinder.js?v=13';
+import { initSetBinders } from './setbinder.js?v=14';
 import { initSealed } from './versiegelt.js?v=3';
 import { initComputer } from './computer.js?v=1';
 
@@ -362,7 +362,7 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(all, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !all.length;
   $('value-note').textContent = `${[count || !all.length ? cards(count) : '', stock.count() ? `${stock.count().toLocaleString('de-DE')} ${stock.count() === 1 ? 'versiegeltes Produkt' : 'versiegelte Produkte'}` : ''].filter(Boolean).join(' und ')}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); sealed.draw(order.scope === 'sealed'); $('deal-open').hidden = order.scope !== 'trade' || order.picking;
+  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); sealed.draw(order.scope === 'sealed'); $('trade-menu').hidden = order.scope !== 'trade' || order.picking;
   const source = order.source(), wishing = order.wishing;
   const ask = drawStart(); $('empty').hidden = ask || !!count || order.scope !== 'all'; $('empty').firstElementChild.textContent = view ? `Noch keine Karten von ${GAMES[view].name}` : 'Noch keine Karten'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
 
@@ -464,9 +464,9 @@ function variantName(v) {
 
 // Master-Set: Jede Karte zählt in jeder gewöhnlichen Ausführung. Was dazugehört, entscheidet die Datenbank (master_variants).
 let master = false, extras = false, setVariants = null, progress = null; try { master = localStorage.getItem('master-set') === '1'; } catch { /* privater Modus */ }
-const drawMode = () => { $('set-mode').firstElementChild.textContent = master ? 'Jede Ausführung zählt' : 'Jede Karte zählt einmal'; $('set-mode').lastElementChild.textContent = master ? 'Nur Karten zählen' : 'Master-Sets zählen'; $('set-master').setAttribute('aria-checked', String(master)); };
+const drawMode = () => { for (const id of ['set-mode', 'set-master']) $(id).setAttribute('aria-checked', String(master)); };
 drawMode();
-$('set-master').onclick = $('set-mode').lastElementChild.onclick = () => {
+$('set-master').onclick = $('set-mode').onclick = () => {
   master = !master; drawMode(); try { localStorage.setItem('master-set', master ? '1' : '0'); } catch { /* privater Modus */ }
   search();
 };
@@ -527,7 +527,7 @@ async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
   $('sets').hidden = $('results').hidden = sealed.searching && !openSet; $('search-what').hidden = !!openSet || !sealed.ready; drawHeads(); $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
   $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready; $('set-mode').hidden = !!openSet || !!q || sealed.searching; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(sealed.searching ? '' : q);
-  $('query').placeholder = sealed.searching && !openSet ? 'z. B. Display oder Setname' : `z. B. ${GAMES[game].examples[lang]}`;
+  $('query').placeholder = openSet ? 'Im Set suchen' : sealed.searching ? 'z. B. Display oder Setname' : `z. B. ${GAMES[game].examples[lang]}`;
   if (sealed.searching && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; return sealed.search(); }
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
@@ -693,7 +693,7 @@ async function addMany(list, folder, condition) {
 }
 
 async function openCard(c, existing = null, wish = null) {
-  c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true;
+  c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true; $('variants').hidden = false;
   const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
   const markable = !existing && order.ready; order.drawOwned(markable ? others : []);
   $('card-owned').textContent = others.length && !markable ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
@@ -721,6 +721,7 @@ async function openCard(c, existing = null, wish = null) {
       const r = el('input'); r.type = 'radio'; r.name = 'variant'; r.value = v.variant_key; r.checked = preset ? v.variant_key === preset : n === 0; r.onchange = () => { drawPrices(); drawImage(); };
       return el('label', 'variant', r, el('span', '', variantName(v)), el('span', '', money(v.price?.price)));
     }));
+    $('variants').hidden = variants.length < 2;   // Gibt es nur eine, nennt drawHead sie neben dem Bild.
     // Deutsch und Englisch sind dieselbe Karte, hier lässt sich die Sprache noch ändern.
     prints = ts.map(t => ({ ...t, set_name: st.find(s => s.lang === t.lang)?.name || c.set_name })).filter(t => LANGS[t.lang]);
     $('card-lang').replaceChildren(...Object.keys(LANGS).filter(l => prints.some(t => t.lang === l)).map(l => new Option(LANGS[l], l)));
@@ -738,7 +739,7 @@ function drawHead() {
   $('price-note').textContent = gameId(card.card_id) !== 'pokemon' ? 'Preise von Cardmarket, alle Sprachen und Zustände zusammen.' : card.lang === 'ja' ? 'Preise von Cardmarket für die japanische Karte, alle Zustände zusammen.' : 'Preise von Cardmarket. Sie fassen Zustände und alle Sprachen außer Japanisch zusammen.';
   $('card-name').textContent = card.name;
   drawImage();
-  $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' && !card.rarity.includes(' / ') ? ', ' + card.rarity : ''}`;
+  $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' && !card.rarity.includes(' / ') ? ', ' + card.rarity : ''}${variants.length === 1 ? ', ' + variantName(variants[0]) : ''}`;
 }
 $('card-lang').onchange = () => { Object.assign(card, prints.find(t => t.lang === $('card-lang').value)); drawHead(); };
 const chosenVariant = () => variants.find(v => v.variant_key === $('card-form').elements.variant?.value) ?? variants.find(v => v.variant_key === document.querySelector('[name=variant]:checked')?.value);

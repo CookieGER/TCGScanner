@@ -1,7 +1,7 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt und welches Cover sie haben (cover.js). Den Inhalt berechnet die App aus Katalog und Sammlung.
 import { artOf, gameId, GAMES } from './spiele.js?v=6';
-import { initWants } from './cardmarket.js?v=9';
+import { initWants } from './cardmarket.js?v=10';
 import { initCovers } from './cover.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -79,17 +79,20 @@ export function initSetBinders(app) {
     return `${s ? app.setName({ ...s, set_id: s.id, set_name: t.name, lang: b.lang }) : b.set_id}${b.lang === 'de' ? '' : ` (${app.langs[b.lang]})`}`;
   }
   function draw() {
-    $('binders').hidden = app.scope() !== 'folders' || !ready;
+    $('binders').hidden = $('binders-head').hidden = app.scope() !== 'folders' || !ready;
     if (!$('binders').hidden) {
-      const add = el('button', 'folder add', '+ Neuer Set-Binder'); add.type = 'button'; add.onclick = () => create();
-      $('binders').replaceChildren(...binders.filter(b => !app.view() || gameId(b.set_id) === app.view()).map(b => {
+      const tiles = binders.filter(b => !app.view() || gameId(b.set_id) === app.view()).map(b => {
         const p = progress.get(b.id), front = covers.draw(b), bar = el('progress'); bar.max = p?.total || 1; bar.value = p?.owned || 0; bar.setAttribute('aria-label', 'Gesammelt');
-        const tile = el('button', 'folder', front, el('span', 'name', nameOf(b)), el('span', 'sub', `${b.master ? 'Master-Set' : 'Jede Karte'}${p ? `, ${p.owned} von ${p.total}` : ''}`), bar);
+        const tile = el('button', 'folder', front, el('span', 'name', nameOf(b)), el('span', 'sub', b.master ? 'Master-Set' : 'Jede Karte'), el('span', 'sub', p ? `${p.owned} von ${p.total}` : ''), bar);
         tile.type = 'button'; tile.onclick = () => show(b.id); return tile;
-      }), add);
+      });
+      if (!tiles.length) { const add = el('button', 'folder add', '+ Neuer Set-Binder'); add.type = 'button'; add.onclick = () => create(); tiles.push(add); }
+      $('binders-head').lastElementChild.hidden = tiles[0].matches('.add'); $('binders').replaceChildren(...tiles);
     }
     if ($('binder-open').open) drawBinder();
   }
+
+  $('binders-head').lastElementChild.onclick = () => create();
 
   // --- Anlegen und ändern ---
   let editing = null;
@@ -114,7 +117,7 @@ export function initSetBinders(app) {
   }
   $('binder-lang').onchange = () => fillSets($('binder-lang').value, $('binder-set').value);
   $('binder-change').onclick = () => {
-    editing = current(); $('binder-edit-title').textContent = 'Binder ändern'; $('binder-save').textContent = 'Speichern'; $('binder-which').hidden = true; $('binder-error').textContent = '';
+    editing = current(); $('binder-edit-title').textContent = 'Binder bearbeiten'; $('binder-save').textContent = 'Speichern'; $('binder-which').hidden = true; $('binder-error').textContent = '';
     $('binder-look').hidden = !level; $('binder-cover').replaceChildren(covers.draw(editing), el('span', '', 'Cover gestalten'));
     $('binder-remove').hidden = false; $('binder-remove').textContent = 'Binder löschen'; $('binder-remove').dataset.armed = '';
     press('binder-kind', 'master', editing.master); press('binder-pockets', 'pockets', editing.pockets); $('binder-edit').showModal();
@@ -224,7 +227,7 @@ export function initSetBinders(app) {
 
   $('binder-wants').onclick = () => {
     const gaps = list => list.filter(p => !p.owned), v = visible();
-    wants.open('Wantliste', [{ label: v.length > 1 ? 'Diese Doppelseite' : 'Diese Seite', cards: gaps(v.flatMap(onPage)) }, { label: 'Ganzes Set', cards: gaps(shown) }], true, 1);
+    wants.open('Cardmarket', [{ label: v.length > 1 ? 'Diese Doppelseite' : 'Diese Seite', cards: gaps(v.flatMap(onPage)) }, { label: 'Ganzes Set', cards: gaps(shown) }], true, 1);
   };
 
   return {
@@ -236,7 +239,7 @@ export function initSetBinders(app) {
     exportWishes(list) {
       // Eine Wants-Liste gilt bei Cardmarket für ein Spiel.
       const by = Object.keys(GAMES).map(g => ({ label: GAMES[g].name, cards: list.filter(w => gameId(w.card_id) === g) })).filter(c => c.cards.length);
-      wants.open('Für Cardmarket', by.length ? by : [{ label: '', cards: [] }], false);
+      wants.open('Cardmarket', by.length ? by : [{ label: '', cards: [] }], false);
     },
   };
 }

@@ -55,7 +55,7 @@ export function rarityChoices(cards) {
 // Ohne gewählte Seltenheit gelten alle. Mit Preisgrenze fallen Karten ohne bekannten Preis heraus, sie könnten teuer sein.
 export const pickCards = (cards, rarities, max) => cards.filter(c => (!rarities.size || raritiesOf(c).some(r => rarities.has(r))) && (max == null || c.price != null && c.price <= max));
 
-// Fenster „Wantliste“: fehlende Karten auf die Wunschliste setzen oder als Text für Cardmarket kopieren.
+// Fenster „Cardmarket“: fehlende Karten auf die Wunschliste setzen oder als Text für Cardmarket kopieren.
 // app: db, wishes(), check, message, money, cents, cards(zahl), toast, el, refresh
 export function initWants(app) {
   const { check, money, cards } = app;
