@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 <link rel="stylesheet" id="computer" href="computer.css?v=6" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -160,7 +160,7 @@
   <video id="scan-video" playsinline muted autoplay></video>
   <div id="scan-view">
     <header><button type="button" id="scan-auto" aria-label="Foto automatisch auslösen">Auto</button><button type="button" class="pool-open" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button><span id="scan-count" role="status"></span></header>
-    <div id="scan-room"><div id="scan-frame" aria-hidden="true"></div></div>
+    <div id="scan-room"><div id="scan-frame" aria-hidden="true"></div><p id="scan-taken" role="status"></p></div>
     <p id="scan-hint" role="status"></p>
     <button type="button" id="scan-review" hidden></button>
     <div id="scan-mode" role="group" aria-label="Was möchtest du scannen?"><button type="button" data-mode="card">Karte</button><button type="button" data-mode="series">Serie</button><button type="button" data-mode="page">Binderseite</button></div>
@@ -707,6 +707,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=56"></script>
+<script type="module" src="app.js?v=58"></script>
 </body>
 </html>

@@ -2,13 +2,17 @@
 import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=16';
 export { MARGIN };
 
-// Startet die Rückkamera im Video-Element. alive() sagt, ob das Bild noch gebraucht wird, wenn die Kamera bereit ist.
+// Startet die Rückkamera. Jeder Start bekommt ein neues Video-Element unter derselben id, also danach neu nachschlagen:
+// Safari unter iOS 27 malt einen zweiten Kamerastrom im selben Element verkleinert mit schwarzem Rand (WebKit-Fehler 330932).
+// Mit createElement, denn geklonte Video-Elemente bleiben dort schwarz (320979). alive() sagt, ob das Bild noch gebraucht wird, wenn die Kamera bereit ist.
 // Für eine ganze Seite zählt jede Einzelheit, dafür fein in 4K.
 export async function startCamera(video, alive = () => true, fine = false) {
   stopCamera(video);
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: fine ? 3840 : 1920 }, height: { ideal: fine ? 2160 : 1080 } } });
   if (!alive()) { stream.getTracks().forEach(t => t.stop()); return false; }
-  stopCamera(video); video.srcObject = stream; await video.play(); return true;
+  const old = document.getElementById(video.id), next = document.createElement('video');
+  next.id = video.id; next.playsInline = next.muted = next.autoplay = true;
+  stopCamera(old); old.replaceWith(next); next.srcObject = stream; await next.play(); return true;
 }
 export function stopCamera(video) { video.srcObject?.getTracks().forEach(t => t.stop()); video.srcObject = null; }
 export const cameraLive = video => video.srcObject?.getVideoTracks()[0]?.readyState === 'live';

@@ -278,6 +278,8 @@ Bei Lorcana gibt es kein Vergleichsbild. Dort entscheiden der gelesene Name und 
 
 #### Serien-Scan
 
+Für eine Seite genügt ein einziges Kamerabild, es entsteht sofort beim Auslösen. Einzelkarte und Serie nehmen drei Bilder in rund 0,4 Sekunden auf. „Foto gemacht“ (`taken` in `scan.js`) erscheint erst, wenn alle Bilder da sind.
+
 Der Modus „Serie“ nimmt Karte für Karte auf und erkennt nebenher (`resolveFrames` in `binder.js`), auch mehrere ausgewählte Fotos auf einmal. Geprüft wird am Ende in derselben Liste wie bei Binderseiten. Die Serie liegt bis zum Übernehmen auf dem Gerät (`geraet.js`) und übersteht einen Neustart der App. Beim Abmelden wird sie gelöscht.
 
 ## Scanner-Test
