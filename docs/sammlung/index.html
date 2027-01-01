@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=48">
+<link rel="stylesheet" href="style.css?v=49">
 <link rel="stylesheet" id="computer" href="computer.css?v=6" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -53,7 +53,7 @@
     <div id="swap-scopes" class="lines" role="group" aria-label="Ansicht beim Tauschen" hidden>
       <button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Abzugeben</button><button type="button" data-scope="friends">Freunde</button>
     </div>
-    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
+    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p><button id="folder-artist" type="button" class="plain" hidden>Fehlende Karten zeigen</button></div>
     <div id="bar" hidden>
       <div id="kinds" role="group" aria-label="Karten oder versiegelte Produkte" hidden><button type="button" data-scope="all">Karten<span></span></button><button type="button" data-scope="sealed">Versiegelt<span></span></button></div>
       <p id="counted" class="quiet"></p>
@@ -102,7 +102,7 @@
       <p id="set-count"></p><p id="set-cost" class="quiet"></p>
       <button id="set-binder" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12A1.5 1.5 0 0 1 19.5 5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM8.5 3.5v17M12 8h4.5"/></svg>Binder</button>
       <progress id="set-bar" aria-label="Gesammelt"></progress>
-      <div id="set-switches"><button id="set-master" type="button" class="toggle" role="switch">Master-Set</button><button id="have-extra" type="button" class="toggle" role="switch" hidden>Sonderdrucke</button></div>
+      <div id="set-switches"><button id="set-master" type="button" class="toggle" role="switch">Master-Set</button><button id="have-extra" type="button" class="toggle" role="switch" hidden>Sonderdrucke</button><button id="artist-folder" type="button" class="plain" hidden>Automatischen Ordner anlegen</button></div>
     </section>
     <div id="search-what" class="segments" role="group" aria-label="Was suchst du?" hidden><button type="button" data-what="cards">Karten</button><button type="button" data-what="sealed">Versiegelt</button></div>
     <input id="query" type="search" placeholder="z. B. Glurak 4/102" aria-label="Karten suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
@@ -229,7 +229,7 @@
     <header class="top"><h2 id="card-name"></h2><button type="button" class="plain" data-close>Schließen</button></header>
     <button id="card-other" type="button" hidden>Das ist eine andere Karte</button>
     <div id="card-head"><button type="button" id="card-image" aria-label="Kartenbild vergrößern"></button>
-      <div><p id="card-set"></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
+      <div><p id="card-set"></p><p id="card-artist" class="quiet" hidden></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
     </div>
     <section id="card-have" aria-labelledby="card-have-title" hidden><h3 id="card-have-title">Schon in deiner Sammlung</h3><p class="quiet fine">Wie viele davon zum Tausch? Wird sofort gespeichert.</p><div id="card-have-list"></div></section>
     <div id="card-friends"></div>
@@ -319,6 +319,7 @@
       <button type="button" class="chip" data-show="double">Doppelte</button><button type="button" class="chip" data-show="loose">Ohne Ordner</button><button type="button" class="chip" data-show="unpriced">Ohne Preis</button></div></fieldset>
     <label>Set<select id="set-filter"></select></label>
     <label>Seltenheit<select id="rarity-filter"></select></label>
+    <label>Illustrator<select id="artist-filter"></select></label>
     <label id="lang-filter-row">Sprache<select id="lang-filter"></select></label>
     <button id="filters-folder" type="button" hidden>Als automatischen Ordner speichern</button>
     <div class="bar"><button id="filters-done" type="button" class="primary" data-close></button></div>
@@ -357,6 +358,7 @@
       <label>Suchbegriff<input id="rule-text" type="text" autocomplete="off" placeholder="z. B. Glurak"></label>
       <div class="pair"><label>Preis ab (€)<input id="rule-min" type="text" inputmode="decimal" placeholder="egal"></label><label>Preis bis (€)<input id="rule-max" type="text" inputmode="decimal" placeholder="egal"></label></div>
       <label>Set<select id="rule-set"></select></label>
+      <label>Illustrator<select id="rule-artist"></select></label>
       <div class="pair"><label>Seltenheit<select id="rule-rarity"></select></label><label>Ausführung<select id="rule-finish"></select></label></div>
       <label>Spiel<select id="rule-game"></select></label>
       <label>Sprache<select id="rule-lang"></select></label>
@@ -707,6 +709,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=58"></script>
+<script type="module" src="app.js?v=59"></script>
 </body>
 </html>

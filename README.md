@@ -147,6 +147,12 @@ Yu-Gi-Oh!:
 
 - Automatische Ordner haben Regeln (`folders.rules`) statt fester Karten. Ihren Inhalt berechnet die App, in `folder_items` steht dazu nichts.
 
+### Illustratoren
+
+- `cards.illustrator` hält die Angabe der Quelle. Bei mehreren Namen („A / B“, „A & B“) zählt die Karte für jeden. Verglichen wird ein Schlüssel ohne Leer- und Satzzeichen, weil die Quellen denselben Namen verschieden schreiben. Aufteilung und Schlüssel stehen doppelt, in `docs/sammlung/zeichner.js` und in der Datenbank (`artist_names`, `artist_keys`), und müssen gleich bleiben.
+- Ein Illustrator öffnet sich in der Suche wie ein Set (`openSet` mit `artist`), ohne Master-Set und Binder. Die Sprache lässt sich dort wechseln.
+- Yu-Gi-Oh! nennt keinen Illustrator. Bei Pokémon fehlt die Angabe bei rund 2 % der deutschen und 13 % der japanischen Karten, dort vor allem in alten Reihen.
+
 ### Master-Sets
 
 In der Set-Ansicht zählt der Schalter „Master-Set“ (in der Set-Liste „Als Master-Sets zählen“) jede Karte in jeder gewöhnlichen Ausführung. Was dazugehört, legt die Sicht `master_variants` fest: Normal, Holo und Reverse samt Musterfolien. Stempel, andere Auflagen, Übergrößen und Folien aus Themendecks sind Sonderdrucke. Sie zählen nur, wenn es die Karte nicht anders gibt.

@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.48', date: '2027-01-01', title: 'Nach Illustrator sammeln', news: [
+    'Automatische Ordner haben eine neue Regel „Illustrator“. Auch die Sammlung und die Wunschliste lassen sich danach filtern.',
+    'Suche nach einem Namen, zum Beispiel „Arita“, und tippe auf „Illustrator“: Du siehst alle Karten, was du davon hast und was noch fehlt.',
+    'In jeder Karte steht jetzt, wer sie gezeichnet hat. Ein Tipp auf den Namen zeigt alle Karten.',
+    'Das gilt für Pokémon, Lorcana und Magic. Auf Karten von Yu-Gi-Oh! steht kein Illustrator.'] },
   { version: '1.47', date: '2027-01-01', title: 'Tausch abschließen', news: [
     'Im Tauschrechner gibt es jetzt „Tausch abschließen“: Was du gibst, verschwindet aus deiner Sammlung, was du bekommst, kommt dazu. Passende Wünsche werden erledigt.',
     'Ist dein Freund in der App, kannst du ihm den Tausch vorschlagen. Erst wenn er zustimmt, ändern sich beide Sammlungen. Vorschläge und Antworten stehen unter „Tauschen“ bei „Freunde“.',

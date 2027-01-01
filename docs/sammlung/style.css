@@ -88,7 +88,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 /* Spiel und Sprache in einem Knopf, dazu das Fenster zum Ändern */
 .pool-open{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 18px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px;white-space:nowrap}.pool-open svg{width:18px;height:18px}
 @media(max-width:374px){#view-search .pool-open{padding:0 10px 0 13px;font-size:14px}#view-search h1,#swap-top h1{font-size:21px}#view-search>.top,#swap-top{gap:8px}}
-#view-search>.top{align-items:center;min-height:48px}
+#view-search>.top{align-items:center;min-height:48px}#view-search .pool-open{margin-left:auto}
 /* Umschalter für das Spiel: gelb in der Wert-Kachel, als Überschrift bei Decks und Suchen */
 .switch{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0;background:none;text-align:left}.switch svg{flex:none;width:24px;height:24px;color:var(--accent);stroke-width:2.4}
 h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
@@ -178,7 +178,7 @@ dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:
 #card-form,#password-form,#versions[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .top h2{padding-top:8px}
 #card-head{display:grid;grid-template-columns:38% minmax(0,1fr);gap:16px}#card-image .face{border-radius:9px}
-#card-head>div:last-child{display:grid;gap:10px;align-content:start}
+#card-head>div:last-child{display:grid;gap:10px;align-content:start}#card-artist{font-size:15px;overflow-wrap:anywhere}#card-artist .plain{min-height:44px;margin-block:-12px;padding:0;font-size:inherit;text-align:left}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:15px}dt{color:var(--quiet)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}dd.big{font:700 20px/1.2 var(--display)}
 /* Eine Karte oder ein Set lädt noch: graue Flächen in der späteren Größe. */
 .pocket.waiting .face,.loading #variants .variant{animation:waiting 1.4s ease-in-out infinite alternate}@keyframes waiting{to{opacity:.55}}
