@@ -1,5 +1,5 @@
 // Scannen in der Sammlung: Kamera, Treffer, dann das normale Kartenfenster zum Hinzufügen.
-import { overframeKey } from './spiele.js?v=6';
+import { GAMES, LANGS, overframeKey } from './spiele.js?v=6';
 const $ = id => document.getElementById(id);
 const FAILED = 'Der Scanner konnte nicht geladen werden. Prüfe dein Internet und öffne ihn noch einmal.';
 const HINTS = { card: 'Karte in den Rahmen legen', page: 'Ganze Seite in den Rahmen nehmen', series: 'Karte für Karte fotografieren, geprüft wird am Ende' };
@@ -40,7 +40,7 @@ export function initScan(tools) {
   // Etwa 40 MB beim ersten Mal, deshalb erst laden, wenn jemand scannen will.
   function load(which = game()) {
     return (loading[which] ||= (async () => {
-      const { Scanner } = await import('../scanner.js?v=14'), s = new Scanner();
+      const { Scanner } = await import('../scanner.js?v=15'), s = new Scanner();
       await s.init(t => hint(`${t} …`), which); scanners[which] = s;
     })().catch(e => { delete loading[which]; throw e; })).then(() => { scanner = scanners[game()]; return scanners[which]; });
   }
@@ -53,7 +53,7 @@ export function initScan(tools) {
   }
 
   async function camera() {
-    const mine = run; capture ||= await import('../capture.js?v=12');
+    const mine = run; capture ||= await import('../capture.js?v=13');
     if (mine !== run) return;
     try { await capture.startCamera(video, () => mine === run, mode === 'page'); return ''; } catch (e) {
       if (mine !== run) return;
@@ -83,7 +83,7 @@ export function initScan(tools) {
   let ticking = 0;
   async function look(mine) {
     const own = ++ticking;
-    try { if (!watch) { const { Watch } = await import('../auto.js?v=5'); watch ||= new Watch(); } } catch (e) { return console.error(e); }   // dann eben nur von Hand
+    try { if (!watch) { const { Watch } = await import('../auto.js?v=6'); watch ||= new Watch(); } } catch (e) { return console.error(e); }   // dann eben nur von Hand
     while (own === ticking && mine === run) {
       // Nur solange die Kamera zu sehen ist und der Auslöser frei wäre. Danach beginnt das Beobachten von vorn.
       if (!auto || mode === 'page' || document.hidden || !capture || !video.videoWidth || $('scan-shot').disabled || document.querySelectorAll('dialog[open]').length > 1) { watch.reset(); dialog.classList.remove('seen'); }
@@ -106,7 +106,7 @@ export function initScan(tools) {
     if (!scanner) load().then(() => { if (mine === run) { hint(problem || ready()); controls(); } }).catch(() => { if (mine === run) hint(FAILED); });
   };
   // Die Prüfliste lädt erst, wenn sie gebraucht wird.
-  const list = async () => page ||= (await import('./seite.js?v=10')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
+  const list = async () => page ||= (await import('./seite.js?v=11')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
   async function seriesReady() { await (await list()).restore(); controls(); }
   // Aufnehmen und sofort weiter, erkannt wird nebenher.
   async function shootSeries(get) {
@@ -169,16 +169,30 @@ export function initScan(tools) {
   function showHits() {
     $('hits-game').hidden = !!choosing || !tools.playing();
     $('hits-slot').hidden = !choosing; $('hits-close').textContent = choosing ? 'Zurück' : 'Neu scannen';
-    $('hits-query').value = ''; $('hits-note').textContent = ''; $('hits-list').replaceChildren(...results.map(tile));
+    $('hits-query').value = ''; find = ''; listHits();
     if (!$('hits').open) $('hits').showModal();
     $('hits').scrollTop = 0;
   }
-  $('hits-query').oninput = () => {
-    const q = $('hits-query').value.trim(); const lang = language(), playing = game();
-    const list = q ? within(scanner, lang, () => scanner.search(q)).map(r => ({ ...r, pool: lang, lang, game: playing })) : results;
+  // Gesucht wird in allen Sprachen oder in einer. Ohne Suchtext stehen hier die Vorschläge, auch in der gewählten Sprache.
+  let find = '';
+  function listHits() {
+    // Karten einer Serie können aus einem anderen Spiel stammen als dem gerade eingestellten.
+    const playing = choosing && results[0]?.game || game(), known = scanners[playing], langs = GAMES[playing].langs, q = $('hits-query').value.trim();
+    for (const b of $('hits-langs').children) { b.hidden = !!b.dataset.find && !langs.includes(b.dataset.find); b.setAttribute('aria-pressed', String(b.dataset.find === find)); }
+    const as = lang => r => ({ ...r, pool: lang, lang, game: playing }), inLang = lang => within(known, lang, () => known.search(q)).map(as(lang));
+    let list = results;
+    if (q) {
+      // Abwechselnd, damit keine Sprache unter den Treffern einer anderen verschwindet. Die eingestellte kommt zuerst.
+      const all = (find ? [find] : [language(), ...langs.filter(l => l !== language())].filter(l => langs.includes(l))).map(inLang);
+      list = []; for (let i = 0; i < 30; i++) for (const part of all) if (part[i]) list.push(part[i]);
+    } else if (find) {
+      const seen = new Set(); list = [...results.filter(r => r.lang === find), ...results.slice(0, 4).flatMap(r => known.versions(r.card, find).map(as(find)))].filter(r => !seen.has(r.card.id + !!r.card.o) && seen.add(r.card.id + !!r.card.o));
+    }
     $('hits-list').replaceChildren(...list.map(tile));
-    $('hits-note').textContent = list.length ? '' : 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer.';
-  };
+    $('hits-note').textContent = list.length ? '' : q ? 'Nichts gefunden. Versuche nur den Namen oder nur die Nummer.' : find ? `Kein Vorschlag auf ${LANGS[find]}. Suche nach Name oder Nummer.` : '';
+  }
+  $('hits-query').oninput = listHits;
+  $('hits-langs').onclick = e => { const b = e.target.closest('[data-find]'); if (b) { find = b.dataset.find; listHits(); } };
   $('hits-query').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('hits-query').blur(); } };
   $('card-other').onclick = () => { $('card').close(); if (!$('hits').open) showHits(); };
 
