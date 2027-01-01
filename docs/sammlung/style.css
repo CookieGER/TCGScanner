@@ -43,7 +43,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 /* Eine Zeile über den Karten: was zu sehen ist, Lupe, Filter und Aktionen. Mit .finding wird sie zum Suchfeld. */
 #bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}#counted{flex:1 1 0;min-width:0}#counted{font-size:15px}
 #kinds{flex:1 0 auto;display:flex;gap:2px}#kinds.tight [aria-pressed=false] span{display:none}#kinds button{min-height:44px;padding:0 9px;border-radius:22px;background:none;color:var(--quiet);font-weight:600;font-size:15px;white-space:nowrap}#kinds button span{margin-left:5px;font-weight:500}#kinds [aria-pressed=true]{background:var(--raised);color:var(--ink)}
-#tools,#summary{display:flex;gap:6px}#kinds:not([hidden])~#tools{gap:4px}@media(max-width:389px){#kinds:not([hidden])~* .act{width:42px}#kinds button{font-size:14px}}@media(max-width:374px){#kinds{flex-basis:100%}#kinds:not([hidden])~#tools{margin-left:auto}}.act{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;background:var(--pocket)}.act svg{width:22px;height:22px}.act>span:not(.count){display:none}
+#tools,#summary{display:flex;gap:6px}#kinds:not([hidden])~#tools{gap:4px}@media(max-width:389px){#kinds:not([hidden])~* .act{width:42px}#kinds button{font-size:14px}}@media(max-width:429px){#kinds{flex-basis:100%}#kinds.tight [aria-pressed=false] span{display:inline}#kinds:not([hidden])~#tools{margin-left:auto}}@media(max-width:374px){#bar:has(#scope-share:not([hidden])) #counted{flex-basis:100%}#scope-share:not([hidden]){margin-left:0}#bar:has(#scope-share:not([hidden])) #tools{margin-left:auto}}.act{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;background:var(--pocket)}.act svg{width:22px;height:22px}.act>span:not(.count){display:none}
 #tools #filter,#find-close,.finding #find-open,.finding #summary,.finding #kinds,.finding #counted{display:none}.finding #tools{flex:1}.finding #tools #filter{display:block;flex:1;min-width:0}.finding #find-close{display:grid}
 #found{flex:1 0 100%;display:flex;align-items:center;gap:16px;min-height:44px}#found p{flex:1}.row-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
 #filter-open .count{top:-5px;right:-5px;min-width:22px;padding:1px 5px;border-radius:11px}
@@ -80,6 +80,22 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .pocket .price{font-variant-numeric:tabular-nums}
 .count{position:absolute;top:0;right:0;min-width:28px;padding:3px 7px;border-radius:0 7px 0 9px;background:var(--accent);color:var(--on-accent);font:700 14px/1.4 var(--display);text-align:center}
 .pocket .lang{position:absolute;top:0;left:0;padding:3px 7px;border-radius:7px 0 9px 0;background:var(--cover);font:700 12px/1.4 var(--display)}
+/* Sammlung nur mit Bildern, dicht an dicht */
+#binder.as-pics{gap:5px}#binder.as-pics .page{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:0;border-radius:0;background:none;--full:calc(var(--rows)*var(--row,98px) + (var(--rows) - 1)*5px)}#binder.as-pics section{gap:5px;margin-bottom:12px}#binder.as-pics .pic{padding:0;background:none;border-radius:5px}
+#binder.as-pics .face{border-radius:5px;font-size:9px}#binder.as-pics .count{min-width:20px;padding:1px 5px;border-radius:0 5px 0 7px;font-size:12px}
+@media(min-width:700px){#binder.as-pics,#binder.as-pics section.wide{grid-template-columns:minmax(0,1fr)}#binder.as-pics .page{grid-template-columns:repeat(10,minmax(0,1fr))}}
+/* Sammlung als Liste: eine Zeile je Karte, auf breitem Platz wie eine Tabelle */
+#layouts{display:none;position:fixed;inset:auto;margin:0;padding:6px;border:1px solid #33446c;border-radius:14px;background:var(--raised);color:var(--ink);box-shadow:0 8px 28px rgba(5,9,18,.55)}#layouts:popover-open{display:grid;gap:2px}
+#layouts button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 18px 0 12px;border-radius:10px;background:none;text-align:left}#layouts svg{width:22px;height:22px}#layouts [aria-pressed=true]{background:var(--pocket);color:var(--accent);font-weight:600}
+#binder.as-list{container:liste/inline-size;gap:6px}#binder.as-list,#binder.as-list section,#binder.as-list section.wide{grid-template-columns:minmax(0,1fr)}#binder.as-list section{gap:6px;margin-bottom:12px}
+#binder.as-list .page{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:0;border-radius:0;background:none;--full:calc(var(--rows)*var(--row,78px) + (var(--rows) - 1)*6px)}
+#binder.as-list .row{grid-template-columns:46px minmax(0,1fr) auto;align-content:center;gap:1px 12px;padding:7px 12px 7px 7px;border-radius:10px;font-size:14px}
+.row .face{grid-row:1/4;grid-column:1;font-size:8px}.row>span{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#binder.as-list .row .name{font-size:16px}
+.row .where,.row .kind{color:var(--quiet)}.row .where{grid-row:2}.row .kind{grid-row:3;display:flex;align-items:center;gap:6px}.row .kind span{overflow:hidden;text-overflow:ellipsis}.row .flag-of{flex:none;width:18px;height:13px;border-radius:2px;stroke:none}.row .flag-of path[stroke]{stroke-linecap:butt}
+.row .price,.row .amount{grid-column:3;text-align:right;font-variant-numeric:tabular-nums}.row .price{grid-row:1;font-size:16px;font-weight:600}.row :is(.friend,.target){grid-column:2/4}.row .amount{grid-row:2;color:var(--accent);font-weight:700}
+@container liste (min-width:640px){
+  #binder.as-list .row{grid-template-columns:46px minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.2fr) 44px 92px;align-items:center}.row .face{grid-row:1}.row:has(.friend,.target) .face{grid-row:1/4}.row .name{grid-column:2}.row .where{grid-row:1;grid-column:3}.row .kind{grid-row:1;grid-column:4}.row .amount{grid-row:1;grid-column:5}.row .price{grid-column:6}.row :is(.friend,.target){grid-column:2/5}
+}
 .segments{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--page)}
 .segments button{min-height:44px;padding:6px 4px;background:none;color:var(--quiet);font-weight:600;font-size:16px}.segments [aria-pressed=true]{background:var(--raised);color:var(--ink)}
 /* Reiter mit Linie unter dem aktiven */

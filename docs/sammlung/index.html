@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=54">
-<link rel="stylesheet" id="computer" href="computer.css?v=8" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
+<link rel="stylesheet" href="style.css?v=55">
+<link rel="stylesheet" id="computer" href="computer.css?v=9" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
 <main id="login" hidden>
@@ -66,8 +66,10 @@
       <div id="summary">
         <button id="wish-market" type="button" class="act" aria-label="Für Cardmarket" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6l2.2-8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span>Cardmarket</span></button>
         <button id="scope-share" type="button" class="act" aria-label="Liste teilen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5m0 0-4 4m4-4 4 4M5 12v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/></svg><span>Teilen</span></button>
+        <button id="layout" type="button" class="act" popovertarget="layouts" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Ansicht</span></button>
         <button id="pick" type="button" class="act" aria-label="Auswählen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.7 2.7 5-5.5"/></svg><span>Auswählen</span></button>
       </div>
+      <div id="layouts" popover role="group" aria-label="Ansicht"><button type="button" data-layout="grid"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Raster</button><button type="button" data-layout="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6H20M9.5 12H20M9.5 18H20M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>Liste</button><button type="button" data-layout="pics"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="8.6" cy="9.8" r="1.5"/><path d="m4 17 5-4.3 3.2 2.6 3.6-3.8 4.5 4.3"/></svg>Nur Bilder</button></div>
       <div id="found" hidden><p id="filtered" class="quiet" role="status"></p><button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button></div>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
@@ -734,6 +736,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=65"></script>
+<script type="module" src="app.js?v=66"></script>
 </body>
 </html>

@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.55', date: '2027-01-01', title: 'Neue Ansichten für die Sammlung', news: [
+    'Ein neues Symbol neben „Auswählen“ wechselt zwischen Raster, Liste und „Nur Bilder“.',
+    'Die Liste zeigt auch Set, Sprache, Zustand und Ausführung. „Nur Bilder“ zeigt möglichst viele Karten auf einmal.',
+    'Das gilt auch für Ordner, Wünsche und „Abzugeben“. Die App merkt sich deine Wahl auf diesem Gerät.'] },
   { version: '1.54', date: '2027-01-01', title: 'Mehrere Karten löschen', news: [
     'Nach „Auswählen“ in der Sammlung löschst du mehrere Karten auf einmal. Die App nennt vorher die Anzahl, und danach kannst du es kurz rückgängig machen.',
     'In einem Ordner oder auf der Tauschliste kannst du stattdessen nur dort herausnehmen.',
