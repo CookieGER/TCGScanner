@@ -251,7 +251,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   if (matched) {
     const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.pictureLang(row);
     const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n);
-    if (fit != null && first.lang === 'ja' && from !== 'ja') { if (fit > 0.55) { const there = ['de', 'en'].map(l => rankIn(l, [])).find(r => r[0].match >= MATCH); if (there) results = there; } }
+    if (fit != null && first.lang === 'ja' && from !== 'ja' && !first.number) { if (fit > 0.55) { const there = ['de', 'en'].map(l => rankIn(l, [])).find(r => r[0].match >= MATCH); if (there) results = there; } }
     else if (fit != null && fit < 0.47 && from === (first.lang === 'ja' ? 'ja' : 'de')) {
       scanner.setLang(first.lang); const other = first.lang === 'ja' ? 'ja' : scanner.printedLang(first.card, read);
       if (other === 'en') print = 'en';
@@ -266,7 +266,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
         const [de, en] = await Promise.all(['de', 'en'].map(l => picture(row, l))), lead = both && de && en ? wordingFit(card, de, en) : 0;
         if (Math.abs(lead) > (doubt ? 0.15 : 0.05)) print = lead > 0 ? 'de' : 'en'; else if (!doubt && both && !en && from === 'de' && fit > 0.7 && !same) print = 'de';
         // Japanische Karten mit demselben Motiv haben meist ein eigenes Vergleichsbild.
-        const ja = unread ? rankIn('ja', [])[0] : null, line = ja?.match > now.match - 0.05 ? ja.card.v.find(v => scanner.image(v).startsWith('ja/')) : null, here = print === 'en' ? en || de : print === 'de' ? de || en : now.lang === 'en' ? en || de : de || en;
+        const ja = unread ? rankIn('ja', [])[0] : null, line = ja?.match > now.match - 0.05 ? ja.card.v.find(v => scanner.pictureLang(v) === 'ja') : null, here = print === 'en' ? en || de : print === 'de' ? de || en : now.lang === 'en' ? en || de : de || en;
         let clear = !(ja?.match > now.match - 0.05);
         if (line != null && here) { const there = await picture(line, 'ja'); clear = !!there; if (there && wordingFit(card, there, here) > 0.05) { results = rankIn('ja', []); print = null; doubt = false; } }
         // War der Namenszug fremd, klärt das der Text, sofern keine japanische Karte ohne eigenes Bild infrage kommt.

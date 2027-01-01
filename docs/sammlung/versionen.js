@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.44', date: '2027-01-01', title: 'Beim Prüfen in allen Sprachen suchen', news: [
+    'Bei „Welche Karte ist es?“ sucht die App jetzt in allen Sprachen. Darüber lässt sich auch eine einzelne wählen, dann stehen die Vorschläge in dieser Sprache da.',
+    'Das gilt für einzelne Karten, die Serie und Binderseiten.',
+    'Japanische Karten erkennt der Scanner zuverlässiger von selbst.'] },
   { version: '1.43.1', date: '2027-01-01', title: 'Volle Breite auf dem iPad', news: [
     'Wert, Reiter, Suche und Filter nutzen auf dem iPad jetzt die ganze Breite, genau wie die Karten darunter.',
     'Umschalter und Suchfeld teilen sich dort eine Zeile, und versiegelte Produkte stehen nebeneinander.'] },

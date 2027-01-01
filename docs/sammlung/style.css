@@ -199,7 +199,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0 0 6px;font-siz
 details{display:block}summary{min-height:44px;display:flex;align-items:center;color:var(--accent);cursor:pointer}summary::-webkit-details-marker{display:none}
 details .pair{margin-bottom:12px}
 #hits .sub{white-space:normal}
-#hits[open]{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;height:92dvh}#hits-note:empty{display:none}
+#hits[open]{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;height:92dvh}#hits-note:empty{display:none}#hits-langs button{font-size:15px}
 
 #scan{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;background:#000;overflow:hidden}
 #scan-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}

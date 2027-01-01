@@ -2,7 +2,7 @@
 // und es ist nicht die, die gerade eben schon aufgenommen wurde.
 import { findCard, warp } from './rectify.js?v=5';
 import { align, grey, prepare, prepareCard } from './align.js?v=2';
-import { MARGIN } from './capture.js?v=12';
+import { MARGIN } from './capture.js?v=13';
 
 const HOLD = 600, LOOKS = 4;             // so lange (ms) und so oft muss alles ruhig sein, das reicht auch zum Scharfstellen
 const STILL = 0.88;                      // Übereinstimmung mit dem vorigen Bild, darunter bewegt sich etwas

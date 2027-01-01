@@ -389,6 +389,15 @@ export class Scanner {
     return p.cards.find(c => c.id === card.id && c.o === card.o) || p.rest.find(c => c.id === card.id) || null;
   }
 
+  // Dieselbe Karte in einer anderen Sprache, soweit es sich sagen lässt: erst gleiche Karte, dann gleiches Motiv, dann gleicher Name.
+  // Japanische Karten haben eigene Nummern, deshalb gibt es dort meist mehrere Möglichkeiten.
+  versions(card, lang, top = 9) {
+    const p = this.pools[lang] ||= this.pool(lang), key = t => t && nameKey(t.replace(/-(?=(ex|gx|v|vmax|vstar)$)/i, ' ')), names = c => [c.n, ...c.t].map(key).filter(Boolean);
+    const rows = new Set(card.v || []), known = new Set(names(card)), out = [];
+    for (const c of [...p.cards, ...p.rest]) { const near = c.id === card.id ? 0 : c.v?.some(row => rows.has(row)) ? 1 : names(c).some(n => known.has(n)) ? 2 : 3; if (near < 3) out.push([near, c]); }
+    return out.sort((a, b) => a[0] - b[0] || !!b[1].im - !!a[1].im).slice(0, top).map(([, c]) => ({ card: c, set: p.sets[c.s] }));
+  }
+
   // Liefert Treffer, sicherster zuerst. sure = Nummer und zusätzlich Bild oder Name nennen dieselbe Karte.
   rank(scores, names, numbers, top = this.game.top || 8) {
     let first = 0; for (let i = 1; i < scores.length; i++) if (scores[i] > scores[first]) first = i;
