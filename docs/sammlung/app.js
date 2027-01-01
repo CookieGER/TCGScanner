@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=20';
+import { initScan } from './scan.js?v=21';
 import { initTrend } from './verlauf.js?v=10';
 import { initOrder } from './ordnung.js?v=20';
 import { initBackup } from './sicherung.js?v=13';
@@ -12,7 +12,7 @@ import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=3';
 import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=48';
+import { initVersions } from './versionen.js?v=49';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
