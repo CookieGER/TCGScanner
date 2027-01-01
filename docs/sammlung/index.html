@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=49">
-<link rel="stylesheet" id="computer" href="computer.css?v=6" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
+<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" id="computer" href="computer.css?v=7" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
 <main id="login" hidden>
@@ -583,7 +583,8 @@
 <dialog id="friend" aria-labelledby="friend-title">
   <div class="stack">
     <header class="top"><h2 id="friend-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
-    <div id="friend-parts" class="segments" role="group" aria-label="Ansicht"><button type="button" data-part="trade">Tauschen</button><button type="button" data-part="cards">Alle Karten</button></div>
+    <div id="friend-parts" class="segments" role="group" aria-label="Ansicht"><button type="button" data-part="trade">Tauschen</button><button type="button" data-part="cards">Alle Karten <span id="friend-new" class="new" hidden></span></button></div>
+    <div id="friend-fresh"></div>
     <div id="friend-tools"><input id="friend-query" type="search" placeholder="Name, Set, Nummer" aria-label="In dieser Sammlung suchen" autocomplete="off" enterkeyhint="search"><button id="friend-lacking" type="button" class="chip">Fehlen mir</button></div>
     <p class="error" id="friend-error" role="alert"></p>
     <p id="friend-note" class="quiet" role="status"></p>
@@ -709,6 +710,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=59"></script>
+<script type="module" src="app.js?v=60"></script>
 </body>
 </html>

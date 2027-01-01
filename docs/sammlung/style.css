@@ -284,6 +284,16 @@ details .pair{margin-bottom:12px}
 #card-friends{display:grid;gap:4px;font-size:15px}#card-friends:empty,#friend-note:empty{display:none}
 #friend-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 #friend[open]{min-height:min(92dvh,640px)}#friend-list{gap:18px}#friend-list section{gap:6px}
+/* Neue Karten von Freunden und Herzen. Der Streifen läuft bis an den Rand des Fensters. */
+.new{flex:none;padding:2px 9px;border-radius:12px;background:var(--accent);color:var(--on-accent);font:700 14px/1.4 var(--display);white-space:nowrap}
+#friend-fresh,#friend-fresh section,.liked{min-width:0}#friend-fresh:empty{display:none}#friend-fresh .row-head{min-height:0}
+.strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px calc(var(--edge)*-1) 0;padding:0 var(--edge);scroll-padding-left:var(--edge);scroll-snap-type:x proximity}.strip::-webkit-scrollbar{display:none}
+.strip>.pocket{flex:0 0 118px;scroll-snap-align:start}.strip>div.pocket{padding-bottom:0}.look{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-height:0;padding:0;border-radius:5px;background:none;text-align:left}
+.foot{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-top:-4px}
+.heart{display:flex;justify-content:center;align-items:center;gap:8px;min-width:44px;min-height:44px;padding:0;background:none;color:var(--quiet)}.heart svg,.likes svg{flex:none;width:24px;height:24px}.foot .heart{margin-right:-5px;border-radius:22px}
+.heart[aria-pressed=true]{color:var(--ink)}.heart[aria-pressed=true] svg,.likes svg{fill:currentColor;color:#ff8296}
+#card-friends .heart{justify-self:start;padding:0 16px 0 12px;border-radius:22px;background:var(--pocket);font-size:16px;font-weight:600}
+.likes{display:flex;align-items:center;gap:7px}.strip .likes{min-height:26px}.strip .likes svg{width:17px;height:17px}.strip .likes span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #friend-list .page{content-visibility:auto;contain-intrinsic-height:auto 230px}
 
 /* Statistik */

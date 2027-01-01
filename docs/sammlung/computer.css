@@ -26,6 +26,7 @@ input,select,button{min-height:42px}
 #bar{display:contents}#tools{grid-column:2;grid-row:1;display:flex}#tools #filter{display:block}#find-open,#find-close{display:none!important}#tools .act{width:52px;height:48px}
 #kinds,#counted{grid-column:1}#summary{grid-column:2;justify-self:end;gap:16px}#found{grid-column:1/-1}
 #summary .act{display:flex;align-items:center;gap:8px;width:auto;padding:0 14px;font-size:15px}#summary .act span{display:inline}
+.strip{scrollbar-width:thin;scrollbar-color:#4a5f92 transparent;padding-bottom:8px}.liked{grid-column:1/-1}
 #friends-view{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}#friends-view>.plain,#friends-view>.primary,#friends-view>p{grid-column:1/-1;justify-self:start}#decks-head,#friends-head{justify-content:flex-start;gap:20px}
 
 /* Karten füllen die Breite, statt in Neunerseiten zu stehen */

@@ -213,6 +213,7 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 - Man fragt über die E-Mail-Adresse des Kontos an. Jede Seite entscheidet selbst, ob sie die eigene Sammlung freigibt, und kann das jederzeit zurücknehmen.
 - Die Zugriffsregeln der Sammlung bleiben „nur eigene Einträge“. Freunde lesen nur über die Funktionen `friend_items` und `friend_wishes`. Kaufpreis, Kaufdatum, Notiz, Ordner und Wunschpreis liefern sie nicht. Wer Sammlungsdaten um Persönliches erweitert, muss dort nichts tun, solange es privat bleiben soll.
+- Neue Karten liefert `friend_news` (je Freund höchstens zwölf aus 30 Tagen), Herzen laufen über `friend_heart` und `friend_hearts`. Ein Herz hängt am Eintrag in der Sammlung: Wird er gelöscht oder die Sammlung durch eine Sicherung ersetzt, ist es weg. Herzen lösen keine Mitteilung aus.
 - Das Profilbild liefert `friend_list` nur bei einer beidseitig bestätigten Freundschaft, nicht bei offenen Anfragen.
 - Wer sehen darf, entscheidet allein `friends_sharing_with_me`.
 - Der Abgleich vergleicht Wunschlisten mit dem Bestand der anderen Seite und zeigt zusätzlich Tauschkarten, die drüben fehlen. Sprache und gewünschte Ausführung müssen passen.
