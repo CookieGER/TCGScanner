@@ -419,6 +419,8 @@ details .pair{margin-bottom:12px}
 /* Bis die Karten da sind, liegen leere Hüllen an ihrem Platz. Erst wenn es dauert, beginnen sie zu atmen. */
 .waiting .leaf:not(.inside) .sleeve{animation:waiting 1.1s .5s ease-in-out infinite alternate}.sleeve img{transition:opacity .2s}.sleeve .coming{opacity:0}
 @media(prefers-reduced-motion:reduce){.waiting .leaf .sleeve{animation:none!important}.sleeve img{transition:none}}
+.sleeve .count{top:3px;right:3px;min-width:20px;padding:1px 5px;border-radius:0 4px 0 7px;font-size:12px}.sleeve .foreign{position:absolute;top:3px;left:3px;padding:3px 4px;border-radius:4px 0 6px 0;background:rgba(11,19,35,.86);line-height:0}.foreign .flag-of{width:16px;height:11.5px;border-radius:2px}
+#binder-langs-row[hidden]{display:none}
 /* Glanz der Folie */
 .sleeve::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.13) 0,rgba(255,255,255,.03) 28%,transparent 42%)}
 .gap .face{opacity:.36;filter:grayscale(1)}

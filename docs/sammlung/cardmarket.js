@@ -59,11 +59,11 @@ export const pickCards = (cards, rarities, max) => cards.filter(c => (!rarities.
 // app: db, wishes(), check, message, money, cents, cards(zahl), toast, el, refresh
 export function initWants(app) {
   const { check, money, cards } = app;
-  // choices: [{ label, cards }] mit Karten { card_id, lang, variant_key oder null, price, rarity, finish }. wishable: Es sind Lücken, keine Wünsche.
+  // choices: [{ label, cards }] mit Karten { card_id, lang, langs (die auch zählen), variant_key oder null, price, rarity, finish }. wishable: Es sind Lücken, keine Wünsche.
   let choices = [], at = 0, wishable = false, exact = true, found = null, run = 0;
   const rarities = new Set(); let max = null;   // Auswahl nach Seltenheit und Preis je Karte
   const base = () => choices[at].cards, chosen = () => pickCards(base(), rarities, max), game = () => gameId(base()[0]?.card_id || '');
-  const same = (w, c) => w.card_id === c.card_id && w.lang === c.lang, covers = (w, c) => same(w, c) && (!w.variant_key || w.variant_key === c.variant_key);
+  const same = (w, c) => w.card_id === c.card_id && (c.langs || [c.lang]).includes(w.lang), covers = (w, c) => same(w, c) && (!w.variant_key || w.variant_key === c.variant_key);
   // Nur Wünsche ohne eigene Angaben lassen sich gesammelt wieder streichen.
   const bare = () => app.wishes().filter(w => w.max_price == null && !w.note && chosen().some(c => same(w, c) && (w.variant_key || null) === c.variant_key));
 
