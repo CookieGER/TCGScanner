@@ -1,19 +1,20 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=17';
 import { initTrend } from './verlauf.js?v=9';
-import { initOrder } from './ordnung.js?v=19';
+import { initOrder } from './ordnung.js?v=20';
 import { initBackup } from './sicherung.js?v=13';
-import { initFriends } from './freunde.js?v=14';
+import { initFriends } from './freunde.js?v=15';
 import { initDeal } from './tausch.js?v=7';
 import { initStats } from './statistik.js?v=3';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=4';
-import { initZoom } from './gross.js?v=1';
+import { initZoom } from './gross.js?v=2';
+import { foilOf } from './neigen.js?v=1';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=41';
+import { initVersions } from './versionen.js?v=42';
 import { initCalendar } from './kalender.js?v=7';
-import { initDecks } from './decks.js?v=10';
+import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
 import { stampName } from './stempel.js?v=1';
@@ -21,7 +22,7 @@ import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=7';
 import { initSetBinders } from './setbinder.js?v=16';
 import { initSealed } from './versiegelt.js?v=4';
-import { initComputer } from './computer.js?v=1';
+import { initComputer } from './computer.js?v=2';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -116,9 +117,9 @@ const switched = () => { if ($('scan').open) { stale = true; scan.switchGame(); 
 for (const b of document.querySelectorAll('.langs [data-lang]')) b.onclick = () => { if (b.dataset.lang !== lang) { setLang(b.dataset.lang); switched(); } };
 for (const b of document.querySelectorAll('.games [data-game]')) b.onclick = () => { if (b.dataset.game !== game) { setGame(b.dataset.game); switched(); } };
 
-// --- Meine Spiele und die Auswahl in Sammlung und Decks -----------------------
+// --- Meine Spiele und die Auswahl in Sammlung und Tauschen -----------------------
 
-// view: das in Sammlung und Decks gewählte Spiel, leer für alle. Suche und Scanner brauchen immer genau eines, das ist game.
+// view: das in Sammlung und Tauschen gewählte Spiel, leer für alle. Suche und Scanner brauchen immer genau eines, das ist game.
 let view = remembered('sammlung-spiel', GAMES, '');
 function keepView(next) { view = next; try { localStorage.setItem('sammlung-spiel', view); } catch { /* privater Modus */ } }
 const gameOfItem = i => i.product_id ? i.game_id : gameId(i.card_id);
@@ -142,7 +143,7 @@ function drawHeads() {
   const some = many(), name = view ? GAMES[view].name : 'Alle Spiele';
   $('view-game').hidden = !some; $('view-game').firstElementChild.textContent = name; $('view-game').setAttribute('aria-label', `${name}, Spiel wechseln`);
   $('value-title').textContent = view ? `Wert: ${name}` : 'Wert der Sammlung';
-  heading($('decks-title'), 'Decks', some && name, 'view');
+  heading($('swap-title'), 'Tauschen', some && order.scope !== 'friends' && name, 'view');   // Freunde zeigen alle Spiele
   heading($('search-title'), openSet ? setName({ ...openSet, set_name: openSet.name }) : 'Suchen', !openSet && some && GAMES[game].name, 'search');
   const all = playable(), mine = myGames(); $('games-open').hidden = all.length < 2; $('games-now').textContent = mine.length === all.length ? 'Alle' : mine.map(g => GAMES[g].name).join(', ');
 }
@@ -151,7 +152,7 @@ function choice(name, sub, num, pressed, onclick) {
   const b = el('button', '', el('b', '', name), ...(sub ? [el('span', 'sub', sub)] : []), ...(num ? [el('span', 'num', num)] : [])); b.type = 'button';
   b.insertAdjacentHTML('beforeend', CHECK); b.setAttribute('aria-pressed', String(pressed)); b.onclick = onclick; return b;
 }
-// which: view (Sammlung und Decks), search oder scan. Im Scanner stehen alle Spiele zur Wahl, auch neue.
+// which: view (Sammlung und Tauschen), search oder scan. Im Scanner stehen alle Spiele zur Wahl, auch neue.
 function chooseGame(which) {
   const list = which === 'scan' ? playable() : myGames(), all = [...items, ...sealed.items()];
   const line = g => {
@@ -205,7 +206,7 @@ $('my-games-save').onclick = () => { $('my-games').close(); profile.saveGames(pl
 const asking = () => fresh && profile.loaded && !profile.games && !usedGames().size && playable().length > 1;
 let started = new Set();
 function drawStart() {
-  const ask = asking(); $('start').hidden = !ask; $('value-tile').hidden = ask;
+  const ask = order.area === 'collection' && asking(); $('start').hidden = !ask; $('value-tile').hidden = ask; if (ask) $('scopes').hidden = true;
   if (ask && !$('start-games').firstChild) tickGames($('start-games'), started, () => { $('start-go').disabled = !started.size; });
   return ask;
 }
@@ -240,7 +241,7 @@ async function enter(next) {
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
   $('results').replaceChildren(); $('binder').replaceChildren(); $('sets').replaceChildren();
-  $('worth').textContent = '–'; $('value-open').disabled = true; $('empty').hidden = $('scopes').hidden = $('tools').hidden = $('summary').hidden = $('folder-head').hidden = $('offline').hidden = true; trend.load([]);
+  $('worth').textContent = '–'; $('value-open').disabled = true; $('empty').hidden = $('scopes').hidden = $('swap-scopes').hidden = $('bar').hidden = $('folder-head').hidden = $('offline').hidden = true; trend.load([]);
   if (!user) return;
   $('password').value = ''; tab('collection');
   settled = refresh();
@@ -373,9 +374,9 @@ function drawCollection() {
   $('worth').textContent = $('value-now').textContent = eur.format(sum(all, i => (i.price || 0) * i.quantity) / 100);
   $('worth').classList.toggle('long', $('worth').textContent.length > 10); $('value-open').disabled = !all.length;
   $('value-note').textContent = `${[count || !all.length ? cards(count) : '', stock.count() ? `${stock.count().toLocaleString('de-DE')} ${stock.count() === 1 ? 'versiegeltes Produkt' : 'versiegelte Produkte'}` : ''].filter(Boolean).join(' und ')}${unpriced ? `, ${unpriced} davon ohne Preis` : ''}${day ? `. Preise von Cardmarket vom ${new Date(day + 'T12:00').toLocaleDateString('de-DE')}` : ''}`;
-  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); sealed.draw(order.scope === 'sealed'); $('trade-menu').hidden = order.scope !== 'trade' || order.picking;
+  order.drawScopes(); friends.draw(order.scope); decks.draw(); setBinders.draw(); sealed.draw(order.scope === 'sealed'); drawHeads();
   const source = order.source(), wishing = order.wishing;
-  const ask = drawStart(); $('empty').hidden = ask || !!count || order.scope !== 'all'; $('empty').firstElementChild.textContent = view ? `Noch keine Karten von ${GAMES[view].name}` : 'Noch keine Karten'; $('tools').hidden = !source.length; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
+  const ask = drawStart(); $('empty').hidden = ask || !!count || order.scope !== 'all'; $('empty').firstElementChild.textContent = view ? `Noch keine Karten von ${GAMES[view].name}` : 'Noch keine Karten'; $('wish-market').hidden = !wishing || !source.length || !setBinders.ready; $('show-filter').hidden = wishing;
 
   fillFilter('set-filter', 'Alle Sets', new Map(source.map(i => [i.set_id, setName(i)])));
   fillFilter('rarity-filter', 'Jede Seltenheit', new Map(source.filter(i => i.rarity).map(i => [i.rarity, i.rarity])));
@@ -392,9 +393,13 @@ function drawCollection() {
   $('filter-clear').hidden = !active || order.picking; $('filters-done').textContent = n ? `${cards(n)} zeigen` : 'Keine Karte passt dazu';
   for (const b of $('sort').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.sort === sortBy));
   for (const b of $('show-filter').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.show === showOnly));
-  $('summary').hidden = !source.length;
-  $('filtered').textContent = !shown.length ? 'Keine Karte passt dazu.' : order.scope === 'all' && !active && !wanted.length ? cards(n)
-    : `${cards(n)}, ${eur.format(sum(shown, i => (i.price || 0) * order.units(i)) / 100)}`;
+  // Karten und Versiegeltes teilen sich den Reiter. Ohne versiegelte Produkte steht dort nur die Zahl der Karten.
+  const kinds = !ask && (order.scope === 'sealed' || order.scope === 'all' && stock.count() > 0), worth = list => `${cards(sum(list, order.units))}, ${eur.format(sum(list, i => (i.price || 0) * order.units(i)) / 100)}`;
+  $('kinds').hidden = !kinds; $('kinds').firstElementChild.lastElementChild.textContent = count.toLocaleString('de-DE'); $('kinds').lastElementChild.lastElementChild.textContent = stock.count().toLocaleString('de-DE');
+  $('kinds').classList.toggle('tight', `${count}${stock.count()}`.length > 4);   // Lange Zahlen: nur die der gewählten Seite
+  $('counted').hidden = kinds; $('counted').textContent = order.scope === 'all' ? cards(count) : worth(source);
+  $('bar').hidden = !kinds && !source.length; $('tools').hidden = $('summary').hidden = !source.length;
+  $('found').hidden = !source.length || !active && !wanted.length; $('filtered').textContent = shown.length ? worth(shown) : 'Keine Karte passt dazu.';
 
   const groups = [];
   for (const i of shown) {
@@ -468,7 +473,11 @@ $('filter-clear').onclick = clearFilters;
 $('filters-reset').onclick = () => { sortBy = 'new'; try { localStorage.removeItem('sortierung'); } catch { /* privater Modus */ } clearFilters(); };
 $('filter-open').onclick = () => $('filters').showModal();
 // Beim Wechsel der Ansicht gelten Suche und Filter der alten nicht weiter.
-function rescope() { $('filter').value = ''; clearFilters(); scrollTo(0, 0); }
+function rescope() { $('filter').value = ''; find(false); if (AREAS.includes(here)) show(order.area); clearFilters(); scrollTo(0, 0); }
+// Auf dem Handy öffnet die Lupe das Suchfeld, am Computer steht es immer da.
+function find(on) { $('bar').classList.toggle('finding', on); }
+$('find-open').onclick = () => { find(true); $('filter').focus(); };
+$('find-close').onclick = () => { find(false); if ($('filter').value) { $('filter').value = ''; drawCollection(); } $('find-open').focus(); };
 
 function face(c, size = 'low') {
   const f = el('div', 'face'), fallback = () => f.replaceChildren(el('span', '', c.name), ...(translation(c) ? [el('span', '', translation(c))] : []));
@@ -522,19 +531,24 @@ function ownedCount(id, l) {
   return counts.get(`${id} ${l}`) || 0;
 }
 
-const scrolled = {}, VIEWS = ['collection', 'decks', 'search', 'profile'];
+// „Sammlung“ und „Tauschen“ teilen sich #view-collection, was darin zu sehen ist, entscheidet order.scope.
+const scrolled = {}, VIEWS = ['collection', 'search', 'profile'], AREAS = ['collection', 'swap'];
+let here = 'collection';
+function show(name) {
+  here = name;
+  for (const v of VIEWS) $('view-' + v).hidden = v !== (name === 'swap' ? 'collection' : name);
+  for (const b of $('tabs').children) if (b.dataset.tab) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+}
 function tab(name) {
-  const before = VIEWS.find(v => !$('view-' + v).hidden); scrolled[before] = scrollY;
-  if (name !== 'collection') order.leave();
-  for (const v of VIEWS) $('view-' + v).hidden = v !== name;
-  if (name === 'decks') decks.draw(); if (name === 'profile') share.peek();
-  for (const b of $('tabs').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  scrollTo(0, name === before ? 0 : scrolled[name] || 0); if (name === 'collection') fillNear();
+  const before = here, area = AREAS.includes(name); scrolled[before] = scrollY;
+  if (!area) order.leave(); else if (order.area !== name) order.enter(name);
+  show(name); if (name === 'profile') share.peek();
+  scrollTo(0, name === before ? 0 : scrolled[name] || 0); if (area) fillNear();
 }
 $('tabs').onclick = e => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (!t) return;
   // Zurück im Tab geht es dort weiter, wo man war. Ein zweiter Tipp führt an den Anfang.
-  if ($('view-' + t).hidden) { if (t === 'search' && !$('sets').firstChild && !found.length && !$('query').value) resetSearch(); }
-  else if (t === 'search') resetSearch(); else if (t === 'collection' && order.scope !== 'all' && !order.picking) order.home();
+  if (here !== t) { if (t === 'search' && !$('sets').firstChild && !found.length && !$('query').value) resetSearch(); }
+  else if (t === 'search') resetSearch(); else if (AREAS.includes(t) && !order.first && !order.picking) order.home();
   tab(t);
 };
 $('empty-add').onclick = () => { resetSearch(); tab('search'); $('query').focus(); };
@@ -774,7 +788,7 @@ async function addMany(list, folder, condition) {
 const details = new Map();
 async function loadDetails(c) {
   const data = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id),
-    db.from('card_texts').select('lang,name,rarity,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
+    db.from('card_texts').select('lang,name,rarity,category,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
   details.set(c.card_id, { time: Date.now(), data }); return data;
 }
 
@@ -820,7 +834,7 @@ async function openCard(c, existing = null, wish = null) {
   } catch (e) { if (card === c) { $('card-error').textContent = message(e); $('variants').lastElementChild.replaceChildren(); $('card-prices').replaceChildren(); } }
   if (card === c) $('card').classList.remove('loading');
 }
-initZoom($('card-image'), () => $('card-name').textContent);
+initZoom($('card-image'), () => $('card-name').textContent, () => foilOf(card, chosenVariant()?.finish, prints.find(t => t.lang === card.lang)?.category));
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(bigFace(c)); }
@@ -956,7 +970,7 @@ const profile = initProfile({
 });
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user?.id, profile, el, check, message, money, cards, toast, pocket, openCard, variantName, numberOf, title, setName, langs: LANGS, alarmHint: () => alarm.friendHint(), words, search: matches,
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user?.id, profile, el, check, message, money, cards, toast, pocket, face, openCard, variantName, numberOf, title, setName, langs: LANGS, showTab: () => { tab('swap'); order.go('friends'); }, alarmHint: () => alarm.friendHint(), words, search: matches,
   openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
 });
 const deal = initDeal({
@@ -997,7 +1011,7 @@ const calendar = initCalendar({
 initCounter({ el, game: () => game, playable });
 setGame(game);
 initSheets();
-initComputer({ toast });
+initComputer({ toast, tab });
 initDevice(() => { updateReady = true; $('update').hidden = false; });
 $('update').lastElementChild.onclick = () => location.reload();
 initVersions({ el, toast });

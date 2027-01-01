@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=42">
-<link rel="stylesheet" id="computer" href="computer.css?v=4" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
+<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" id="computer" href="computer.css?v=5" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
 <main id="login" hidden>
@@ -29,7 +29,7 @@
 
 <div id="app" hidden>
   <main id="view-collection">
-    <header class="top">
+    <header id="collection-top" class="top">
       <div id="value-tile">
       <button id="value-open" type="button" aria-haspopup="dialog" disabled>
         <span id="value-label" class="quiet">Wert der Sammlung</span>
@@ -40,31 +40,43 @@
       </button>
       <button id="view-game" type="button" class="switch" data-which="view" aria-haspopup="dialog" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
       </div>
-      </header>
+    </header>
+    <header id="swap-top" class="top" hidden><h1 id="swap-title">Tauschen</h1><button id="deal-open" type="button" class="pill" aria-haspopup="dialog" aria-label="Tauschrechner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M7 20h10M4.5 7h15M4.5 7 2 13.5h5zM19.5 7 17 13.5h5z"/></svg>Rechner</button></header>
     <div id="update" class="notice" role="status" hidden><p>Eine neue Version der App ist da.</p><button type="button">Jetzt laden</button></div>
     <div id="offline" class="notice" role="alert" hidden><p></p><button type="button">Noch einmal versuchen</button></div>
     <button id="friend-ask" type="button" aria-haspopup="dialog" hidden></button>
-    <div id="scopes" class="lines" role="group" aria-label="Ansicht" hidden>
-      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="sealed">Versiegelt</button><button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Tausch</button>
+    <div id="scopes" class="lines" role="group" aria-label="Ansicht der Sammlung" hidden>
+      <button type="button" data-scope="all">Karten</button><button type="button" data-scope="folders">Ordner</button><button type="button" data-scope="decks">Decks</button>
+    </div>
+    <div id="swap-scopes" class="lines" role="group" aria-label="Ansicht beim Tauschen" hidden>
+      <button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Abzugeben</button><button type="button" data-scope="friends">Freunde</button>
     </div>
     <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p></div>
-    <div id="tools">
-      <input id="filter" type="search" placeholder="Name, Set, Nummer" aria-label="In der Sammlung suchen" autocomplete="off" enterkeyhint="search">
-      <button id="filter-open" type="button" aria-haspopup="dialog" aria-label="Sortieren und filtern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10m6 0h2M3 17h2m6 0h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="filter-count" class="count" hidden></span></button>
-    </div>
-    <div id="summary" hidden>
-      <p id="filtered" class="quiet" role="status"></p>
-      <button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button>
-      <button id="wish-market" type="button" class="plain" aria-haspopup="dialog" hidden>Cardmarket</button>
-      <button id="scope-share" type="button" class="plain" hidden>Teilen</button>
-      <button id="pick" type="button" class="plain" hidden>Auswählen</button>
+    <div id="bar" hidden>
+      <div id="kinds" role="group" aria-label="Karten oder versiegelte Produkte" hidden><button type="button" data-scope="all">Karten<span></span></button><button type="button" data-scope="sealed">Versiegelt<span></span></button></div>
+      <p id="counted" class="quiet"></p>
+      <div id="tools">
+        <input id="filter" type="search" placeholder="Name, Set, Nummer" aria-label="In dieser Ansicht suchen" autocomplete="off" enterkeyhint="search">
+        <button id="find-open" type="button" class="act" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+        <button id="filter-open" type="button" class="act" aria-haspopup="dialog" aria-label="Sortieren und filtern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10m6 0h2M3 17h2m6 0h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="filter-count" class="count" hidden></span></button>
+        <button id="find-close" type="button" class="act" aria-label="Suche schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="summary">
+        <button id="wish-market" type="button" class="act" aria-label="Für Cardmarket" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6l2.2-8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span>Cardmarket</span></button>
+        <button id="scope-share" type="button" class="act" aria-label="Liste teilen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5m0 0-4 4m4-4 4 4M5 12v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/></svg><span>Teilen</span></button>
+        <button id="pick" type="button" class="act" aria-label="Auswählen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.7 2.7 5-5.5"/></svg><span>Auswählen</span></button>
+      </div>
+      <div id="found" hidden><p id="filtered" class="quiet" role="status"></p><button id="filter-clear" type="button" class="plain" aria-label="Filter löschen" hidden>✕ Filter</button></div>
     </div>
     <p id="scope-empty" class="quiet" hidden></p>
-    <div id="trade-menu" class="menu" hidden><button id="deal-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M7 20h10M4.500 7h15M4.500 7 2 13.500h5zM19.500 7 17 13.500h5z"/></svg><span class="name">Tauschrechner</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    <div id="friends-head" class="row-head" hidden><p id="friends-count" class="quiet"></p><button id="friends-open" type="button" class="plain" aria-haspopup="dialog">Verwalten</button></div>
+    <div id="friends-view" hidden></div>
     <div id="binders-head" class="part-head" hidden><h2>Set-Binder</h2><button type="button" class="plain" aria-label="Neuer Set-Binder">+ Neu</button></div>
     <div id="binders" hidden></div>
     <div id="folders-head" class="part-head" hidden><h2>Ordner</h2><button type="button" class="plain" aria-label="Neuer Ordner">+ Neu</button></div>
     <div id="folders" hidden></div>
+    <div id="decks-head" class="row-head" hidden><p id="decks-count" class="quiet"></p><button id="match-open" type="button" class="pill" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 12h14M12 5.5v3.4M10.3 7.2h3.4M10.3 16.8h3.4"/></svg>Punkte zählen</button></div>
+    <div id="decks" hidden></div>
     <div id="sealed-own" class="stack" hidden></div>
     <div id="binder"></div>
     <section id="start" aria-labelledby="start-title" hidden>
@@ -107,16 +119,10 @@
     <div id="sealed-find" class="stack" hidden><div id="sealed-results" class="stack"></div><button id="sealed-more" type="button" hidden>Mehr anzeigen</button></div>
   </main>
 
-  <main id="view-decks" hidden>
-    <header class="top"><h1 id="decks-title">Decks</h1><button id="match-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 12h14M12 5.5v3.4M10.3 7.2h3.4M10.3 16.8h3.4"/></svg>Punkte zählen</button></header>
-    <div id="decks"></div>
-  </main>
-
   <main id="view-profile" hidden>
     <button id="profile-edit" type="button" aria-haspopup="dialog" aria-label="Name und Bild ändern"><span id="profile-portrait"></span><span id="profile-camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span></button>
     <h1 id="profile-name"></h1>
     <div class="menu">
-      <button id="friends-open" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18.2 14.4a6.5 6.5 0 0 1 3.3 5.6"/></svg><span class="name">Freunde</span><span class="sub" id="friends-state"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <button id="share-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span class="name">Sammlung per Link zeigen</span><span class="sub" id="share-state"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <div class="menu">
@@ -133,10 +139,10 @@
 
   <nav id="tabs" aria-label="Hauptmenü">
     <button data-tab="collection" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3.5" width="11" height="15" rx="2"/><path d="M5 7v11.5a2 2 0 0 0 2 2h8"/></svg>Sammlung</button>
-    <button data-tab="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.8-9 4.8-9-4.8zM3 12.2l9 4.8 9-4.8M3 16.4l9 4.8 9-4.8"/></svg>Decks</button>
+    <button data-tab="swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/></svg>Tauschen<span id="tab-asks" class="asks" hidden></span></button>
     <button id="scan-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>Scannen</button>
     <button data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Suchen</button>
-    <button data-tab="profile"><span id="tab-portrait"></span>Profil<span id="tab-asks" class="asks" hidden></span></button>
+    <button data-tab="profile"><span id="tab-portrait"></span>Profil</button>
   </nav>
   <div id="pick-bar" role="group" aria-label="Auswahl" hidden>
     <span id="pick-count" role="status"></span>
@@ -685,6 +691,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=48"></script>
+<script type="module" src="app.js?v=49"></script>
 </body>
 </html>

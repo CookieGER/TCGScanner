@@ -14,15 +14,19 @@ input,select,button{min-height:42px}
 #tabs [data-tab=profile]{order:3;margin-top:auto}
 #tabs .asks{position:static;order:1;margin-left:auto;box-shadow:none}
 #side-brand{display:flex;align-items:center;gap:10px;padding:0 10px 18px;font:700 17px/1.2 var(--display)}#side-brand img{width:32px;height:32px;border-radius:8px}
-#side-scopes{display:grid;gap:1px;margin:2px 0 8px 22px;padding-left:10px;border-left:1px solid #33446c}
-#tabs #side-scopes button{min-height:34px;font-weight:500;font-size:14.5px}#tabs #side-scopes [aria-pressed=true]{color:var(--accent);font-weight:600}
+.side-scopes{display:grid;gap:1px;margin:2px 0 8px 22px;padding-left:10px;border-left:1px solid #33446c}
+#tabs .side-scopes button{min-height:34px;font-weight:500;font-size:14.5px}#tabs .side-scopes [aria-pressed=true]{color:var(--accent);font-weight:600}
 #pick-bar{left:var(--side);right:var(--panel);padding-block:10px;flex-wrap:nowrap}#pick-count{flex:1 1 auto}#pick-sort,#pick-trade{flex:none}
 #toast{bottom:24px;left:calc(50% + (var(--side) - var(--panel))/2)}
 
 /* Kopf der Sammlung: Wert, Suche und Filter in einer Zeile */
-#scopes{display:none}
+#scopes,#swap-scopes{display:none}
 #app>#view-collection{grid-template-columns:minmax(260px,340px) minmax(0,1fr);align-items:center;column-gap:20px}#view-collection>*{grid-column:1/-1}
-#view-collection>.top{grid-column:1}#tools{grid-column:2!important;grid-row:1;max-width:none}#value-tile{flex:1}
+#view-collection>.top{grid-column:1}#value-tile{flex:1}
+#bar{display:contents}#tools{grid-column:2;grid-row:1;display:flex}#tools #filter{display:block}#find-open,#find-close{display:none!important}#tools .act{width:52px;height:48px}
+#kinds,#counted{grid-column:1}#summary{grid-column:2;justify-self:end;gap:16px}#found{grid-column:1/-1}
+#summary .act{display:flex;align-items:center;gap:8px;width:auto;padding:0 14px;font-size:15px}#summary .act span{display:inline}
+#friends-view{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}#friends-view>.plain,#friends-view>.primary,#friends-view>p{grid-column:1/-1;justify-self:start}#decks-head,#friends-head{justify-content:flex-start;gap:20px}
 
 /* Karten füllen die Breite, statt in Neunerseiten zu stehen */
 #binder,#binder section,#binder section.wide{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}#binder section{grid-column:1/-1}#binder .page{display:contents}

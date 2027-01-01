@@ -1,13 +1,16 @@
 // Ordnung in der Sammlung: Ordner, Wunschliste, Tauschliste und Mehrfachauswahl.
 const $ = id => document.getElementById(id);
-const FIXED = ['all', 'folders', 'sealed', 'wish', 'trade'];
+const FIXED = ['all', 'folders', 'decks', 'sealed', 'wish', 'trade', 'friends'], SWAP = ['wish', 'trade', 'friends'];
+const FIRST = { collection: 'all', swap: 'wish' };   // Womit „Sammlung“ und „Tauschen“ beginnen
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
 // app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items(), saveTrade(id, zahl)
 export function initOrder(app) {
   const { el, check, message, money } = app;
-  // scope: all, folders (Übersicht der Ordner), sealed (versiegelte Produkte, versiegelt.js), wish, trade oder die ID des offenen Ordners
-  let folders = [], wishes = [], ready = false, scope = 'all', picking = false, picked = new Set();
+  // scope: in der Sammlung all, folders (Übersicht der Ordner), die ID des offenen Ordners, decks (decks.js) oder sealed (versiegelte
+  // Produkte, versiegelt.js), unter „Tauschen“ wish, trade oder friends (freunde.js). last merkt sich je Bereich die letzte Ansicht.
+  let folders = [], wishes = [], ready = false, scope = 'all', picking = false, picked = new Set(), last = { ...FIRST };
+  const area = () => SWAP.includes(scope) ? 'swap' : 'collection';
   const folder = () => folders.find(f => f.id === scope);
 
   async function pages(query) {
@@ -43,12 +46,12 @@ export function initOrder(app) {
       picked = new Set([...picked].filter(id => items.some(i => i.id === id)));
     };
   }
-  function reset() { folders = []; wishes = []; ready = false; scope = 'all'; stopPicking(); $('folders').replaceChildren(); }
+  function reset() { folders = []; wishes = []; ready = false; scope = 'all'; last = { ...FIRST }; stopPicking(); $('folders').replaceChildren(); }
 
   // --- Auswahl der Ansicht ---
   const source = () => everything().filter(app.inView);
   const everything = () => scope === 'wish' ? wishes : scope === 'trade' ? app.items().filter(i => i.trade_quantity)
-    : ['folders', 'sealed'].includes(scope) ? [] : scope === 'all' ? app.items() : contents(folder());
+    : ['folders', 'decks', 'sealed', 'friends'].includes(scope) ? [] : scope === 'all' ? app.items() : contents(folder());
   const units = i => scope === 'trade' ? i.trade_quantity : i.quantity;
 
   // --- Automatische Ordner: Regeln statt fester Karten, Preise in Cent ---
@@ -68,22 +71,25 @@ export function initOrder(app) {
 
   // Ein anderes Spiel ist gewählt. Der offene Ordner enthält davon vielleicht nichts.
   const again = () => setScope(folder() ? 'folders' : scope);
-  function setScope(next) { scope = next; stopPicking(); app.rescope(); }
-  $('scopes').onclick = e => { const next = e.target.closest('[data-scope]')?.dataset.scope; if (next) setScope(next); };
+  function setScope(next) { scope = next; last[area()] = next; stopPicking(); app.rescope(); }
+  for (const id of ['scopes', 'swap-scopes', 'kinds']) $(id).onclick = e => { const next = e.target.closest('[data-scope]')?.dataset.scope; if (next) setScope(next); };
   $('folder-back').onclick = () => setScope('folders');
   function drawScopes() {
     const here = folder();
-    $('scopes').hidden = !ready || !(app.items().length || wishes.length || folders.length || app.sealed().length);
-    for (const b of $('scopes').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope || b.dataset.scope === 'folders' && !!here));
+    const swap = area() === 'swap';
+    $('collection-top').hidden = swap; $('swap-top').hidden = !swap; $('scopes').hidden = !ready || swap; $('swap-scopes').hidden = !ready || !swap;
+    for (const b of document.querySelectorAll('#scopes button, #swap-scopes button')) b.setAttribute('aria-pressed', String(b.dataset.scope === (here ? 'folders' : scope === 'sealed' ? 'all' : scope)));
+    for (const b of $('kinds').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
+    $('decks').hidden = $('decks-head').hidden = scope !== 'decks';
     $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || ''; $('folder-rule-shown').hidden = !here?.rules; $('folder-rule-shown').textContent = here?.rules ? `Automatisch: ${describe(here.rules)}` : '';
     $('folders').hidden = $('folders-head').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
-    $('scope-empty').hidden = ['all', 'folders', 'sealed'].includes(scope) || !!source().length;
+    $('scope-empty').hidden = ['all', 'folders', 'decks', 'sealed', 'friends'].includes(scope) || !!source().length;
     $('scope-empty').textContent = everything().length ? `Hier ist nichts von ${app.viewName()}. Oben kannst du ein anderes Spiel wählen.` : scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
-      : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe unter „Karten“ auf „Auswählen“, um zum Beispiel alle doppelten Karten vorzumerken.'
+      : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe in der Sammlung auf „Auswählen“ (Haken im Kreis), um zum Beispiel alle doppelten Karten vorzumerken.'
         : here?.rules ? 'Noch keine Karte passt zu den Regeln. Sobald eine dazukommt, erscheint sie hier von selbst.'
-        : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
+        : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ (Haken im Kreis) und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
   }
 
   // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer, ein leerer drei Umrisse.
@@ -344,7 +350,7 @@ export function initOrder(app) {
   return {
     // Für den Stand auf dem Gerät (geraet.js)
     snapshot: () => ({ ready, folders, wishes }), restore: s => { ({ ready, folders, wishes } = s); },
-    load, reset, again, home: () => setScope('all'), source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
+    load, reset, again, home: () => setScope(FIRST[area()]), enter: a => setScope(last[a]), go: setScope, get area() { return area(); }, get first() { return scope === FIRST[area()]; }, source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
     folderList: manual,   // Automatische Ordner füllen sich selbst
     async putInFolder(id, items) { if (id && items.length) check(await app.db.from('folder_items').upsert(items.map(i => ({ folder_id: id, item_id: i })), { onConflict: 'folder_id,item_id', ignoreDuplicates: true })); },
