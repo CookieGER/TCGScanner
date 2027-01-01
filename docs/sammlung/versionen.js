@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.53', date: '2027-01-01', title: 'Schärfe-Check für Binderseiten', news: [
+    'Beim Fotografieren einer Binderseite prüft die App, ob das Bild scharf ist. Wenn nicht, macht sie kurz selbst weitere Bilder.',
+    'Wird keines scharf, kannst du neu fotografieren oder trotzdem weitermachen.'] },
   { version: '1.52', date: '2027-01-01', title: 'Beim Prüfen nach Setkürzel suchen', news: [
     'Bei „Welche Karte ist es?“ kannst du jetzt auch das Kürzel eintippen, das auf der Karte steht, zum Beispiel „Geowaz JTG“ oder „JTG 81“. Die Reihenfolge ist egal.'] },
   { version: '1.51', date: '2027-01-01', title: 'Karten aus Cardmarket übernehmen', news: [

@@ -42,6 +42,31 @@ export function pageFromVideo(v, frame) {
   const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); c.getContext('2d', { willReadFrequently: true }).drawImage(v, x, y, w, h, 0, 0, c.width, c.height);
   return c;
 }
+// Wie scharf ist das Bild? 0 bis 100, null wenn zu wenig Kanten für ein Urteil da sind.
+// Gemessen wird, welcher Anteil einer Kante in einem einzigen Schritt liegt. Das hängt kaum von Motiv und Helligkeit ab.
+// Es zählen nur die steilsten zehn Prozent: Spiegelungen und leere Fächer schaden nicht. Waagerecht und senkrecht getrennt, denn Verwackeln trifft oft nur eine Richtung.
+export const SHARP = 66;
+export function sharpness(src) {
+  const w = 700, h = Math.round(w * src.height / src.width), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, l = new Float32Array(w * h); c.width = c.height = 0;
+  for (let i = 0; i < l.length; i++) l[i] = 0.3 * d[4 * i] + 0.59 * d[4 * i + 1] + 0.11 * d[4 * i + 2];
+  const along = step => {
+    const steep = new Uint32Array(101); let n = 0;
+    for (let y = 6; y < h - 6; y += 2) for (let x = 6; x < w - 6; x++) {
+      const o = y * w + x, e = l[o + step] - l[o - step], a = Math.abs(e), s = Math.sign(e);
+      if (a < 5 || a < Math.abs(l[o + 2 * step] - l[o]) || a < Math.abs(l[o] - l[o - 2 * step])) continue;   // nur die Mitte einer Kante
+      let hi = o, lo = o;
+      for (let k = 0; k < 6 && (l[hi + step] - l[hi]) * s > 0; k++) hi += step;
+      for (let k = 0; k < 6 && (l[lo] - l[lo - step]) * s > 0; k++) lo -= step;
+      const range = Math.abs(l[hi] - l[lo]); if (range < 36) continue;
+      steep[Math.min(100, Math.round(100 * a / range))]++; n++;
+    }
+    if (n < 150) return null;
+    let i = 100; for (let sum = steep[i]; sum < n * 0.1; sum += steep[--i]); return i;
+  };
+  const x = along(1), y = along(w); return x === null || y === null ? null : Math.min(x, y);
+}
 // Drei Bilder kurz nacheinander: Glanz wandert, die Karte bleibt.
 export async function burst(video, frame) {
   const frames = [];

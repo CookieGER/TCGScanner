@@ -289,7 +289,7 @@ Von Hand sucht `search` in `scanner.js` nach Name, Nummer, Setname oder aufgedru
 
 #### Serien-Scan
 
-Für eine Seite genügt ein einziges Kamerabild, es entsteht sofort beim Auslösen. Einzelkarte und Serie nehmen drei Bilder in rund 0,4 Sekunden auf. „Foto gemacht“ (`taken` in `scan.js`) erscheint erst, wenn alle Bilder da sind.
+Für eine Seite genügt ein einziges scharfes Kamerabild, meist das erste beim Auslösen. `sharpness` in `docs/capture.js` misst die Schärfe. Unter `SHARP` folgen bis zu 1,2 Sekunden lang weitere Bilder, danach fragt die App. Die Schwelle stammt von vier echten Binderfotos, künstlich unscharf gemacht: Darunter erkannte der Scanner weniger als halb so viele Karten sicher. Einzelkarte und Serie nehmen drei Bilder in rund 0,4 Sekunden auf. „Foto gemacht“ (`taken` in `scan.js`) erscheint erst, wenn alle Bilder da sind.
 
 Der Modus „Serie“ nimmt Karte für Karte auf und erkennt nebenher (`resolveFrames` in `binder.js`), auch mehrere ausgewählte Fotos auf einmal. Geprüft wird am Ende in derselben Liste wie bei Binderseiten. Die Serie liegt bis zum Übernehmen auf dem Gerät (`geraet.js`) und übersteht einen Neustart der App. Beim Abmelden wird sie gelöscht.
 

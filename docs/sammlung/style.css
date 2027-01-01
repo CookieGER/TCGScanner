@@ -229,6 +229,8 @@ details .pair{margin-bottom:12px}
 /* Foto ist im Kasten: kurzer Blitz, grüner Rahmen und Haken, bis die Erkennung fertig ist. */
 #scan-frame,#scan-taken{grid-area:1/1}#scan-taken{z-index:1;display:none;align-items:center;gap:10px;margin:0;padding:10px 20px 10px 12px;border-radius:28px;background:var(--good);color:#06210f;font-size:18px;font-weight:700}#scan.taken #scan-taken{display:flex}
 #scan-taken::before{content:"";width:30px;height:30px;background:currentColor;--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:var(--tick);mask:var(--tick)}
+/* Die Seite wurde unscharf: neu fotografieren oder trotzdem weiter. */
+#scan-blurry{grid-area:1/1;z-index:2;display:grid;gap:8px;width:min(280px,90cqw);padding:18px 16px 16px;border-radius:20px;background:var(--page);text-align:center}#scan-blurry[hidden]{display:none}#scan-blurry b{font-size:18px}#scan-blurry p{margin:0 0 6px;font-size:15px;color:var(--quiet)}
 #scan.taken #scan-frame{animation:shot .35s}@keyframes shot{from{background:rgba(255,255,255,.75)}to{background:transparent}}
 #page-title{font-variant-numeric:tabular-nums}#page-owned{justify-self:start;padding:0}
 #page-grid{display:grid;grid-template-columns:repeat(var(--columns,3),minmax(0,1fr));gap:8px;background:var(--page);border-radius:14px;padding:8px}
