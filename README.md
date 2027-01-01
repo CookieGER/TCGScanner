@@ -249,6 +249,7 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 - Die Sicherungsdatei (JSON) enthält Karten, versiegelte Produkte, Ordner, Decks, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
 - Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht. Dafür ist die Datei da.
+- `docs/sammlung/markt.js` liest Käufe aus Cardmarket: die Datei je Bestellung (`ArticlesFromShipment….csv`, auch mehrere) über die Produktnummer, kopierten Text wie eine Wants-Liste über Set und Nummer oder „(V.1) (Erweiterung)“. Die Vorschau fragt je Karte nach der Anzahl. Noch nicht Angekommenes liegt im Ordner „Unterwegs“, `ordnung.js` löst ihn auf.
 - Wiederherstellen und Import laufen über `collection_load`, ganz oder gar nicht. Vorher entsteht immer eine Sicherung.
 - Die Spalten von Collectr und TCGplayer sind bekannt. Bei anderen Apps werden sie am Namen erkannt oder von Hand zugeordnet. Abweichende Setnamen stehen in `ALIAS`.
 - Bewertungen wie PSA 9 landen in der Notiz, andere Spiele und versiegelte Produkte werden beim CSV-Import übersprungen und aufgelistet.

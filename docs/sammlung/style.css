@@ -502,3 +502,7 @@ dialog#zoom{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;pa
 .hints{margin:0;padding-left:18px;display:grid;gap:8px}
 @media(prefers-reduced-motion:reduce){.rows summary svg:last-child{transition:none}}
 @media(max-width:374px){#tabs{padding-inline:4px}#tabs button{font-size:12px}}
+/* Import aus Cardmarket: je Karte die Anzahl, die in die eigene Sammlung kommt */
+.variant.amount{grid-template-columns:46px minmax(0,1fr) auto}.amount.none .face,.amount.none>span:not(.steps){opacity:.5}
+.steps{display:grid;grid-template-columns:44px 44px;justify-items:center}.steps output{grid-row:1;grid-column:1/-1;font-size:14px}.steps button{width:40px;min-height:40px;padding:0;border-radius:50%;font-size:22px;line-height:1}
+#load-found .part-head span{display:flex;gap:16px}#market-text{resize:vertical}#folder-arrived{flex-basis:100%;margin-block:6px}
