@@ -41,7 +41,7 @@ input,select,button{min-height:42px}
 /* Suche: Umschalter und Feld nebeneinander. Im Set steht der Fortschritt links, Suche und Filter rechts. */
 #app>#view-search{grid-template-columns:320px minmax(0,1fr)}#view-search>*{grid-column:1/-1}
 #sealed-kinds{max-width:none}#search-what:not([hidden]){grid-column:1}#search-what:not([hidden])~#query{grid-column:2}#query{max-width:none}
-#set-mode{width:auto;justify-self:start}
+#set-mode{width:auto;justify-self:start}.next-set{max-width:560px}
 #app>#view-search:has(>#set-tile:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start}
 #set-tile{grid-column:1!important;grid-row:2/4;max-width:none}#set-tile:not([hidden])~#query{grid-column:2;grid-row:2}#set-tile:not([hidden])~#have{grid-column:2;grid-row:3;max-width:none}
 #app>#view-profile{margin-left:calc(var(--side) + (100vw - var(--side) - 560px)/2)}
