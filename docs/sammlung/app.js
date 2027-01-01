@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=23';
 import { initTrend } from './verlauf.js?v=10';
-import { initOrder } from './ordnung.js?v=22';
+import { initOrder } from './ordnung.js?v=23';
 import { initBackup } from './sicherung.js?v=15';
 import { initFriends } from './freunde.js?v=18';
 import { initDeal } from './tausch.js?v=8';
@@ -13,7 +13,7 @@ import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=3';
 import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=56';
+import { initVersions } from './versionen.js?v=57';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
@@ -42,11 +42,11 @@ const check = ({ data, error }) => { if (error) throw error; return data; };
 class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler
 let toastTimer;
 const clearToast = () => { const box = $('toast'); clearTimeout(toastTimer); box.hidePopover?.(); box.replaceChildren(); box.classList.remove('undo'); };
-// Als Popover liegt der Hinweis auch über offenen Fenstern. undo: { label, run } stellt einen Knopf dazu.
+// Als Popover liegt der Hinweis auch über offenen Fenstern. undo: { label, run, time } stellt einen Knopf dazu.
 function toast(t, undo) {
   const box = $('toast'); clearToast(); box.classList.toggle('undo', !!undo); box.append(el('span', '', t));
   if (undo) { const b = el('button', '', undo.label || 'Rückgängig'); b.type = 'button'; b.onclick = () => { clearToast(); undo.run(); }; box.append(b); }
-  seatToast(); toastTimer = setTimeout(clearToast, undo ? 6000 : 3000);
+  seatToast(); toastTimer = setTimeout(clearToast, undo ? undo.time || 6000 : 3000);
 }
 // Hinter einem offenen Fenster ließe sich der Knopf nicht antippen, deshalb zieht der Hinweis in das Fenster um.
 function seatToast() {
@@ -57,9 +57,10 @@ function seatToast() {
   placeToast();
 }
 // Der Hinweis steht über den Knöpfen am unteren Rand, auch wenn darunter gerade ein Fenster auf- oder zugeht.
+// Am Computer reicht das Menü an der Seite von oben bis unten und zählt deshalb nicht.
 function placeToast() {
   if (!$('toast').textContent) return;
-  const controls = [$('tabs'), ...document.querySelectorAll('dialog[open] .bar, #binder-open[open] #binder-nav')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top < innerHeight).sort((a, b) => b.bottom - a.bottom);
+  const controls = [$('tabs'), ...document.querySelectorAll('dialog[open] .bar, #binder-open[open] #binder-nav')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top > 0 && r.top < innerHeight).sort((a, b) => b.bottom - a.bottom);
   let edge = innerHeight; for (const r of controls) if (r.bottom > edge - 60) edge = Math.min(edge, r.top);
   $('toast').style.bottom = edge < innerHeight ? `${innerHeight - edge + 10}px` : '';
 }
@@ -975,32 +976,47 @@ $('card-form').onsubmit = async e => {
   } catch (err) { $('card-error').textContent = message(err); settled = refresh(); }
   $('save').disabled = false;
 };
-// Entfernen wirkt sofort und lässt sich kurz zurücknehmen, deshalb fragt die App nicht nach. gone: Einträge, die auch ein
+// Entfernen wirkt sofort und lässt sich kurz zurücknehmen. Bei einer einzelnen Karte fragt die App deshalb nicht nach, bei mehreren schon (ordnung.js). gone: Einträge, die auch ein
 // gerade laufender Abruf nicht wieder zeigen darf.
 const gone = new Set();
-const withItem = i => { gone.delete(i.id); if (!items.some(o => o.id === i.id)) items = [...items, i].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)); redrawAll(undefined, false); };
-const withoutItem = i => { gone.add(i.id); items = items.filter(o => o.id !== i.id); redrawAll(undefined, false); };
+const withItems = list => {
+  const known = new Set(items.map(i => i.id)); for (const i of list) gone.delete(i.id);
+  items = [...items, ...list.filter(i => !known.has(i.id))].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)); redrawAll(undefined, false);
+};
+const withoutItems = list => { for (const i of list) gone.add(i.id); items = items.filter(i => !gone.has(i.id)); redrawAll(undefined, false); };
 const recount = () => { trend.load(shownItems(), undefined, view); keepStand(); setBinders.load(); progress = null; if (master && !openSet && !$('query').value.trim()) drawSets(); };
-$('remove').onclick = () => {
-  const i = item, owner = user.id, here = () => user?.id === owner; if (!navigator.onLine) { $('card-error').textContent = message('Load failed'); return; }
-  $('card').close(); withoutItem(i);
-  // Die Datenbank gibt die gelöschte Zeile vollständig zurück. Genau sie kommt bei „Rückgängig“ wieder hinein, mit Kaufdatum, Notiz und Tauschzahl.
-  let failed = false;
-  const removed = db.from('collection_items').delete().eq('id', i.id).select('*').then(check).then(([row]) => { if (here() && gone.has(i.id)) recount(); return row; })
-    .catch(e => { failed = true; if (here()) { withItem(i); toast(`${title(i)} ist noch da. ${message(e)}`); } });
+const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, n) => list.slice(n * size, (n + 1) * size));
+const nameOf = list => list.length === 1 ? `${list[0].quantity > 1 ? list[0].quantity + '× ' : ''}${title(list[0])}` : cards(sum(list, i => i.quantity));
+function removeItems(list) {
+  const owner = user.id, here = () => user?.id === owner, time = list.length > 1 ? 12000 : undefined; let back = false;
+  if ($('card').open && list.some(i => i.id === item?.id)) $('card').close();
+  withoutItems(list);
+  // Die Datenbank gibt die gelöschten Zeilen vollständig zurück. Genau sie kommen bei „Rückgängig“ wieder hinein, mit Kaufdatum, Notiz und Tauschzahl.
+  // In Paketen, damit die Adresse nicht zu lang wird. Scheitert eines, bleiben nur dessen Karten in der Sammlung.
+  const removed = Promise.allSettled(chunks(list, 100).map(async part => check(await db.from('collection_items').delete().in('id', part.map(i => i.id)).select('*')))).then(results => {
+    const rows = results.flatMap(r => r.value || []), kept = chunks(list, 100).filter((_, n) => results[n].status === 'rejected').flat();
+    if (!here()) return rows;
+    if (kept.length) { withItems(kept); if (!back) toast(`${nameOf(kept)} ${sum(kept, i => i.quantity) === 1 || kept.length === 1 ? 'ist' : 'sind'} noch da. ${message(results.find(r => r.reason).reason)}`, rows.length ? { run: undo, time } : undefined); }
+    if (rows.length && !back) recount();
+    return rows;
+  });
   settled = removed;
   const restore = async () => {
-    if (!here()) return; withItem(i);
-    const row = await removed; if (failed || !here()) return;
+    if (!here()) return; back = true; withItems(list);
+    const rows = await removed; if (!here()) return;
+    const ids = new Set(rows.map(r => r.id)), mine = list.filter(i => ids.has(i.id));
     try {
-      if (!row) throw new Error('Der Eintrag ist nicht mehr vorhanden.');
-      check(await db.from('collection_items').upsert(row, { onConflict: 'id', ignoreDuplicates: true }));
-      for (const f of order.folderList()) if (i.folders.has(f.id)) await order.putInFolder(f.id, [i.id]);
-      if (here()) recount();
-    } catch (e) { if (here()) { withoutItem(i); toast(message(e), row && { label: 'Noch einmal', run: undo }); } }
+      for (const part of chunks(rows, 500)) check(await db.from('collection_items').upsert(part, { onConflict: 'id', ignoreDuplicates: true }));
+      for (const f of order.folderList()) for (const part of chunks(mine.filter(i => i.folders.has(f.id)), 500)) await order.putInFolder(f.id, part.map(i => i.id));
+      if (here()) rows.length === list.length ? recount() : await refresh();   // Manche Einträge fehlten schon oder sind geblieben
+    } catch (e) { if (here()) { withoutItems(mine); toast(message(e), { label: 'Noch einmal', run: undo, time }); } }
   };
   const undo = () => { settled = restore(); };
-  toast(`${i.quantity > 1 ? i.quantity + '× ' : ''}${title(i)} entfernt`, { run: undo });
+  toast(`${nameOf(list)} ${list.length > 1 ? 'gelöscht' : 'entfernt'}`, { run: undo, time });
+}
+$('remove').onclick = () => {
+  if (!navigator.onLine) { $('card-error').textContent = message('Load failed'); return; }
+  const i = item; $('card').close(); removeItems([i]);
 };
 
 // --- Preisentwicklung --------------------------------------------------------
@@ -1012,7 +1028,7 @@ const artists = initArtists({ rpc: async (name, args) => check(await db.rpc(name
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, myGames, inView, viewName: () => GAMES[view]?.name, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade, showArtist, showCollection: () => tab('collection'), game: () => game,
+  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, myGames, inView, viewName: () => GAMES[view]?.name, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade, removeItems, showArtist, showCollection: () => tab('collection'), game: () => game,
 });
 initBackup({
   get db() { return db; }, items: () => items, sealed: () => sealed, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,

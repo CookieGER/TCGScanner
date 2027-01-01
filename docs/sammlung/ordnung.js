@@ -6,7 +6,7 @@ const FIXED = ['all', 'folders', 'decks', 'sealed', 'wish', 'trade', 'friends'],
 const FIRST = { collection: 'all', swap: 'wish' };   // Womit „Sammlung“ und „Tauschen“ beginnen
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items(), saveTrade(id, zahl), showArtist(illustrator, spiel, sprache, auswahl), showCollection(), game()
+// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items(), saveTrade(id, zahl), removeItems(einträge) (löscht sofort, mit „Rückgängig“), showArtist(illustrator, spiel, sprache, auswahl), showCollection(), game()
 export function initOrder(app) {
   const { el, check, message, money } = app;
   // scope: in der Sammlung all, folders (Übersicht der Ordner), die ID des offenen Ordners, decks (decks.js) oder sealed (versiegelte
@@ -207,7 +207,7 @@ export function initOrder(app) {
   function stopPicking() { picking = false; picked.clear(); drawPicking(); }
   function drawPicking() {
     $('pick-bar').hidden = !picking; $('tabs').hidden = picking;
-    $('pick-count').textContent = `${picked.size} gewählt`; $('pick-sort').disabled = $('pick-trade').disabled = !picked.size;
+    $('pick-count').textContent = `${picked.size} gewählt`; $('pick-sort').disabled = $('pick-trade').disabled = $('pick-delete').disabled = !picked.size;
   }
   $('pick').onclick = () => { picking = true; picked.clear(); drawPicking(); app.redraw(); };
   $('pick-done').onclick = () => { stopPicking(); app.redraw(); };
@@ -224,6 +224,13 @@ export function initOrder(app) {
     $('assign-title').textContent = text; $('assign-error').textContent = ''; $('assign-list').replaceChildren(...list);
     if (!$('assign').open) $('assign').showModal();
   }
+  const takeOut = (f, text) => action(text, async () => {
+    const ids = [...picked];
+    for (let n = 0; n < ids.length; n += 100) check(await app.db.from('folder_items').delete().eq('folder_id', f.id).in('item_id', ids.slice(n, n + 100)));
+    return `Aus „${f.name}“ herausgenommen`;
+  });
+  const mark = (some, keep, text) => async () => { check(await app.db.rpc('mark_for_trade', { p_items: some.map(i => i.id), p_keep: keep })); return text; };
+  const unmark = some => mark(some, 2147483647, 'Von der Tauschliste genommen');
   const entries = n => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`;
   $('pick-sort').onclick = () => {
     const here = folder();
@@ -235,22 +242,36 @@ export function initOrder(app) {
     const fresh = el('button', 'plain', '+ Neuer Ordner'); fresh.type = 'button';
     fresh.onclick = () => editFolder(null, () => $('pick-sort').onclick());
     const list = [el('h3', '', 'In einen Ordner'), ...manual().filter(f => f !== here).map(into), fresh];
-    if (here && !here.rules) list.push(action(`Aus „${here.name}“ herausnehmen`, async () => {
-      const ids = [...picked];
-      for (let n = 0; n < ids.length; n += 100) check(await app.db.from('folder_items').delete().eq('folder_id', here.id).in('item_id', ids.slice(n, n + 100)));
-      return `Aus „${here.name}“ herausgenommen`;
-    }));
+    if (here && !here.rules) list.push(takeOut(here, `Aus „${here.name}“ herausnehmen`));
     openAssign(`${entries(chosen().length)} einsortieren`, list);
   };
   // Ändert nur die Tauschzahl, nie die Anzahl. Gibt es nichts zu entscheiden, wird sofort vorgemerkt.
   $('pick-trade').onclick = () => {
-    const some = chosen(), trade = (keep, text) => async () => { check(await app.db.rpc('mark_for_trade', { p_items: some.map(i => i.id), p_keep: keep })); return text; };
-    const all = trade(0, 'Zum Tauschen vorgemerkt'), list = [];
+    const some = chosen();
+    const all = mark(some, 0, 'Zum Tauschen vorgemerkt'), list = [];
     if (some.every(i => i.quantity === 1 && !i.trade_quantity)) { apply(all); return; }
-    if (some.some(i => i.quantity > 1)) list.push(action('Doppelte vormerken, je eine behalten', trade(1, 'Doppelte zum Tauschen vorgemerkt')));
+    if (some.some(i => i.quantity > 1)) list.push(action('Doppelte vormerken, je eine behalten', mark(some, 1, 'Doppelte zum Tauschen vorgemerkt')));
     if (some.some(i => i.trade_quantity < i.quantity)) list.push(action('Alle Exemplare vormerken', all));
-    if (some.some(i => i.trade_quantity)) list.push(action('Von der Tauschliste nehmen', trade(2147483647, 'Von der Tauschliste genommen')));
+    if (some.some(i => i.trade_quantity)) list.push(action('Von der Tauschliste nehmen', unmark(some)));
     openAssign(`${entries(some.length)} zum Tausch`, list);
+  };
+  // Löscht die ganzen Einträge. Wer im Ordner oder Tausch ist, meint vielleicht nur diese Liste, deshalb steht das mit zur Wahl.
+  $('pick-delete').onclick = () => {
+    const some = chosen(), count = app.cards(some.reduce((n, i) => n + i.quantity, 0)), seen = new Set(shown.map(i => i.id)), hidden = some.filter(i => !seen.has(i.id)).length;
+    const names = [...new Set(some.map(app.title))], value = some.reduce((n, i) => n + (i.price || 0) * i.quantity, 0), here = folder(), list = [];
+    const shownNames = names.length > 4 ? `${names.slice(0, 3).join(', ')} und ${names.length - 3} weitere` : names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0];
+    list.push(el('p', '', `${shownNames}${value ? `, zusammen ${money(value)}` : ''}.`));
+    if (hidden) list.push(el('p', '', `${entries(hidden)} davon ${hidden === 1 ? 'ist' : 'sind'} gerade nicht zu sehen, weil ${hidden === 1 ? 'er' : 'sie'} nicht zu Suche oder Filter ${hidden === 1 ? 'passt' : 'passen'}.`));
+    list.push(el('p', 'quiet', 'Die Karten verschwinden ganz aus deiner Sammlung, auch aus allen Ordnern und der Tauschliste.'));
+    const remove = el('button', 'delete', `${count} löschen`); remove.type = 'button';
+    remove.onclick = () => {
+      if (!navigator.onLine) { $('assign-error').textContent = message('Load failed'); return; }
+      $('assign').close(); stopPicking(); app.removeItems(some);
+    };
+    list.push(remove);
+    if (here && !here.rules) list.push(takeOut(here, `Nur aus „${here.name}“ herausnehmen`));
+    if (scope === 'trade') list.push(action('Nur von der Tauschliste nehmen', unmark(some)));
+    openAssign(`${count} löschen?`, list);
   };
   async function apply(run) {
     const buttons = [...$('assign-list').querySelectorAll('button'), $('pick-trade')]; buttons.forEach(b => { b.disabled = true; });
