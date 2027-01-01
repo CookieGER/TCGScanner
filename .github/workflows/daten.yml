@@ -26,10 +26,10 @@ jobs:
       - name: Hinweis, solange die Datenbank fehlt
         if: env.EINGERICHTET != 'true'
         run: echo "::notice::DATABASE_URL ist noch nicht hinterlegt, es gibt nichts zu tun."
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: env.EINGERICHTET == 'true'
       - if: env.EINGERICHTET == 'true'
-        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r tools/data/requirements.txt
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q --require-hashes -r tools/data/requirements.lock
       - name: Schema
         id: schema
         if: env.EINGERICHTET == 'true'
@@ -98,6 +98,14 @@ jobs:
       - name: Sammlungen sichern
         if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
         run: /tmp/venv/bin/python tools/data/sync.py backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
+      # Nach der Sicherung. Scheitert es, versucht es der nächste Lauf wieder.
+      - name: Aufräumen
+        if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
+        run: /tmp/venv/bin/python tools/data/sync.py compact
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}

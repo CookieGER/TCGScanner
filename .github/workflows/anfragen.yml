@@ -19,10 +19,10 @@ jobs:
     env:
       EINGERICHTET: ${{ secrets.DATABASE_URL != '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: env.EINGERICHTET == 'true'
       - if: env.EINGERICHTET == 'true'
-        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r tools/data/requirements.txt
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q --require-hashes -r tools/data/requirements.lock
       - name: Neue Anfragen melden
         if: env.EINGERICHTET == 'true'
         run: /tmp/venv/bin/python tools/data/sync.py requests

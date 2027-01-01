@@ -1,6 +1,10 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.43', date: '2027-01-01', title: 'Schnellere Suche', news: [
+    'Die Suche findet Karten schneller, vor allem bei Magic und Yu-Gi-Oh!.',
+    'Der Fortschritt der Master-Sets erscheint schneller.',
+    'Die Datenbank braucht weniger Platz. Deine Karten und die Preiskurven bleiben, wie sie sind.'] },
   { version: '1.42', date: '2027-01-01', title: 'Jede Folie glänzt anders', news: [
     'Illustration Rares, Special Illustration Rares, Vollbild-, ex- und Goldkarten ab „Karmesin & Purpur“ haben beim Neigen ihren eigenen Glanz, samt feinen Rillen.',
     'Foils von Lorcana glänzen dort, wo auch auf der echten Karte Folie sitzt.',

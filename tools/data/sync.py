@@ -11,6 +11,7 @@
   python sync.py prices    Cardmarket-Preise des Tages speichern
   python sync.py sealed    versiegelte Produkte mit Preis von Cardmarket übernehmen
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
+  python sync.py compact   Tabellen einmalig dicht packen
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
   python sync.py requests  neue Freundschaftsanfragen als Mitteilung verschicken
 
@@ -822,10 +823,9 @@ def product_names(conn):
         rows[product] = (product, p['bare'], attacks and attacks[1].replace(' | ', ' ') or None,
                          prints.index(product) + 1 if len(prints) > 1 else None, expansion if exact else None)
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute('delete from public.cardmarket_products')
-        with cur.copy('copy public.cardmarket_products (product_id, name, attacks, version, expansion) from stdin') as copy:
-            for row in rows.values():
-                copy.write_row(row)
+        upsert_changed(cur, 'cardmarket_products', ['product_id'], ['product_id', 'name', 'attacks', 'version', 'expansion'], rows.values())
+        cur.execute('''delete from public.cardmarket_products p
+                       where not exists (select 1 from neu_cardmarket_products n where n.product_id = p.product_id)''')
     print(f'Cardmarket-Namen: {len(rows)} Produkte, davon {sum(bool(r[4]) for r in rows.values())} eindeutig mit Erweiterung')
 
 
@@ -988,22 +988,25 @@ def prices(conn):
         # Lauf am selben Tag folgenlos.
         cur.execute('delete from public.price_history where day = %s and product_id in (select product_id from neu)', [day])
         cur.execute('''
-            insert into public.price_history (product_id, day, trend, low, trend_foil, low_foil, price, price_foil)
-            select n.product_id, %s, n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil
-            from (select *, public.plausible_price(trend, avg30) as price,
+            insert into public.price_history (product_id, day, price, price_foil)
+            select n.product_id, %s, n.price, n.price_foil
+            from (select product_id, public.plausible_price(trend, avg30) as price,
                          public.plausible_price(trend_foil, avg30_foil) as price_foil from neu) n
             left join lateral (select * from public.price_history h where h.product_id = n.product_id
                                order by h.day desc limit 1) h on true
             where (h.product_id is null
-               or (h.trend, h.low, h.trend_foil, h.low_foil, h.price, h.price_foil)
-                  is distinct from (n.trend, n.low, n.trend_foil, n.low_foil, n.price, n.price_foil))
+               or (h.price, h.price_foil) is distinct from (n.price, n.price_foil))
               and not exists (select 1 from ohne_verlauf o where o.product_id = n.product_id)''', [day])
         changed = cur.rowcount
+        # Nur was sich unterscheidet, sonst schreibt jeder Lauf alle Zeilen neu. Ein leerer Tag heißt: vom letzten Abruf.
+        cur.execute('''update public.prices_current p set day = %s
+                       where p.day is null and not exists (select 1 from neu n where n.product_id = p.product_id)''', [latest or day])
         cur.execute(f'''
-            insert into public.prices_current (product_id, day, {', '.join(COLUMNS)})
-            select product_id, %s, {', '.join(COLUMNS)} from neu
-            on conflict (product_id) do update set day = excluded.day,
-              {', '.join(f'{c} = excluded.{c}' for c in COLUMNS)}''', [day])
+            insert into public.prices_current as p (product_id, {', '.join(COLUMNS)})
+            select product_id, {', '.join(COLUMNS)} from neu
+            on conflict (product_id) do update set day = null, {', '.join(f'{c} = excluded.{c}' for c in COLUMNS)}
+            where p.day is not null or ({', '.join('p.' + c for c in COLUMNS)}) is distinct from ({', '.join('excluded.' + c for c in COLUMNS)})''')
+        written = cur.rowcount
         cur.execute('''
             insert into public.price_imports (day, source_time, products, changed) values (%s, %s, %s, %s)
             on conflict (day) do update set source_time = excluded.source_time, products = excluded.products,
@@ -1020,7 +1023,7 @@ def prices(conn):
                     [day - dt.timedelta(days=KEEP_DAILY_DAYS)])
         thinned = cur.rowcount
     size = conn.execute('select pg_database_size(current_database()) / 1048576').fetchone()[0]
-    print(f'Preise vom {day}: {found} von {len(wanted)} Produkten, {changed} geändert, '
+    print(f'Preise vom {day}: {found} von {len(wanted)} Produkten, {changed} neue Werte im Verlauf, {written} aktuelle Preise geschrieben, '
           f'{thinned} alte Werte ausgedünnt, Datenbank {size} MB')
     if size > 400:
         print(f'::warning::Die Datenbank belegt {size} von 500 MB des kostenlosen Tarifs. Preisverlauf kürzen (KEEP_DAILY_DAYS, OWNED_HISTORY).')
@@ -1079,6 +1082,27 @@ def backup(conn):
     made = conn.execute('select public.make_backups()').fetchone()[0]
     conn.commit()
     print(f'{made} geänderte Sammlungen gesichert')
+
+
+# --- Aufräumen ---------------------------------------------------------------
+
+def compact(conn):
+    """Packt die Tabellen einmalig dicht, seit die Läufe nur noch Änderungen schreiben (Migration 0030).
+
+    Währenddessen ist jeweils eine Tabelle kurz gesperrt. Für ein weiteres Mal genügt ein neuer Name."""
+    name = 'dicht gepackt 1'
+    if conn.execute('select 1 from sync.migrations where name = %s', [name]).fetchone():
+        return print('Nichts aufzuräumen')
+    size = lambda: conn.execute('select pg_database_size(current_database()) / 1048576').fetchone()[0]
+    before = size()
+    tables = [r[0] for r in conn.execute('''select format('%I.%I', schemaname, tablename) from pg_tables where schemaname = 'public'
+                                            order by pg_total_relation_size(format('%I.%I', schemaname, tablename)::regclass)''')]
+    conn.commit()
+    conn.autocommit = True   # VACUUM läuft nicht in einer Transaktion
+    for table in tables:
+        conn.execute(f'vacuum (full, analyze) {table}')
+    conn.execute('insert into sync.migrations (name) values (%s)', [name])
+    print(f'Datenbank von {before} auf {size()} MB verkleinert')
 
 
 # --- Preisalarm ---------------------------------------------------------------
@@ -1207,7 +1231,7 @@ def alerts(conn):
 
 
 if __name__ == '__main__':
-    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'sealed': sealed, 'backup': backup, 'alerts': alerts, 'requests': requests}
+    commands = {'pictures': pictures, 'migrate': migrate, 'catalog': catalog, 'lorcana': lorcana, 'magic': magic, 'ygo': ygo, 'rules': rules, 'products': product_names, 'prices': prices, 'sealed': sealed, 'backup': backup, 'compact': compact, 'alerts': alerts, 'requests': requests}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:

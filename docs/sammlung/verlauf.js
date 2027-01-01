@@ -63,7 +63,7 @@ export function initTrend({ rpc, el, money, face, openCard, variantName, numberO
       y = v => TOP + (1 - (v - lo) / span) * (H - TOP - BOTTOM);
       const ticks = y(min) - y(max) >= 18 ? [max, min] : [last.v];
       const short = end - start > 300 * DAY ? { month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit' };
-      mark = svg('g', { style: 'display:none' }, svg('line', { class: 'cross', y1: TOP - 6, y2: H - BOTTOM + 4 }), svg('circle', { class: 'dot', r: 5 }));
+      mark = svg('g', {}, svg('line', { class: 'cross', y1: TOP - 6, y2: H - BOTTOM + 4 }), svg('circle', { class: 'dot', r: 5 }));
       const s = svg('svg', { width, height: H, tabindex: 0, role: 'img', 'aria-label': `${name}: ${date(start)} ${money(points[0].v)}, ${date(end)} ${money(last.v)}, niedrigster Wert ${money(min)}, höchster Wert ${money(max)}. Mit den Pfeiltasten einzelne Tage ansehen.` },
         ...ticks.flatMap(v => [svg('line', { class: 'grid', x1: 0, x2: right, y1: y(v), y2: y(v) }), svg('text', { x: width, y: y(v) + 4, 'text-anchor': 'end' }, money(v))]),
         svg('text', { x: 0, y: H - 4 }, date(start, short)), svg('text', { x: right, y: H - 4, 'text-anchor': 'end' }, date(end, short)),
