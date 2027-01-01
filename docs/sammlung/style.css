@@ -39,11 +39,14 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 #worth-change{grid-column:1/-1;font-size:15px;overflow:hidden;text-overflow:ellipsis}#worth-change:empty,#spark:empty{display:none}
 #spark{grid-column:2;grid-row:1/3}#spark svg{display:block}#spark .line{stroke:var(--accent)}#spark .dot{fill:var(--accent);stroke:none}
 #value-more{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:4px}#value-more svg{width:18px;height:18px}#value-open:has(#spark:not(:empty)) #value-more,#value-open:disabled #value-more{display:none}
-#filter-open svg{width:24px;height:24px}
 .notice{display:grid;gap:10px;padding:14px 16px;border-radius:14px;background:var(--pocket)}
-#tools{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px}#filter-open{position:relative;padding:0;display:grid;place-items:center}
+/* Eine Zeile über den Karten: was zu sehen ist, Lupe, Filter und Aktionen. Mit .finding wird sie zum Suchfeld. */
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}#counted{flex:1 1 0;min-width:0}#counted{font-size:15px}
+#kinds{flex:1 0 auto;display:flex;gap:2px}#kinds.tight [aria-pressed=false] span{display:none}#kinds button{min-height:44px;padding:0 11px;border-radius:22px;background:none;color:var(--quiet);font-weight:600;font-size:15px;white-space:nowrap}#kinds button span{margin-left:5px;font-weight:500}#kinds [aria-pressed=true]{background:var(--raised);color:var(--ink)}
+#tools,#summary{display:flex;gap:6px}@media(max-width:374px){#kinds:not([hidden])~#tools{margin-left:auto}#tabs button{font-size:12px}}.act{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;background:var(--pocket)}.act svg{width:22px;height:22px}.act>span:not(.count){display:none}
+#tools #filter,#find-close,.finding #find-open,.finding #summary,.finding #kinds,.finding #counted{display:none}.finding #tools{flex:1}.finding #tools #filter{display:block;flex:1;min-width:0}.finding #find-close{display:grid}
+#found{flex:1 0 100%;display:flex;align-items:center;gap:16px;min-height:44px}#found p{flex:1}.row-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
 #filter-open .count{top:-5px;right:-5px;min-width:22px;padding:1px 5px;border-radius:11px}
-#summary{display:flex;align-items:center;gap:16px;min-height:44px;margin-block:-8px}#summary p{flex:1}
 #folder-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-block:-6px}#folder-head h2{flex:1}#folder-head p{flex-basis:100%}#folder-back{width:44px;margin-left:-14px;display:grid;place-items:center}#folder-back svg{width:26px;height:26px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 #filtered:empty,#search-note:empty{display:none}
@@ -80,11 +83,11 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .segments{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--page)}
 .segments button{min-height:44px;padding:6px 4px;background:none;color:var(--quiet);font-weight:600;font-size:16px}.segments [aria-pressed=true]{background:var(--raised);color:var(--ink)}
 /* Reiter mit Linie unter dem aktiven */
-.lines{display:flex;justify-content:space-between;padding-inline:6px;border-bottom:1px solid #33446c}
+.lines{display:flex;padding-inline:6px;border-bottom:1px solid #33446c}
 .lines button{margin-bottom:-1px;padding:0;background:none;color:var(--quiet);font-weight:500;border-radius:0;border-bottom:3px solid transparent}.lines [aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--accent)}
 /* Spiel und Sprache in einem Knopf, dazu das Fenster zum Ändern */
 .pool-open{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 18px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px;white-space:nowrap}.pool-open svg{width:18px;height:18px}
-@media(max-width:374px){#view-search .pool-open{padding:0 10px 0 13px;font-size:14px}#view-search h1,#view-decks h1{font-size:21px}#view-search>.top,#view-decks>.top{gap:8px}#match-open svg{display:none}}
+@media(max-width:374px){#view-search .pool-open{padding:0 10px 0 13px;font-size:14px}#view-search h1,#swap-top h1{font-size:21px}#view-search>.top,#swap-top{gap:8px}}
 #view-search>.top{align-items:center;min-height:48px}
 /* Umschalter für das Spiel: gelb in der Wert-Kachel, als Überschrift bei Decks und Suchen */
 .switch{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0;background:none;text-align:left}.switch svg{flex:none;width:24px;height:24px;color:var(--accent);stroke-width:2.4}
@@ -240,7 +243,7 @@ details .pair{margin-bottom:12px}
   #binder{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));align-items:start}#binder section.wide{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px 18px;align-items:start}#binder section h2{grid-column:1/-1}
   #results,#hits-list{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
   #sets section,#sets .sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 28px}#sets h2{grid-column:1/-1}
-  #value-tile{flex:0 1 420px}.top{justify-content:space-between}#scopes,.langs,.games,#set-mode,#set-tile,#have,#query,.notice,#trade-menu{max-width:560px}#tools{max-width:560px}
+  #value-tile{flex:0 1 420px}.top{justify-content:space-between}#scopes,#swap-scopes,#bar,.langs,.games,#set-mode,#set-tile,#have,#query,.notice{max-width:560px}
   #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
   #tabs{grid-template-columns:repeat(5,112px);justify-content:center}#view-profile{max-width:560px!important}
 }
@@ -266,6 +269,9 @@ details .pair{margin-bottom:12px}
 #alarm-list{gap:18px}#wish-alarm:empty{display:none}#wish-alarm .plain{padding:0;min-height:44px;text-align:left}
 
 /* Freunde */
+#friends-view{display:grid;gap:10px}#friends-view>.plain{justify-self:start}
+.friend-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--pocket);text-align:left;--size:46px}.friend-row .who{flex:1;min-width:0;display:grid;gap:2px}.friend-row b{font:700 17px/1.3 var(--display);overflow-wrap:anywhere}.friend-row .sub{font-size:14px;color:var(--quiet)}.friend-row .asking{color:var(--accent)}.friend-row>svg{flex:none;width:17px;height:17px;color:var(--quiet)}
+.sides{flex:1 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.sides>span{display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 8px;border-radius:12px;background:var(--page);font-size:14px;line-height:1.3}.sides .face{flex:none;width:34px;border-radius:4px;font-size:6px}
 #friend-ask{background:var(--accent);color:var(--on-accent);font-weight:600}
 .friend-box{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--page);overflow-wrap:anywhere}
 .pocket .friend{color:var(--good);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -406,7 +412,7 @@ details .pair{margin-bottom:12px}
 #friends .friend-box{background:var(--pocket)}.person{display:flex;align-items:center;gap:14px;text-align:left}button.person{width:100%;padding:12px 14px;border-radius:16px;background:var(--pocket);--size:44px}.person b{flex:1;overflow-wrap:anywhere}.person .link{color:var(--accent)}
 
 /* Versiegelte Produkte */
-.lines{gap:8px}@media(max-width:429px){.lines{padding-inline:2px}.lines button{font-size:min(16px,3.9vw)}}
+.lines{gap:min(26px,5.5vw)}@media(max-width:429px){.lines{padding-inline:2px}}
 .product{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:8px 14px 8px 8px;border-radius:14px;background:var(--pocket);text-align:left}
 .product .art{grid-row:1/3}.product .name{align-self:end;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.product .sub{align-self:start;color:var(--quiet);font-size:14px}
 .product .price{grid-row:1/3;grid-column:3;display:grid;justify-items:end;gap:2px;font-size:15px;font-variant-numeric:tabular-nums}.product .change{font-size:13px}
@@ -421,8 +427,8 @@ details .pair{margin-bottom:12px}
 @media(min-width:700px){#search-what,#sealed-kinds,#sealed-own,#sealed-find{max-width:560px}}
 
 /* Punktezähler: Jede Seite ist zweigeteilt, links weniger, rechts mehr. Alles übrige liegt darüber. */
-#match-open{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px}#match-open svg{width:22px;height:22px;color:var(--accent)}
-#view-decks>.top{align-items:center;min-height:48px}
+.pill{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px}.pill svg{width:22px;height:22px;color:var(--accent)}
+#swap-top{align-items:center;min-height:48px}
 #match{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));border-radius:0;background:var(--page);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #match[open]{display:grid}#match>*{grid-area:1/1}
 #match-board{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:64px 8px;min-height:0}

@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const POCKETS = '#binder .pocket, #results .pocket';
 
-export function initComputer({ toast }) {
+export function initComputer({ toast, tab }) {
   const wide = matchMedia($('computer').media), card = $('card'), form = $('card-form'), root = document.documentElement;
   const showModal = card.showModal.bind(card), docked = () => card.open && !card.matches(':modal'), blocked = () => !!document.querySelector('dialog:modal');
   const visible = () => [...document.querySelectorAll(POCKETS)].filter(b => b.offsetParent);
@@ -58,17 +58,21 @@ export function initComputer({ toast }) {
   });
 
   // --- Seitenleiste ---
-  const brand = document.createElement('div'), box = document.createElement('div'), picture = new Image();
+  const brand = document.createElement('div'), picture = new Image();
   brand.id = 'side-brand'; picture.src = 'icon.png'; picture.alt = ''; brand.append(picture, 'Kartensammlung');
-  box.id = 'side-scopes'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Ansicht der Sammlung');
-  const scopes = [...$('scopes').children].map(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.textContent; b.onclick = () => s.click(); box.append(b); return [s, b]; });
-  const follow = () => { box.hidden = $('view-collection').hidden || $('scopes').hidden; for (const [s, b] of scopes) { b.hidden = s.hidden; b.setAttribute('aria-pressed', s.getAttribute('aria-pressed')); } };
+  // Die Reiter von Sammlung und Tauschen stehen hier untereinander und sind immer zu sehen.
+  const scopes = [], boxes = [['collection', 'scopes'], ['swap', 'swap-scopes']].map(([area, id]) => {
+    const box = document.createElement('div'); box.className = 'side-scopes'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', $(id).getAttribute('aria-label'));
+    for (const s of $(id).children) { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.textContent; b.onclick = () => { tab(area); s.click(); }; box.append(b); scopes.push([s, b]); }
+    return [area, box];
+  });
+  const follow = () => { for (const [s, b] of scopes) b.setAttribute('aria-pressed', String(!$('view-collection').hidden && s.getAttribute('aria-pressed') === 'true')); };
   const watch = new MutationObserver(follow);
   function arrange() {
-    watch.disconnect(); brand.remove(); box.remove();
+    watch.disconnect(); brand.remove(); for (const [, box] of boxes) box.remove();
     if (wide.matches) {
-      $('tabs').prepend(brand); $('tabs').querySelector('[data-tab=collection]').after(box); follow();
-      watch.observe($('scopes'), { attributes: true, subtree: true }); watch.observe($('view-collection'), { attributes: true, attributeFilter: ['hidden'] });
+      $('tabs').prepend(brand); for (const [area, box] of boxes) $('tabs').querySelector(`[data-tab=${area}]`).after(box); follow();
+      for (const id of ['scopes', 'swap-scopes']) watch.observe($(id), { attributes: true, subtree: true }); watch.observe($('view-collection'), { attributes: true, attributeFilter: ['hidden'] });
     } else if (docked()) { card.close(); root.classList.remove('has-card'); mark(null); showModal(); }   // Fenster schmaler gezogen: Die offene Karte wird wieder ein Fenster.
   }
   wide.addEventListener('change', arrange); arrange();

@@ -12,9 +12,9 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch
 ### Aufbau der Oberfläche
 
 - Oben steht der Wert als Kachel mit kleiner Kurve. Ein Tipp öffnet Verlauf und Statistik.
-- Die Leiste unten führt zu Sammlung, Decks, Suchen und Profil (`VIEWS` in `app.js`), der Scanner öffnet sich als Fenster darüber.
-- In der Sammlung wechselt man zwischen Karten, Ordnern, Wünschen und Tauschliste. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
-- Das Spiel wählt man in der Wert-Kachel, bei „Decks“ und bei „Suchen“ in der Überschrift (`.switch`, Fenster `#which`). `view` gilt für Sammlung und Decks und kennt „Alle Spiele“, `game` gilt für Suche und Scanner und ist immer genau eines. `view` stellt `game` mit um, nicht umgekehrt.
+- Die Leiste unten führt zu Sammlung, Tauschen, Suchen und Profil. Sammlung und Tauschen teilen sich `#view-collection` (`AREAS` in `app.js`), was darin steht, entscheidet `order.scope`, der Scanner öffnet sich als Fenster darüber.
+- Die Sammlung hat die Reiter Karten, Ordner und Decks, Tauschen hat Wünsche, Abzugeben und Freunde. Versiegelte Produkte erreicht man über den Umschalter neben „Karten“. Sortieren und Filtern liegen zusammen hinter einem Knopf, die Sortierung merkt sich das Gerät.
+- Das Spiel wählt man in der Wert-Kachel, bei „Tauschen“ und bei „Suchen“ in der Überschrift (`.switch`, Fenster `#which`). `view` gilt für Sammlung und Tauschen und kennt „Alle Spiele“, `game` gilt für Suche und Scanner und ist immer genau eines. `view` stellt `game` mit um, nicht umgekehrt.
 - Zur Wahl stehen die Spiele, von denen es schon etwas gibt, und die unter „Meine Spiele“ gewählten (`profiles.games`). Bei nur einem Spiel fehlt die Auswahl überall.
 - Kommt eine Karte aus einem anderen Spiel dazu, springt `view` auf „Alle Spiele“, damit sie zu sehen ist.
 - Die Sprache steht im Knopf `.pool-open`, im Scanner zusammen mit dem Spiel.
@@ -191,7 +191,7 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 ### Punktezähler
 
-`docs/sammlung/zaehler.js` zählt Punkte beim Spielen, zu öffnen unter „Decks“. `RULES` beschreibt je Spiel Startwert, Anzahl der Spieler, Schrittweiten und Ende.
+`docs/sammlung/zaehler.js` zählt Punkte beim Spielen, zu öffnen unter „Sammlung“, „Decks“. `RULES` beschreibt je Spiel Startwert, Anzahl der Spieler, Schrittweiten und Ende.
 
 - Der Stand liegt nur im Speicher des Geräts (`punktestand`). Nach zwölf Stunden Pause beginnt ein neues Spiel mit denselben Einstellungen.
 - Schnelles Tippen gilt als eine Änderung und geht mit einem Schritt zurück. Auch ein versehentlich gestartetes neues Spiel lässt sich zurücknehmen.

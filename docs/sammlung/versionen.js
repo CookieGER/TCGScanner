@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.40', date: '2027-01-01', title: 'Mehr Platz fürs Tauschen', news: [
+    'Unten gibt es jetzt „Tauschen“ mit deinen Wünschen, den Karten zum Abgeben und deinen Freunden. Der Tauschrechner steht dort immer oben.',
+    'Unter „Freunde“ siehst du auf einen Blick, wie viele Karten für dich und von dir passen. Auch Freundschaftsanfragen erscheinen dort.',
+    'Die Sammlung hat nur noch drei Reiter: Karten, Ordner und Decks. Versiegelte Produkte erreichst du über den Umschalter neben „Karten“.',
+    'Suche, Filter und Auswählen liegen in einer Zeile. Ein Tipp auf die Lupe öffnet das Suchfeld.'] },
   { version: '1.39', date: '2026-12-31', title: 'Binder aufschlagen', news: [
     'Beim Öffnen klappt das Cover auf, und die leeren Fächer liegen sofort da. Die Karten blenden an ihrem Platz ein.',
     'Binder und Master-Sets laden deutlich schneller, weil die Datenbank nur noch die Karten des Sets durchsieht.',

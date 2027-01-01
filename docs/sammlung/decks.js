@@ -51,14 +51,15 @@ export function initDecks(app) {
 
   // --- Übersicht ---
   function draw() {
-    if (!$('view-decks').hidden) drawList();
+    if (!$('decks').hidden) drawList();
     if ($('deck').open) drawDeck(); if ($('deck-pick').open) markPicked();
   }
   function drawList() {
-    if (!ready) { $('decks').replaceChildren(el('p', 'quiet', 'Decks gibt es, sobald die Datenbank aktualisiert ist und du verbunden bist.')); return; }
+    if (!ready) { $('decks-count').textContent = ''; $('decks').replaceChildren(el('p', 'quiet', 'Decks gibt es, sobald die Datenbank aktualisiert ist und du verbunden bist.')); return; }
     const add = el('button', 'folder add', '+ Neues Deck'); add.type = 'button'; add.onclick = () => edit(null);
-    const view = app.view();
-    $('decks').replaceChildren(...decks.filter(d => !view || d.game_id === view).map(d => {
+    const view = app.view(), list = decks.filter(d => !view || d.game_id === view);
+    $('decks-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'Deck' : 'Decks'}` : '';
+    $('decks').replaceChildren(...list.map(d => {
       const n = total(d), l = lacking(d), { size } = sizeOf(d);
       const fan = el('span', 'fan', ...d.cards.filter(c => c.kind !== 'energy').toSorted((a, b) => (b.best_price || 0) - (a.best_price || 0)).slice(0, 3).map(c => app.face(c)));
       const b = el('button', 'folder', fan, el('span', 'name', d.name), ...(!view && app.myGames().length > 1 ? [el('span', 'sub', GAMES[d.game_id]?.name || d.game_id)] : []), el('span', 'sub', `${n} von ${size} Karten`),
