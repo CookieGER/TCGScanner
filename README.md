@@ -281,6 +281,8 @@ Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis
 
 Bei Lorcana gibt es kein Vergleichsbild. Dort entscheiden der gelesene Name und der Abstand zum zweitbesten Treffer, es bleiben also mehr Karten zum Bestätigen.
 
+Von Hand sucht `search` in `scanner.js` nach Name, Nummer, Setname oder aufgedrucktem Kürzel („Geowaz JTG“). Die Kürzel kommen aus der Tabelle `sets` (`abbreviation`).
+
 Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
 
 #### Serien-Scan

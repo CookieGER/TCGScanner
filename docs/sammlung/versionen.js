@@ -1,6 +1,8 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.50', date: '2027-01-01', title: 'Beim Prüfen nach Setkürzel suchen', news: [
+    'Bei „Welche Karte ist es?“ kannst du jetzt auch das Kürzel eintippen, das auf der Karte steht, zum Beispiel „Geowaz JTG“ oder „JTG 81“. Die Reihenfolge ist egal.'] },
   { version: '1.49', date: '2027-01-01', title: 'Nach Illustrator sammeln', news: [
     'Automatische Ordner haben eine neue Regel „Illustrator“. Auch die Sammlung und die Wunschliste lassen sich danach filtern.',
     'Suche nach einem Namen, zum Beispiel „Arita“, und tippe auf „Illustrator“: Du siehst alle Karten, was du davon hast und was noch fehlt.',
