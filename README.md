@@ -40,6 +40,7 @@ Jede sichtbare Änderung bekommt einen Eintrag oben in `docs/sammlung/versionen.
 
 - Deutsche und englische Drucke sind dieselbe Karte mit derselben ID und demselben Preis, denn Cardmarket trennt sie nicht.
 - Japanische Karten sind eigene Karten mit dem Präfix `ja:` und eigenen Cardmarket-Preisen. Die App zeigt den deutschen Namen dazu, ersatzweise den englischen. Er stammt aus der Produktliste von Cardmarket oder der Pokédex-Nummer.
+- Bei einer Karte der Sammlung wechselt „Sprache“ zwischen Deutsch und Englisch direkt. Für Japanisch gibt es kein eindeutiges Gegenstück, dort schlägt `docs/sammlung/gegenstueck.js` Karten vor, sortiert nach Name, Illustrator, KP und Erscheinungstag. Der Eintrag bleibt derselbe (`openCard` mit `swapped`), nur Karte, Sprache und Ausführung ändern sich.
 - Die lateinischen Namen der japanischen Sets stehen in `tools/data/ja_sets.json`. Fehlt dort ein neues Set, erscheint der japanische Name.
 - Japanische Sets ohne Karten bei TCGdex fehlen. Sie kommen beim täglichen Lauf von selbst dazu, sobald TCGdex sie hat.
 

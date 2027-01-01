@@ -23,6 +23,7 @@ import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=7';
 import { initSetBinders } from './setbinder.js?v=16';
 import { initSealed } from './versiegelt.js?v=4';
+import { initCounterpart } from './gegenstueck.js?v=1';
 import { initComputer } from './computer.js?v=2';
 import { artistId, artistNames, artistsOf, drawnBy, initArtists, poolArgs } from './zeichner.js?v=1';
 
@@ -812,43 +813,49 @@ async function loadDetails(c) {
   details.set(c.card_id, { time: Date.now(), data }); return data;
 }
 
-async function openCard(c, existing = null, wish = null) {
-  c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true; $('variants').hidden = false;
-  const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
-  const markable = !existing && order.ready; order.drawOwned(markable ? others : []);
-  $('card-owned').textContent = others.length && !markable ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
-  $('card-friends').replaceChildren(...friends.describe(c, existing));
+// Die eigenen Angaben zu einer Karte, leer bei einer neuen.
+function fillEntry(existing) {
   $('quantity').value = existing?.quantity ?? 1; $('condition').value = existing?.condition ?? 'NM';
   $('purchase-price').value = existing?.purchase_price != null ? (existing.purchase_price / 100).toFixed(2).replace('.', ',') : '';
   $('purchase-date').value = existing?.purchase_date ?? ''; $('note').value = existing?.note ?? '';
   $('extra').open = !!(existing && (existing.purchase_price != null || existing.purchase_date || existing.note));
   drawExtra();
+  order.fillCard(existing); $('card-history').open = !!existing;
+}
+
+// swapped: Im offenen Fenster wechselt ein Eintrag der Sammlung auf eine andere Karte. Was eingetragen ist, bleibt stehen.
+async function openCard(c, existing = null, wish = null, swapped = false) {
+  c = { ...c, lang: c.lang || 'de' }; card = c; item = existing; variants = []; prints = []; drawHead(); $('card-lang-row').hidden = true; $('variants').hidden = false;
+  const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
+  const markable = !existing && order.ready; order.drawOwned(markable ? others : []);
+  $('card-owned').textContent = others.length && !markable ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
+  $('card-friends').replaceChildren(...friends.describe(c, existing));
+  if (!swapped) fillEntry(existing);
   $('save').textContent = existing ? 'Speichern' : 'Hinzufügen'; $('save').disabled = true;
   $('remove').hidden = !existing; $('remove').textContent = 'Aus der Sammlung entfernen';
-  order.fillCard(existing); $('card-history').open = !!existing;
   const wished = wish || order.wishesFor(c)[0]; $('wish-open').disabled = true;
   $('wish-open').textContent = wished ? 'Wunsch ändern' : 'Wünschen'; $('wish-open').onclick = () => order.openWish(c, variants, wished);
-  $('card-other').hidden = true; $('card-error').textContent = ''; drawArtists(existing?.illustrator); trend.clearCard();
+  $('card-other').hidden = true; $('card-error').textContent = ''; drawArtists(existing?.card_id === c.card_id ? existing.illustrator : ''); trend.clearCard();
   // Bis alle Angaben da sind, halten graue Zeilen den Platz und der Rest bleibt unsichtbar. So rutscht nichts unter dem Finger weg.
   const kept = details.get(c.card_id), ready = kept && Date.now() - kept.time < HOUR ? kept.data : null, bar = () => el('div', 'variant');
   $('card').classList.toggle('loading', !ready); $('card-prices').replaceChildren(...(ready ? [] : Array.from({ length: 6 }, (_, n) => el(n % 2 ? 'dd' : 'dt', '', '\u00a0'))));
   $('variants').lastElementChild.replaceChildren(...(ready ? [] : [bar(), bar()]));
-  $('card').showModal(); $('card').scrollTop = 0; seatToast();
+  if (!swapped) $('card').showModal(); $('card').scrollTop = 0; seatToast();
   try {
     const [vs, ps, ts, st, [made]] = ready || await loadDetails(c);
     if (card !== c) return; drawArtists(made?.illustrator);
-    const preset = existing?.variant_key ?? wish?.variant_key ?? c.variant_key;
     variants = arrange(vs, ps);
+    const preset = existing?.card_id === c.card_id ? existing.variant_key : existing ? variants.find(v => v.finish === existing.finish)?.variant_key : wish?.variant_key ?? c.variant_key;
     if (!variants.length) throw new Error('Zu dieser Karte fehlt die Ausführung in der Datenbank.');
     $('variants').lastElementChild.replaceChildren(...variants.map((v, n) => {
       const r = el('input'); r.type = 'radio'; r.name = 'variant'; r.value = v.variant_key; r.checked = preset ? v.variant_key === preset : n === 0; r.onchange = () => { drawPrices(); drawImage(); };
       return el('label', 'variant', r, el('span', '', variantName(v)), el('span', '', money(v.price?.price)));
     }));
     $('variants').hidden = variants.length < 2;   // Gibt es nur eine, nennt drawHead sie neben dem Bild.
-    // Deutsch und Englisch sind dieselbe Karte, hier lässt sich die Sprache noch ändern.
+    // Deutsch und Englisch sind dieselbe Karte. Für die übrigen Sprachen sucht man bei Karten der Sammlung das Gegenstück aus.
     prints = ts.map(t => ({ ...t, set_name: st.find(s => s.lang === t.lang)?.name || c.set_name })).filter(t => LANGS[t.lang]);
-    $('card-lang').replaceChildren(...Object.keys(LANGS).filter(l => prints.some(t => t.lang === l)).map(l => new Option(LANGS[l], l)));
-    $('card-lang').value = c.lang; $('card-lang-row').hidden = prints.length < 2;
+    $('card-lang').replaceChildren(...Object.keys(LANGS).filter(l => prints.some(t => t.lang === l) || existing && GAMES[gameId(c.card_id)].langs.includes(l)).map(l => new Option(LANGS[l], l)));
+    $('card-lang').value = c.lang; $('card-lang-row').hidden = $('card-lang').length < 2;
     Object.assign(card, prints.find(t => t.lang === c.lang)); drawHead();
     drawPrices(); $('save').disabled = $('wish-open').disabled = false;
   } catch (e) { if (card === c) { $('card-error').textContent = message(e); $('variants').lastElementChild.replaceChildren(); $('card-prices').replaceChildren(); } }
@@ -887,7 +894,15 @@ function drawHead() {
   drawImage();
   $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' && !card.rarity.includes(' / ') ? ', ' + card.rarity : ''}${variants.length === 1 ? ', ' + variantName(variants[0]) : ''}`;
 }
-$('card-lang').onchange = () => { Object.assign(card, prints.find(t => t.lang === $('card-lang').value)); drawHead(); };
+$('card-lang').onchange = () => {
+  const next = $('card-lang').value, print = prints.find(t => t.lang === next), from = card, entry = item;
+  if (print) { Object.assign(card, print); drawHead(); return; }
+  $('card-lang').value = card.lang;   // Gilt erst, wenn eine Karte gewählt ist
+  const swap = c => { if (card === from && $('card').open) openCard(c, entry, null, true); };
+  // Zurück zur gespeicherten Karte geht es ohne Auswahl.
+  const saved = entry.card_id !== card.card_id && details.get(entry.card_id)?.data[2].find(t => t.lang === next);
+  if (saved) swap({ ...entry, ...saved }); else chooseCounterpart(card, prints.flatMap(t => [t.name, ...(t.other_names || [])]), next, swap);
+};
 const chosenVariant = () => variants.find(v => v.variant_key === $('card-form').elements.variant?.value) ?? variants.find(v => v.variant_key === document.querySelector('[name=variant]:checked')?.value);
 
 function drawPrices() {
@@ -1043,6 +1058,9 @@ const alarm = initAlarm({
 const scan = initScan({
   sets: () => sets, openCard, pocket, el, ownedCount, numberOf, language: () => lang, game: () => game, playing: () => playable().length > 1 && GAMES[game].name, askGame: () => chooseGame('scan'), userId: () => user?.id, cards, message, variantName, lookup, addMany,
   folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
+});
+const chooseCounterpart = initCounterpart({
+  get db() { return db; }, el, check, message, pocket, numberOf, setName, sets: () => sets, owned: ownedCount,
 });
 const calendar = initCalendar({
   el, sets: () => sets, language: () => lang, game: () => game, setName, openSet: showSet,

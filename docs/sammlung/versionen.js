@@ -3,6 +3,10 @@
 export const VERSIONS = [
   { version: '1.50', date: '2027-01-01', title: 'Beim Prüfen nach Setkürzel suchen', news: [
     'Bei „Welche Karte ist es?“ kannst du jetzt auch das Kürzel eintippen, das auf der Karte steht, zum Beispiel „Geowaz JTG“ oder „JTG 81“. Die Reihenfolge ist egal.'] },
+  { version: '1.50', date: '2027-01-01', title: 'Sprache einer Karte ändern', news: [
+    'In jeder Karte deiner Sammlung lässt sich unter „Sprache“ jetzt auch zwischen Japanisch und Deutsch oder Englisch wechseln.',
+    'Japanische Karten haben eigene Nummern. Die App schlägt deshalb passende Karten vor, und du tippst auf die richtige.',
+    'Anzahl, Zustand, Kaufpreis, Notiz, Ordner und Tauschvormerkung bleiben erhalten. Bild und Preis wechseln mit.'] },
   { version: '1.49', date: '2027-01-01', title: 'Nach Illustrator sammeln', news: [
     'Automatische Ordner haben eine neue Regel „Illustrator“. Auch die Sammlung und die Wunschliste lassen sich danach filtern.',
     'Suche nach einem Namen, zum Beispiel „Arita“, und tippe auf „Illustrator“: Du siehst alle Karten, was du davon hast und was noch fehlt.',
