@@ -201,7 +201,7 @@ export async function findCards(scanner, src, picture, step = () => {}) {
     let quad = scaled(c.exact || quadOf(c));
     if (c.exact) { // jetzt sitzt der Ausschnitt genau: ähnliche Karten und andere Sprachen fair vergleichen
       const card = cutCard(src, quad, 315, 440); c.vectors = scanner.vectors(card); free(card);
-      const rows = scanner.closest([c.vectors], 6), pictures = await Promise.all(rows.map(row => picture(row)));
+      const rows = scanner.closest([c.vectors], 6), pictures = await Promise.all(rows.map(row => picture(row))); c.blind = rows.filter((_, i) => !pictures[i]);
       rows.forEach((row, i) => { const r = pictures[i] && align(photo, pictures[i], c.exact); if (!r) return; c.checked[row] = Math.max(c.checked[row] || 0, r.score); if (r.score > c.match) { c.match = r.score; quad = scaled(r.quad); } });
     }
     if (c.match < MATCH && (!c.vectors || c.flat < 3.2 || c.v < 0.5)) continue;
@@ -248,10 +248,10 @@ export async function resolveCard(scanner, src, c, lang, picture) {
     if (there[0].number || (better && (there[0].match > first.match + 0.015 || there[0].name >= 0.8))) results = there;
   }
   // Der Namenszug auf dem Vergleichsbild ist deutsch, der auf der Karte nicht (oder umgekehrt).
-  let doubt = false, print = null; const plainly = results;
+  let doubt = false, print = null, lettering = null; const plainly = results;
   if (matched) {
     const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.pictureLang(row);
-    const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n);
+    const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n); lettering = fit;
     if (fit != null && first.lang === 'ja' && from !== 'ja' && !first.number) {
       if (fit > 0.55) { // Bevor die Sprache wechselt, zählt noch die Nummer: Japanische Sets haben andere.
         if (!numbers.ja?.length) { try { await readAll('ja'); } catch { numbers.ja = []; } }
@@ -292,6 +292,14 @@ export async function resolveCard(scanner, src, c, lang, picture) {
       }
     }
   }
+  // Japanische Karte, deren eigenes Vergleichsbild gerade fehlt (kein Netz, noch nicht abgelegt): Der deutsche Druck mit demselben Motiv
+  // gewinnt dann den genauen Abgleich. Passt seine Schrift nicht, stehen die japanischen vorn und warten auf Bestätigung.
+  if (matched && c.blind?.length && c.vectors && results[0].lang !== 'ja' && !results[0].number && results[0].name < 0.65 && !(lettering >= 0.6)) {
+    const blind = new Set(c.blind); scanner.setLang('ja'); const image = scanner.compare([c.vectors]);
+    const twin = scanner.cards.map((card, i) => ({ card, set: scanner.sets[card.s], score: image[i], name: 0, number: false, sure: false, match: 0, lang: 'ja' }))
+      .filter(r => r.score > 0.6 && r.card.v.some(row => blind.has(row))).sort((a, b) => b.score - a.score).slice(0, 3);
+    if (twin.length) { doubt = true; results = [...twin, ...results]; }
+  }
   const l = results[0].lang; scanner.setLang(l); let [top] = results;
   if (matched) { // sicher, wenn keine zweite Karte mit demselben Bild infrage kommt oder die Nummer entscheidet
     top.sure = !doubt && top.match >= (top.number || top.name >= 0.65 ? MATCH : CLEAR) && (top.number || !twins(results));
@@ -330,7 +338,7 @@ export async function resolveFrames(scanner, frames, lang, picture, margin) {
     const vectors = quads.slice(0, 2).map(q => { const card = cutCard(src, q, 315, 440), v = scanner.vectors(card); free(card); return v; });
     const rows = scanner.closest(vectors, 8), pictures = await Promise.all(rows.map(row => picture(row))); let top = { match: 0, quad: quads[0] };
     rows.forEach((row, i) => { if (pictures[i]) for (const q of quads) { const r = align(photo, pictures[i], q.map(p => [p[0] * z, p[1] * z])); if (!r || r.score <= (checked[row] || 0)) continue; checked[row] = r.score; if (r.score > top.match) top = { match: r.score, quad: r.score > 0.58 ? r.quad.map(p => [p[0] / z, p[1] / z]) : quads[0] }; } });
-    if (!best || top.match > best.c.match) best = { src, c: { ...top, checked, vectors: vectors[0], flat: 99, tries: quads.slice(1, 2) } };
+    if (!best || top.match > best.c.match) best = { src, c: { ...top, checked, blind: rows.filter((_, i) => !pictures[i]), vectors: vectors[0], flat: 99, tries: quads.slice(1, 2) } };
     if (top.match >= MATCH) break;
     await new Promise(r => setTimeout(r));
   }

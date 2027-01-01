@@ -263,7 +263,7 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 1. `docs/binder.js` sucht Rechtecke im Kartenformat. Alle Karten einer Seite sind etwa gleich groß, das sortiert Fächer, Nähte und Toploader aus.
 2. Das Bildmodell schlägt je Fundstelle Karten vor. `docs/align.js` legt deren Vergleichsbild (von TCGdex geladen) genau auf das Foto. Die Übereinstimmung entscheidet: richtige Karten erreichen meist über 0,75, falsche selten 0,6. Die Schwelle ist `MATCH`.
 3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
-4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
+4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild. Fehlt das eigene Bild einer japanischen Karte, stehen die ähnlichsten japanischen Karten oben und warten auf Bestätigung.
 
 Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis. Den Druck bestimmen Nummer und Setkürzel unten links, sonst wählt man ihn aus. Bei Yu-Gi-Oh! ist es ebenso, dort steht die Nummer unter dem Bild (`LOB-DE005`). Die Seltenheit erkennt der Scanner nicht.
 

@@ -1,5 +1,5 @@
 // Prüfliste für viele Karten auf einmal: eine ganze Binderseite oder eine Serie einzeln fotografierter Karten.
-import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=7';
+import { findCards, photo, resolveCard, resolveFrames } from '../binder.js?v=8';
 import { MARGIN } from '../capture.js?v=14';
 import { readStand, saveStand } from './geraet.js?v=2';
 import { prepareCard } from '../align.js?v=2';
