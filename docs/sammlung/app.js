@@ -18,6 +18,7 @@ import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
 import { artOf, FINISH, FINISHES, gameId, GAMES, LANGS, numberOf, pictureUrl, queryOf, RARITIES, splitOf } from './spiele.js?v=6';
+import { flag } from './fahnen.js?v=1';
 import { stampName } from './stempel.js?v=1';
 import { isPrivate, showLater, usePictures } from './bilder.js?v=4';
 import { initProfile, portrait } from './profil.js?v=7';
@@ -892,6 +893,7 @@ function bigFace(c) {
 function drawHead() {
   $('price-note').textContent = gameId(card.card_id) !== 'pokemon' ? 'Preise von Cardmarket, alle Sprachen und Zustände zusammen.' : card.lang === 'ja' ? 'Preise von Cardmarket für die japanische Karte, alle Zustände zusammen.' : 'Preise von Cardmarket. Sie fassen Zustände und alle Sprachen außer Japanisch zusammen.';
   $('card-name').textContent = card.name;
+  $('card-lang-shown').innerHTML = `${flag(card.lang)}${card.lang.toUpperCase()}<svg viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></svg>`;
   drawImage();
   $('card-set').textContent = `${translation(card) ? translation(card) + ', ' : ''}${setName(card)} ${numberOf(card)}${card.rarity && card.rarity !== 'Keine' && !card.rarity.includes(' / ') ? ', ' + card.rarity : ''}${variants.length === 1 ? ', ' + variantName(variants[0]) : ''}`;
 }
