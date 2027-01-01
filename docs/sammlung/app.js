@@ -1,8 +1,8 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=22';
 import { initTrend } from './verlauf.js?v=10';
-import { initOrder } from './ordnung.js?v=21';
-import { initBackup } from './sicherung.js?v=14';
+import { initOrder } from './ordnung.js?v=22';
+import { initBackup } from './sicherung.js?v=15';
 import { initFriends } from './freunde.js?v=18';
 import { initDeal } from './tausch.js?v=8';
 import { initTrades } from './abschluss.js?v=1';

@@ -86,6 +86,15 @@ export function initOrder(app) {
     const there = folderOf({ artist, game });
     if (there) { app.showCollection(); setScope(there.id); } else editFolder(null, null, { artist: name, game }, name);
   }
+  // Bestellte Karten liegen bis zur Ankunft im Ordner „Unterwegs“ (sicherung.js). Ist alles da, fällt der Ordner weg. Ein Teil geht über „Auswählen“ und „Einsortieren“.
+  const arriving = f => !!f && !f.rules && f.name.toLowerCase() === 'unterwegs';
+  $('folder-arrived').onclick = async () => {
+    const b = $('folder-arrived'), here = folder();
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich alles da? Der Ordner wird aufgelöst.'; return; }
+    b.disabled = true;
+    try { check(await app.db.from('folders').delete().eq('id', here.id)); setScope('all'); app.toast('Alle Karten sind da'); await app.refresh(); } catch (e) { app.toast(message(e)); }
+    b.disabled = false;
+  };
   $('folder-back').onclick = () => setScope('folders');
   function drawScopes() {
     const here = folder();
@@ -95,6 +104,7 @@ export function initOrder(app) {
     for (const b of $('kinds').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
     $('decks').hidden = $('decks-head').hidden = scope !== 'decks';
     $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || ''; $('folder-rule-shown').hidden = !here?.rules; $('folder-rule-shown').textContent = here?.rules ? `Automatisch: ${describe(here.rules)}` : ''; $('folder-artist').hidden = !here?.rules?.artist;
+    $('folder-arrived').hidden = !arriving(here) || !contents(here).length; $('folder-arrived').textContent = 'Alles angekommen'; $('folder-arrived').dataset.armed = '';
     $('folders').hidden = $('folders-head').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
