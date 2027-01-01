@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=51">
 <link rel="stylesheet" id="computer" href="computer.css?v=7" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -264,6 +264,13 @@
       <button id="save" class="primary"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="twin" aria-labelledby="twin-title">
+  <header class="top"><h2 id="twin-title"></h2><button type="button" class="plain" data-close>Abbrechen</button></header>
+  <input id="twin-query" type="search" placeholder="Nicht dabei? Name, Set oder Nummer" autocomplete="off" autocorrect="off" enterkeyhint="search">
+  <p id="twin-note" class="quiet" role="status"></p>
+  <div id="twin-list" class="page"></div>
 </dialog>
 
 <dialog id="sealed" aria-labelledby="sealed-name">
@@ -710,6 +717,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=60"></script>
+<script type="module" src="app.js?v=61"></script>
 </body>
 </html>
