@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=55">
+<link rel="stylesheet" href="style.css?v=56">
 <link rel="stylesheet" id="computer" href="computer.css?v=9" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -462,6 +462,8 @@
     <div class="stack tight"><span class="quiet" id="binder-kind-label">Was gehört hinein?</span>
       <div id="binder-kind" class="segments" role="group" aria-labelledby="binder-kind-label"><button type="button" data-master="true">Master-Set</button><button type="button" data-master="false">Jede Karte einmal</button></div>
       <span class="quiet">Im Master-Set hat jede Ausführung ihr eigenes Fach, also Normal, Holo und Reverse.</span></div>
+    <div id="binder-langs-row" class="stack tight"><span class="quiet" id="binder-langs-label">Welche Sprachen zählen?</span>
+      <div id="binder-langs" class="segments" role="group" aria-labelledby="binder-langs-label"><button type="button" data-any="false"></button><button type="button" data-any="true"></button></div></div>
     <div class="stack tight"><span class="quiet" id="binder-pockets-label">Fächer je Seite</span>
       <div id="binder-pockets" class="segments" role="group" aria-labelledby="binder-pockets-label"><button type="button" data-pockets="4">4</button><button type="button" data-pockets="9">9</button><button type="button" data-pockets="12">12</button></div></div>
     <div id="binder-look"><button id="binder-cover" type="button" aria-haspopup="dialog"></button></div>
@@ -736,6 +738,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=66"></script>
+<script type="module" src="app.js?v=67"></script>
 </body>
 </html>

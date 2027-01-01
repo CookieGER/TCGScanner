@@ -1,7 +1,8 @@
 // Set-Binder: Jede Karte eines Sets hat ihr festes Fach. Was fehlt, liegt blass darin.
 // Gespeichert ist nur, welche Binder es gibt und welches Cover sie haben (cover.js). Den Inhalt berechnet die App aus Katalog und Sammlung.
 import { artOf, gameId, GAMES } from './spiele.js?v=6';
-import { initWants } from './cardmarket.js?v=10';
+import { flag } from './fahnen.js?v=1';
+import { initWants } from './cardmarket.js?v=11';
 import { initCovers } from './cover.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -17,9 +18,12 @@ export function initSetBinders(app) {
   let generation = 0;   // zählt Kontowechsel, damit nichts vom vorigen Konto ankommt
   const contents = new Map(), left = new Map();   // Karten je Set und Sprache, zuletzt offene Seite je Binder
   // Spalten in der Reihenfolge, in der sie dazukamen. level sagt, wie viele davon die Datenbank schon kennt.
-  const COLUMN_SETS = ['id,set_id,lang,master,pockets,created_at', ',color,emoji,cover_card,photo', ',place', ',logo'];
+  const COLUMN_SETS = ['id,set_id,lang,master,pockets,created_at', ',color,emoji,cover_card,photo', ',place', ',logo', ',any_lang'];
   let level = 0;
-  const best = b => app.items().filter(i => i.set_id === b.set_id && i.lang === b.lang && artOf(i)).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
+  // Welche Sprachen ein Fach füllen. Deutsch und Englisch teilen sich im Katalog die Karten, japanische Sets sind eigene.
+  const shared = lang => lang === 'ja' ? ['ja'] : ['de', 'en'], langsOf = b => b.any_lang ? shared(b.lang) : [b.lang];
+  const langText = b => b.any_lang ? `, ${shared(b.lang).map(l => app.langs[l]).join(' und ')}` : '';
+  const best = b => app.items().filter(i => i.set_id === b.set_id && langsOf(b).includes(i.lang) && artOf(i)).toSorted((a, c) => (c.price || 0) - (a.price || 0))[0];
   const covers = initCovers({ get db() { return app.db; }, el, check, message: app.message, toast: app.toast, face: app.face, title: app.title, movable: () => level >= 2, titled: () => level >= 3, best, titleOf, cardsOf: async b => (await content(b)).map(c => c.card),
     saved(row) { binders = binders.map(b => b.id === row.id ? row : b); $('binder-edit').close(); app.changed(); load(); } });
   const current = () => binders.find(b => b.id === openId);
@@ -69,10 +73,16 @@ export function initSetBinders(app) {
   }
   // Fächer eines Binders. tag nennt die Ausführung, wenn eine Karte mehrere Fächer hat.
   function pocketsOf(b, list) {
-    const have = new Set(app.items().filter(i => i.lang === b.lang).map(i => b.master ? `${i.card_id} ${i.variant_key}` : i.card_id));
+    const langs = langsOf(b), have = new Map();
+    for (const i of app.items()) if (langs.includes(i.lang)) { const key = b.master ? `${i.card_id} ${i.variant_key}` : i.card_id; have.set(key, [...(have.get(key) || []), i]); }
+    // Im Fach liegt die Karte in der Sprache des Binders. Gibt es sie nur in der anderen, liegt diese darin.
+    const filled = (p, key) => {
+      const own = have.get(key) || [], copy = !own.length || own.some(i => i.lang === b.lang) ? null : own.find(i => i.image_url) || own[0];
+      return { ...p, langs, lang: copy?.lang || b.lang, ...(copy && { name: copy.name, image_url: copy.image_url || p.image_url }), owned: own.length > 0, copies: own.reduce((n, i) => n + i.quantity, 0) };
+    };
     return list.flatMap(({ card, variants }) => b.master
-      ? variants.map(v => ({ ...card, ...v, lang: b.lang, tag: variants.length > 1 && v.finish !== 'normal' ? app.variantName(v) : '', owned: have.has(`${card.card_id} ${v.variant_key}`) }))
-      : [{ ...card, lang: b.lang, variant_key: null, tag: '', owned: have.has(card.card_id) }]);
+      ? variants.map(v => filled({ ...card, ...v, tag: variants.length > 1 && v.finish !== 'normal' ? app.variantName(v) : '' }, `${card.card_id} ${v.variant_key}`))
+      : [filled({ ...card, variant_key: null, tag: '' }, card.card_id)]);
   }
 
   // --- Übersicht unter „Ordner“ ---
@@ -88,7 +98,7 @@ export function initSetBinders(app) {
     if (!$('binders').hidden) {
       const tiles = binders.filter(b => !app.view() || gameId(b.set_id) === app.view()).map(b => {
         const p = progress.get(b.id), front = covers.draw(b), bar = el('progress'); bar.max = p?.total || 1; bar.value = p?.owned || 0; bar.setAttribute('aria-label', 'Gesammelt');
-        const tile = el('button', 'folder', front, el('span', 'name', nameOf(b)), el('span', 'sub', b.master ? 'Master-Set' : 'Jede Karte'), el('span', 'sub', p ? `${p.owned} von ${p.total}` : ''), bar);
+        const tile = el('button', 'folder', front, el('span', 'name', nameOf(b)), el('span', 'sub', (b.master ? 'Master-Set' : 'Jede Karte') + langText(b)), el('span', 'sub', p ? `${p.owned} von ${p.total}` : ''), bar);
         tile.type = 'button'; tile.onclick = () => show(b.id);
         // Die Karten sind schon unterwegs, bevor der Klick oder Tipp fertig ist.
         const ahead = () => { content(b).catch(() => {}); }; let rest; tile.onpointerdown = ahead;
@@ -107,7 +117,12 @@ export function initSetBinders(app) {
   let editing = null;
   const press = (id, key, value) => { for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset[key] === String(value))); };
   const pressed = (id, key) => [...$(id).children].find(b => b.getAttribute('aria-pressed') === 'true').dataset[key];
-  for (const id of ['binder-kind', 'binder-pockets']) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { for (const o of $(id).children) o.setAttribute('aria-pressed', String(o === b)); $('binder-error').textContent = ''; } };
+  for (const id of ['binder-kind', 'binder-langs', 'binder-pockets']) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { for (const o of $(id).children) o.setAttribute('aria-pressed', String(o === b)); $('binder-error').textContent = ''; } };
+  // Die Wahl gibt es nur, wo beide Sprachen dieselben Karten haben.
+  function drawLangs(lang, any) {
+    $('binder-langs-row').hidden = level < 4 || shared(lang).length < 2; const [one, both] = $('binder-langs').children;
+    one.textContent = `Nur ${app.langs[lang]}`; both.textContent = `Auch ${app.langs[shared(lang).find(l => l !== lang)] || ''}`; press('binder-langs', 'any', any);
+  }
   function fillSets(lang, chosen) {
     const game = $('binder-game').value, of = app.sets().filter(s => gameId(s.id) === game).flatMap(s => s.set_texts.filter(t => t.lang === lang).map(t => ({ id: s.id, series: t.series_name || 'Weitere', name: app.setName({ ...s, set_id: s.id, set_name: t.name, lang }) })));
     const begun = new Set(app.items().filter(i => i.lang === lang).map(i => i.set_id)), groups = new Map([['Angefangen', of.filter(s => begun.has(s.id))]]);
@@ -118,24 +133,24 @@ export function initSetBinders(app) {
   function fillLangs(chosen) {
     const langs = GAMES[$('binder-game').value].langs; $('binder-lang').replaceChildren(...langs.map(l => new Option(app.langs[l], l))); $('binder-lang').value = langs.includes(chosen) ? chosen : langs[0];
   }
-  $('binder-game').onchange = () => { fillLangs($('binder-lang').value); fillSets($('binder-lang').value); };
+  $('binder-game').onchange = () => { fillLangs($('binder-lang').value); fillSets($('binder-lang').value); drawLangs($('binder-lang').value, pressed('binder-langs', 'any')); };
   function create(set_id, lang = app.language(), master = true) {
     editing = null; $('binder-edit-title').textContent = 'Neuer Set-Binder'; $('binder-save').textContent = 'Binder anlegen'; $('binder-remove').hidden = true; $('binder-error').textContent = '';
     $('binder-look').hidden = true; $('binder-which').hidden = $('binder-set').disabled = false; const game = set_id ? gameId(set_id) : app.view() || app.game(), some = [...new Set([...app.myGames(), game])];
-    $('binder-game').replaceChildren(...some.map(g => new Option(GAMES[g].name, g))); $('binder-game').value = game; $('binder-game-row').hidden = some.length < 2; fillLangs(lang); fillSets($('binder-lang').value, set_id); press('binder-kind', 'master', master); press('binder-pockets', 'pockets', 9); $('binder-edit').showModal();
+    $('binder-game').replaceChildren(...some.map(g => new Option(GAMES[g].name, g))); $('binder-game').value = game; $('binder-game-row').hidden = some.length < 2; fillLangs(lang); fillSets($('binder-lang').value, set_id); press('binder-kind', 'master', master); drawLangs($('binder-lang').value, false); press('binder-pockets', 'pockets', 9); $('binder-edit').showModal();
   }
-  $('binder-lang').onchange = () => fillSets($('binder-lang').value, $('binder-set').value);
+  $('binder-lang').onchange = () => { fillSets($('binder-lang').value, $('binder-set').value); drawLangs($('binder-lang').value, pressed('binder-langs', 'any')); };
   $('binder-change').onclick = () => {
     $('binder-set').disabled = true;   // Ein leeres Pflichtfeld würde das Speichern sonst unbemerkt verhindern.
     editing = current(); $('binder-edit-title').textContent = 'Binder bearbeiten'; $('binder-save').textContent = 'Speichern'; $('binder-which').hidden = true; $('binder-error').textContent = '';
     $('binder-look').hidden = !level; $('binder-cover').replaceChildren(covers.draw(editing), el('span', '', 'Cover gestalten'));
     $('binder-remove').hidden = false; $('binder-remove').textContent = 'Binder löschen'; $('binder-remove').dataset.armed = '';
-    press('binder-kind', 'master', editing.master); press('binder-pockets', 'pockets', editing.pockets); $('binder-edit').showModal();
+    press('binder-kind', 'master', editing.master); drawLangs(editing.lang, !!editing.any_lang); press('binder-pockets', 'pockets', editing.pockets); $('binder-edit').showModal();
   };
   $('binder-cover').onclick = () => covers.open(editing);
   $('binder-form').onsubmit = async e => {
     e.preventDefault(); $('binder-save').disabled = true; $('binder-error').textContent = '';
-    const row = { master: pressed('binder-kind', 'master') === 'true', pockets: Number(pressed('binder-pockets', 'pockets')) };
+    const row = { master: pressed('binder-kind', 'master') === 'true', pockets: Number(pressed('binder-pockets', 'pockets')), ...(level >= 4 && { any_lang: !$('binder-langs-row').hidden && pressed('binder-langs', 'any') === 'true' }) };
     const id = editing?.id;
     try {
       const table = app.db.from('binders');
@@ -193,7 +208,7 @@ export function initSetBinders(app) {
     const known = contents.get(keyOf(b)), p = progress.get(b.id), fresh = !loaded;
     if (known) { shown = pocketsOf(b, known.list); loaded = true; trouble = ''; clearTimeout(slow); }
     page = Math.min(page, Math.max(0, count() - 1));
-    const missing = shown.filter(p => !p.owned), wished = c => app.wishes().some(w => w.card_id === c.card_id && w.lang === c.lang && (!w.variant_key || !c.variant_key || w.variant_key === c.variant_key));
+    const missing = shown.filter(p => !p.owned), wished = c => app.wishes().some(w => w.card_id === c.card_id && c.langs.includes(w.lang) && (!w.variant_key || !c.variant_key || w.variant_key === c.variant_key));
     const owned = loaded ? shown.length - missing.length : p?.owned || 0;
     $('binder-note').textContent = !loaded ? trouble || (p ? `${owned} von ${p.total}` : 'Karten werden geladen') : !shown.length ? 'Zu diesem Set gibt es in dieser Sprache noch keine Karten.' : missing.length ? `${owned} von ${shown.length}, Fehlendes etwa ${money(missing.reduce((n, p) => n + (p.price || 0), 0))}` : `Vollständig, alle ${shown.length} Fächer sind gefüllt`;
     scroller.setAttribute('aria-busy', String(!loaded && !trouble)); scroller.classList.toggle('waiting', !loaded);
@@ -206,8 +221,8 @@ export function initSetBinders(app) {
       scroller.replaceChildren(cover, ...Array.from({ length: count() }, (_, n) => { const leaf = el('section', 'leaf', el('div', 'sheet', ...empty(b.pockets))); leaf.setAttribute('aria-label', `Seite ${n + 1}`); return leaf; }), ...(count() % 2 ? [] : [el('div', 'leaf inside')]));
       go(page, false);
     }
-    leaves()[0].querySelector('.inside-text').replaceChildren(el('b', '', nameOf(b)), el('span', '', b.master ? 'Master-Set' : 'Jede Karte einmal'), el('span', 'figure', `${Math.floor(owned / (total() || 1) * 100)} %`));
-    const now = loaded && JSON.stringify([b.id, b.pockets, b.master, shown.map(p => [p.card_id, p.variant_key, p.owned, p.price, !p.owned && wished(p)])]);
+    leaves()[0].querySelector('.inside-text').replaceChildren(el('b', '', nameOf(b)), el('span', '', (b.master ? 'Master-Set' : 'Jede Karte einmal') + langText(b)), el('span', 'figure', `${Math.floor(owned / (total() || 1) * 100)} %`));
+    const now = loaded && JSON.stringify([b.id, b.pockets, b.master, shown.map(p => [p.card_id, p.variant_key, p.owned, p.price, !p.owned && wished(p), p.copies, p.lang, p.image_url])]);
     if (loaded && now !== drawn) {
       drawn = now;
       for (let n = 0; n < count(); n++) { const filled = onPage(n).map(p => pocket(p, wished(p), fresh)); leaves()[n + 1].firstChild.replaceChildren(...filled, ...empty(b.pockets - filled.length)); }
@@ -220,8 +235,10 @@ export function initSetBinders(app) {
     if (image && !image.complete) { image.classList.add('coming'); image.addEventListener('load', () => image.classList.remove('coming'), { once: true }); }
     if (!p.owned) b.append(el('span', 'gap-label', el('b', '', app.numberOf(p)), ...(p.tag ? [el('span', '', p.tag)] : []), el('span', '', p.price == null ? 'kein Preis' : money(p.price))));
     else if (p.tag) b.append(el('span', 'tag', p.tag));
+    if (p.copies > 1) { const s = el('span', 'count', String(p.copies)); s.setAttribute('aria-hidden', 'true'); b.append(s); }
+    if (p.owned && p.lang !== current().lang) { const s = el('span', 'foreign'); s.innerHTML = flag(p.lang); b.append(s); }
     if (wished && !p.owned) { const s = el('span', 'star', '★'); s.setAttribute('aria-hidden', 'true'); b.append(s); }
-    b.type = 'button'; b.setAttribute('aria-label', `${app.title(p)} ${app.numberOf(p)}${p.tag ? `, ${p.tag}` : ''}, ${p.owned ? 'vorhanden' : `fehlt${wished ? ', auf der Wunschliste' : ''}, ${money(p.price)}`}`);
+    b.type = 'button'; b.setAttribute('aria-label', `${app.title(p)} ${app.numberOf(p)}${p.tag ? `, ${p.tag}` : ''}, ${p.owned ? `${p.copies > 1 ? `${p.copies} Stück` : 'vorhanden'}${p.lang === current().lang ? '' : `, ${app.langs[p.lang]}`}` : `fehlt${wished ? ', auf der Wunschliste' : ''}, ${money(p.price)}`}`);
     b.onclick = () => app.openCard({ ...p, variant_key: p.variant_key || undefined }); return b;
   }
 
