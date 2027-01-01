@@ -12,7 +12,7 @@ import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=3';
 import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=42';
+import { initVersions } from './versionen.js?v=43';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
@@ -516,9 +516,9 @@ $('set-master').onclick = $('set-mode').onclick = () => {
 const missingFunction = e => ['PGRST202', '42883'].includes(e?.code) ? 'Master-Sets gibt es, sobald die Datenbank aktualisiert ist.' : message(e);
 // Fortschritt aller Sets. Er gilt, bis sich Sammlung oder Sprache ändern.
 async function loadProgress() {
-  const mine = { items, lang, sets: null }; progress = mine;
+  const mine = { items, lang, game, sets: null }; progress = mine;
   try {
-    const rows = await paged(() => db.rpc('master_progress', { p_lang: lang }).order('set_id')); if (progress !== mine) return;
+    const rows = await paged(() => db.rpc('master_progress', { p_lang: lang, p_game: game }).order('set_id')); if (progress !== mine) return;
     mine.sets = new Map(rows.map(r => [r.set_id, r]));
   } catch (e) { if (progress !== mine) return; mine.error = missingFunction(e); }
   if (!openSet && !$('query').value.trim()) drawSets();
@@ -714,7 +714,7 @@ function fold(name, list, first, row) {
 function showSet(s) { sealed.show(false); openSet = s; whole = null; $('set-tile').hidden = true; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
 function drawSets() {
   if (sealed.searching) return;
-  if (master && (progress?.items !== items || progress.lang !== lang)) loadProgress();
+  if (master && (progress?.items !== items || progress.lang !== lang || progress.game !== game)) loadProgress();
   $('search-note').textContent = master ? progress.error || `Jede Karte zählt in jeder Ausführung, also ${GAMES[game].finishes} einzeln.` : '';
   const have = new Map();
   for (const i of items) if (i.lang === lang) have.set(i.set_id, (have.get(i.set_id) || new Set()).add(i.card_id));

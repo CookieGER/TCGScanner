@@ -294,6 +294,8 @@ Die Skripte in `tools/` laden die Kartenbilder von TCGdex, berechnen die Bildvek
 
 - Lorcana kommt täglich als Ganzes von LorcanaJSON (`sync.py lorcana`, `tools/data/lorcana.py`). Geschrieben werden nur geänderte Zeilen.
 - Gespeichert werden nur geänderte Preise, in Cent. Fehlt ein Tag im Verlauf, gilt der letzte Wert davor.
+- Auch bei aktuellen Preisen und Produktnamen schreibt ein Lauf nur, was sich unterscheidet. Sonst bläht jeder Lauf die Datenbank auf. Deshalb ist `prices_current.day` leer, solange der Preis vom letzten Abruf stammt. Die Ansicht `variant_prices` setzt den Tag ein.
+- `sync.py compact` packt alle Tabellen einmal dicht und sperrt sie dabei nacheinander kurz. Für ein weiteres Mal genügt dort ein neuer Name.
 - Nach 30 Tagen bleibt ein Wert pro Woche. Karten, die in einer Sammlung liegen, behalten alle Tageswerte.
 - Cardmarket fasst Zustände und alle Sprachen außer Japanisch in einem Preis zusammen.
 - Katalog und Preise sind nur nach Anmeldung lesbar, eine Sammlung nur für die Person, der sie gehört, für Freunde, denen sie freigegeben wurde, und über einen Link, den die Person selbst erstellt.

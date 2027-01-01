@@ -102,6 +102,14 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
           PGSSLMODE: require
+      # Nach der Sicherung. Scheitert es, versucht es der nächste Lauf wieder.
+      - name: Aufräumen
+        if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
+        run: /tmp/venv/bin/python tools/data/sync.py compact
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          PGSSLMODE: require
       # Zuletzt, weil der erste Lauf eine halbe Stunde dauert.
       - name: Kartenbilder
         if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
