@@ -13,14 +13,14 @@ export function initScan(tools) {
   const scanners = {}, loading = {};                                        // je Spiel einer, geladen erst bei Bedarf
   let capture, scanner, results = [], run = 0, busy = false, added = 0, mode = 'card', page, choosing = null;
   let watch, auto = true; try { auto = localStorage.getItem('foto-automatisch') !== '0'; } catch { /* privater Modus */ }
-  const video = $('scan-video'), dialog = $('scan'), hint = t => { $('scan-hint').textContent = t; };
-  const ready = () => auto && video.srcObject && HANDSFREE[mode] || HINTS[mode];
+  const video = () => $('scan-video'), dialog = $('scan'), hint = t => { $('scan-hint').textContent = t; };
+  const ready = () => auto && video().srcObject && HANDSFREE[mode] || HINTS[mode];
   const controls = () => {
     for (const b of $('scan-mode').children) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = busy; }
     $('scan-shot').setAttribute('aria-label', mode === 'page' ? 'Binderseite scannen' : 'Karte scannen'); dialog.classList.toggle('whole', mode === 'page'); dialog.classList.toggle('series', mode === 'series'); $('scan-file').multiple = mode === 'series';
     $('scan-auto').hidden = mode === 'page'; $('scan-auto').setAttribute('aria-pressed', String(auto));
     const full = mode === 'series' && page?.waiting >= 6;                      // Bilder brauchen Speicher, bei Rückstand kurz warten
-    $('scan-shot').disabled = busy || !scanner || !video.srcObject || full;
+    $('scan-shot').disabled = busy || !scanner || !video().srcObject || full;
     $('scan-file').disabled = busy || !scanner;
     const n = mode === 'series' && page?.series || 0; $('scan-review').hidden = !n; $('scan-review').textContent = `${tools.cards(n)} prüfen`; for (const b of dialog.querySelectorAll('.pool-open')) b.disabled = busy; $('scan-photo').classList.toggle('off', $('scan-file').disabled);
   };
@@ -48,16 +48,16 @@ export function initScan(tools) {
   async function switchGame() {
     const mine = run; watch?.forget(); scanner = scanners[game()]; controls(); if (scanner) return hint(ready());
     hint('Scanner wird geladen …');
-    try { await load(); if (mine === run) hint(video.srcObject ? ready() : 'Nutze unten „Foto“.'); } catch (e) { console.error(e); if (mine === run) hint(FAILED); }
+    try { await load(); if (mine === run) hint(video().srcObject ? ready() : 'Nutze unten „Foto“.'); } catch (e) { console.error(e); if (mine === run) hint(FAILED); }
     if (mine === run) controls();
   }
 
   async function camera() {
-    const mine = run; capture ||= await import('../capture.js?v=14');
+    const mine = run; capture ||= await import('../capture.js?v=15');
     if (mine !== run) return;
-    try { await capture.startCamera(video, () => mine === run, mode === 'page'); return ''; } catch (e) {
+    try { await capture.startCamera(video(), () => mine === run, mode === 'page'); return ''; } catch (e) {
       if (mine !== run) return;
-      capture.stopCamera(video);
+      capture.stopCamera(video());
       return e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt. Nutze unten „Foto“.' : 'Keine Kamera gefunden. Nutze unten „Foto“.';
     }
   }
@@ -72,7 +72,7 @@ export function initScan(tools) {
     } catch (e) { console.error(e); if (mine === run) hint(FAILED); }
     if (mine === run) { controls(); look(mine); }
   }
-  dialog.addEventListener('close', () => { run++; dialog.classList.remove('seen'); busy = false; page?.stop(); capture?.stopCamera(video); });
+  dialog.addEventListener('close', () => { run++; dialog.classList.remove('seen'); busy = false; page?.stop(); capture?.stopCamera(video()); });
   const count = () => { $('scan-count').textContent = added ? `${added} neu` : ''; };
 
   // Automatisches Foto: Liegt eine Karte ruhig im Rahmen, löst die App selbst aus. Wann genau, entscheidet auto.js.
@@ -83,12 +83,12 @@ export function initScan(tools) {
   let ticking = 0;
   async function look(mine) {
     const own = ++ticking;
-    try { if (!watch) { const { Watch } = await import('../auto.js?v=7'); watch ||= new Watch(); } } catch (e) { return console.error(e); }   // dann eben nur von Hand
+    try { if (!watch) { const { Watch } = await import('../auto.js?v=8'); watch ||= new Watch(); } } catch (e) { return console.error(e); }   // dann eben nur von Hand
     while (own === ticking && mine === run) {
       // Nur solange die Kamera zu sehen ist und der Auslöser frei wäre. Danach beginnt das Beobachten von vorn.
-      if (!auto || mode === 'page' || document.hidden || !capture || !video.videoWidth || $('scan-shot').disabled || document.querySelectorAll('dialog[open]').length > 1) { watch.reset(); dialog.classList.remove('seen'); }
+      if (!auto || mode === 'page' || document.hidden || !capture || !video().videoWidth || $('scan-shot').disabled || document.querySelectorAll('dialog[open]').length > 1) { watch.reset(); dialog.classList.remove('seen'); }
       else try {
-        const state = watch.look(capture.glance(video, $('scan-frame'))); dialog.classList.toggle('seen', state === 'card' || state === 'shoot');
+        const state = watch.look(capture.glance(video(), $('scan-frame'))); dialog.classList.toggle('seen', state === 'card' || state === 'shoot');
         if (state === 'shoot') shoot(true);
         else if (state === 'same') hint('Dieselbe Karte noch einmal? Dann drücke den Auslöser.');
       } catch (e) { console.error(e); return; }
@@ -101,12 +101,12 @@ export function initScan(tools) {
     const next = e.target.closest('[data-mode]')?.dataset.mode; if (!next || busy || mode === next) return;
     const fine = mode === 'page' || next === 'page'; mode = next; const mine = ++run; if (scanner) hint(ready()); controls();
     if (mode === 'series') await seriesReady().catch(e => console.error(e));
-    const problem = fine || !video.srcObject ? await camera() : ''; if (mine !== run) return;
+    const problem = fine || !video().srcObject ? await camera() : ''; if (mine !== run) return;
     watch?.forget(); look(mine); hint(problem || (scanner ? ready() : 'Scanner wird geladen …')); controls();
     if (!scanner) load().then(() => { if (mine === run) { hint(problem || ready()); controls(); } }).catch(() => { if (mine === run) hint(FAILED); });
   };
   // Die Prüfliste lädt erst, wenn sie gebraucht wird.
-  const list = async () => page ||= (await import('./seite.js?v=12')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
+  const list = async () => page ||= (await import('./seite.js?v=13')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
   async function seriesReady() { await (await list()).restore(); controls(); }
   // Aufnehmen und sofort weiter, erkannt wird nebenher.
   async function shootSeries(get) {
@@ -141,9 +141,9 @@ export function initScan(tools) {
     if (mine === run) { busy = false; controls(); }
   }
   function shoot(unasked = false) {
-    if (mode === 'page') return scanPage(() => capture.pageFromVideo(video, $('scan-frame')));
+    if (mode === 'page') return scanPage(() => capture.pageFromVideo(video(), $('scan-frame')));
     // Auch nach einem Foto von Hand weiß die App, welche Karte sie schon hat.
-    const burst = async () => { const frames = await capture.burst(video, $('scan-frame')); try { watch?.taken(capture.glance(video, $('scan-frame'))); } catch (e) { console.error(e); } return frames; };
+    const burst = async () => { const frames = await capture.burst(video(), $('scan-frame')); try { watch?.taken(capture.glance(video(), $('scan-frame'))); } catch (e) { console.error(e); } return frames; };
     return mode === 'series' ? shootSeries(async function* () { yield await burst(); }) : scan(burst, unasked);
   }
   $('scan-shot').onclick = () => shoot();
@@ -198,7 +198,7 @@ export function initScan(tools) {
 
   // iOS hält die Kamera an, wenn die App in den Hintergrund geht.
   document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || !dialog.open || !video.srcObject || capture.cameraLive(video)) return;
+    if (document.hidden || !dialog.open || !video().srcObject || capture.cameraLive(video())) return;
     const mine = run, problem = await camera(); if (mine === run) { if (problem) hint(problem); controls(); }
   });
 
