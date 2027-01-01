@@ -1,6 +1,7 @@
 // Sicherung der Sammlung als Datei, Wiederherstellen und Import aus anderen Apps.
 import { FIELDS, chooseVariant, decode, guessColumns, matchCards, parseTable, readRows, toData } from './import.js?v=9';
 
+const WHY = { before_load: 'Vor einem Import oder Wiederherstellen', before_trade: 'Vor einem Tausch' };
 const $ = id => document.getElementById(id);
 class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler
 const TCGDEX = 'https://api.tcgdex.net/v2/en', LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch' };
@@ -48,7 +49,7 @@ export function initBackup(app) {
       $('backup-auto').textContent = list.length ? `Zuletzt am ${when(list[0].created_at)}.` : 'Die erste entsteht in der kommenden Nacht.';
       $('backup-older').hidden = !list.length;
       $('backup-list').replaceChildren(...list.map(b => {
-        const n = el('button', 'saved', el('span', '', when(b.created_at)), el('span', '', cards(b.cards)), ...(b.reason === 'before_load' ? [el('span', 'sub', 'Vor einem Import oder Wiederherstellen')] : []));
+        const n = el('button', 'saved', el('span', '', when(b.created_at)), el('span', '', cards(b.cards)), ...(WHY[b.reason] ? [el('span', 'sub', WHY[b.reason])] : []));
         n.type = 'button'; n.onclick = () => busy(n, async () => showBackup(check(await app.db.from('collection_backups').select('data').eq('id', b.id).single()).data, `Stand vom ${when(b.created_at)}`));
         return n;
       }));

@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.46', date: '2027-01-01', title: 'Tausch abschließen', news: [
+    'Im Tauschrechner gibt es jetzt „Tausch abschließen“: Was du gibst, verschwindet aus deiner Sammlung, was du bekommst, kommt dazu. Passende Wünsche werden erledigt.',
+    'Ist dein Freund in der App, kannst du ihm den Tausch vorschlagen. Erst wenn er zustimmt, ändern sich beide Sammlungen. Vorschläge und Antworten stehen unter „Tauschen“ bei „Freunde“.',
+    'Auf Wunsch trägt die App den Tauschwert als Kaufpreis ein.',
+    'Vor jedem Tausch entsteht eine Sicherung, du findest sie unter „Import und Sicherung“.'] },
   { version: '1.45', date: '2027-01-01', title: 'Bilder für japanische Karten', news: [
     'Fast 5.800 japanische Karten haben jetzt ein Bild, zum Beispiel aus M1L, M2, M2a, M3, SV11B und SV11W sowie aus vielen alten Reihen.',
     'Der Scanner vergleicht japanische Karten damit mit ihrem eigenen Bild statt mit dem der deutschen Fassung.'] },

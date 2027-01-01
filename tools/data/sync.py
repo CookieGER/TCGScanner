@@ -13,7 +13,7 @@
   python sync.py backup    geänderte Sammlungen in der Datenbank sichern
   python sync.py compact   Tabellen einmalig dicht packen
   python sync.py alerts    Preisalarme ermitteln und als Mitteilung verschicken
-  python sync.py requests  neue Freundschaftsanfragen als Mitteilung verschicken
+  python sync.py requests  neue Freundschaftsanfragen und Tauschvorschläge als Mitteilung verschicken
 
 Zugang über DATABASE_URL und optional DATABASE_PASSWORD (ersetzt das Passwort in der URL).
 """
@@ -1236,7 +1236,7 @@ def finish_push(text, results):
 
 
 def requests(conn):
-    """Offene Freundschaftsanfragen melden. Das Protokoll ist öffentlich, deshalb stehen dort keine Namen."""
+    """Offene Freundschaftsanfragen, Tauschvorschläge und die Antworten darauf melden. Das Protokoll ist öffentlich, deshalb stehen dort keine Namen."""
     # Eine Zeile ohne Gegenstück ist eine Anfrage. Nach zwei Tagen kommt keine Mitteilung mehr, in der App steht sie trotzdem.
     waiting = conn.execute("""select l.user_id, l.friend_id, p.name from public.friend_links l
                                left join public.profiles p on p.user_id = l.user_id
@@ -1250,7 +1250,23 @@ def requests(conn):
         if deliver(receiver, 'Freundschaftsanfrage', f'{name or "Jemand"} möchte mit dir befreundet sein.', '#freunde'):
             conn.execute('update public.friend_links set handled_at = now() where user_id = %s and friend_id = %s', [sender, receiver])
             conn.commit()
-    finish_push(f'{len(waiting)} neue Anfragen', results)
+    # Ein Vorschlag geht an den Freund, die Antwort zurück an die Person, die ihn gemacht hat.
+    trades = conn.execute("""select t.id, t.state, case when t.state = 'open' then t.friend_id else t.user_id end, p.name
+                              from public.trades t
+                              left join public.profiles p on p.user_id = case when t.state = 'open' then t.user_id else t.friend_id end
+                              where t.handled_at is null and t.created_at > now() - interval '14 days'
+                              order by t.created_at""").fetchall()
+    conn.commit()
+    texts = {'open': ('Tauschvorschlag', 'schlägt dir einen Tausch vor.'),
+             'done': ('Tausch angenommen', 'hat zugestimmt. Eure Sammlungen sind angepasst.'),
+             'declined': ('Tausch abgelehnt', 'hat deinen Vorschlag abgelehnt.')}
+    for trade, state, receiver, name in trades:
+        title, text = texts[state]
+        if deliver(receiver, title, f'{name or "Jemand"} {text}', '#tausch'):
+            # Hat sich der Stand während des Versands geändert, meldet ihn der nächste Lauf.
+            conn.execute('update public.trades set handled_at = now() where id = %s and state = %s', [trade, state])
+            conn.commit()
+    finish_push(f'{len(waiting)} neue Anfragen, {len(trades)} Neuigkeiten zu Tauschen', results)
 
 
 def alerts(conn):

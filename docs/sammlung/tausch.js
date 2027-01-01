@@ -1,4 +1,4 @@
-// Tauschrechner: beide Seiten zusammenstellen und den Wert vergleichen. Er ändert nichts an den Sammlungen.
+// Tauschrechner: beide Seiten zusammenstellen und den Wert vergleichen. Den Abschluss übernimmt abschluss.js.
 import { queryOf } from './spiele.js?v=6';
 
 const $ = id => document.getElementById(id);
@@ -6,7 +6,7 @@ const FAIR = 0.05, FAIR_CENTS = 50;  // Bis 5 % oder 50 Cent Unterschied gilt de
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
-// app: db, items(), wishes(), friends (freunde.js), language(), el, check, message, money, cents, cards(zahl), toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search(karte, wörter), rankVariants(ausführungen, preise)
+// app: db, items(), wishes(), friends (freunde.js), language(), el, check, message, money, cents, cards(zahl), toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search(karte, wörter), rankVariants(ausführungen, preise), conditions (Kürzel -> Name), trades (abschluss.js)
 export function initDeal(app) {
   const { el, check, money, cards } = app;
   // Zeile: id, c (Karte), n, max, price (Cent oder null), own (Preis selbst eingetragen), text (Eingabe); bei Karten aus dem Katalog auch variants
@@ -42,7 +42,12 @@ export function initDeal(app) {
   }
   $('deal-open').onclick = () => open();
   $('deal-partner').onchange = () => choose($('deal-partner').value || null);
-  $('deal-clear').onclick = () => { sides = { give: [], get: [] }; draw(); };
+  const clear = () => { sides = { give: [], get: [] }; draw(); };
+  $('deal-clear').onclick = clear;
+  $('deal-finish').onclick = () => {
+    const lines = side => sides[side].map(l => ({ ...l.c, lang: l.c.lang || 'de', item_id: l.catalog ? null : l.id, listed: !l.catalog, quantity: l.n, price: l.price }));
+    app.trades.draft(friend()?.friend_id || null, lines('give'), lines('get'), () => { clear(); $('deal').close(); });
+  };
 
   // --- Beide Seiten ---
   const total = side => sum(sides[side], l => (l.price || 0) * l.n), unpriced = () => sum([...sides.give, ...sides.get].filter(l => l.price == null), l => l.n);
@@ -73,6 +78,12 @@ export function initDeal(app) {
       what = el('select'); what.setAttribute('aria-label', `${label}: Ausführung`);
       what.append(...l.variants.map(v => new Option(`${app.variantName(v)} (${money(v.price?.price)})`, v.variant_key))); what.value = c.variant_key;
       what.onchange = () => { setVariant(l, l.variants.find(v => v.variant_key === what.value)); draw(); };
+    } else if (l.catalog) what = el('span', 'sub', app.variantName(c));
+    // Bei Karten aus einer Sammlung steht der Zustand fest.
+    if (l.catalog) {
+      const state = el('select'); state.setAttribute('aria-label', `${label}: Zustand`);
+      state.append(...Object.keys(app.conditions).map(k => new Option(k, k))); state.value = c.condition;
+      state.onchange = () => { l.c = { ...l.c, condition: state.value }; }; what = el('div', 'deal-kind', what, state);
     }
     return el('div', 'deal-line', app.face(c), el('span', 'name', label), el('span', 'sub', kind(c)), what,
       el('div', 'deal-set', el('span', 'deal-count', less, n, more), el('label', 'deal-price', price, el('span', '', '€'))));
@@ -95,7 +106,7 @@ export function initDeal(app) {
     const give = total('give'), get = total('get'), d = give - get, both = sides.give.length && sides.get.length, open = unpriced(), who = friend()?.name;
     $('deal-give-sum').textContent = money(give); $('deal-get-sum').textContent = money(get);
     $('deal-scale').style.setProperty('--part', give + get ? give / (give + get) : 0.5);
-    $('deal-scale').hidden = $('deal-tools').hidden = !(sides.give.length || sides.get.length);
+    $('deal-scale').hidden = $('deal-tools').hidden = $('deal-finish').hidden = !(sides.give.length || sides.get.length);
     const fair = Math.abs(d) <= Math.max(FAIR_CENTS, Math.max(give, get) * FAIR), more = money(Math.abs(d));
     $('deal-verdict').className = both && !open && fair ? 'met' : '';
     $('deal-verdict').textContent = !both ? 'Lege auf beide Seiten Karten.' : open ? `${cards(open)} ohne Preis` : fair ? 'Fairer Tausch' : d > 0 ? `Du gibst ${more} mehr` : `Du bekommst ${more} mehr`;
@@ -183,7 +194,7 @@ export function initDeal(app) {
       b.disabled = true;
       try {
         const [vs, ps] = (await Promise.all(['card_variants', 'variant_prices'].map(t => app.db.from(t).select('*').eq('card_id', c.card_id)))).map(check);
-        const variants = app.rankVariants(vs, ps), added = { id: `katalog ${key(c)}`, catalog: true, c, n: 1, max: 99, price: c.price, market: c.price, variants };
+        const variants = app.rankVariants(vs, ps), added = { id: `katalog ${key(c)}`, catalog: true, c: { ...c, condition: 'NM' }, n: 1, max: 99, price: c.price, market: c.price, variants };
         if (variants.length) setVariant(added, variants[0]);
         sides[side].push(added);
       } catch (e) { $('deal-note').textContent = app.message(e); }
