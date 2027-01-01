@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.46', date: '2027-01-01', title: 'Sehen, wann das Foto gemacht ist', news: [
+    'Beim Scannen erscheint „Foto gemacht“ mit grünem Haken, sobald alles aufgenommen ist. Ab dann kannst du das Handy bewegen, auch wenn die App noch Karten sucht.',
+    'Bei Binderseiten entsteht das Foto jetzt sofort beim Auslösen, auch wenn noch eine Serie erkannt wird.'] },
   { version: '1.45.1', date: '2027-01-01', title: 'Kamerabild bleibt groß', news: [
     'Wenn du die App beim Scannen kurz verlässt und zurückkommst, soll das Kamerabild nicht mehr kleiner und mit schwarzem Rand erscheinen.'] },
   { version: '1.45', date: '2027-01-01', title: 'Bilder für japanische Karten', news: [

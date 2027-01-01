@@ -62,8 +62,17 @@ export function initScan(tools) {
     }
   }
 
+  // Anzeige im Rahmen: erst wenn alle nötigen Bilder aufgenommen sind. Ab dann darf das Handy weg.
+  let takenTimer;
+  function taken(on, brief = false) {
+    clearTimeout(takenTimer); dialog.classList.remove('taken'); $('scan-taken').textContent = '';
+    if (!on) return;
+    void dialog.offsetWidth; dialog.classList.add('taken'); $('scan-taken').textContent = 'Foto gemacht';
+    if (brief) takenTimer = setTimeout(() => taken(false), 1200);
+  }
+
   async function open() {
-    const mine = ++run; watch?.forget(); scanner = scanners[game()]; busy = false; added = 0; results = []; count(); controls();
+    const mine = ++run; taken(false); watch?.forget(); scanner = scanners[game()]; busy = false; added = 0; results = []; count(); controls();
     if (mode === 'series') seriesReady().catch(e => console.error(e));
     dialog.showModal(); hint(scanner ? ready() : 'Scanner wird geladen …');
     try {
@@ -72,7 +81,7 @@ export function initScan(tools) {
     } catch (e) { console.error(e); if (mine === run) hint(FAILED); }
     if (mine === run) { controls(); look(mine); }
   }
-  dialog.addEventListener('close', () => { run++; dialog.classList.remove('seen'); busy = false; page?.stop(); capture?.stopCamera(video()); });
+  dialog.addEventListener('close', () => { run++; taken(false); dialog.classList.remove('seen'); busy = false; page?.stop(); capture?.stopCamera(video()); });
   const count = () => { $('scan-count').textContent = added ? `${added} neu` : ''; };
 
   // Automatisches Foto: Liegt eine Karte ruhig im Rahmen, löst die App selbst aus. Wann genau, entscheidet auto.js.
@@ -113,37 +122,40 @@ export function initScan(tools) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
       await seriesReady(); for await (const frames of get()) { if (mine !== run) return; page.add(frames); }
-      dialog.classList.remove('shot'); void dialog.offsetWidth; dialog.classList.add('shot'); if (mine === run) hint('Aufgenommen. Nächste Karte?');
+      if (mine === run) hint('Aufgenommen. Nächste Karte?');
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; controls(); }
   }
   $('scan-review').onclick = () => page.review();
   // Offene Karten einer Serie erst zeigen. Schließen heißt dort: später weitermachen, die Liste bleibt.
   $('scan-done').onclick = () => { if (mode === 'series' && page?.series) page.review(true); else dialog.close(); };
-  async function scanPage(get) {
+  // Zuerst das Foto, dann alles Weitere: So muss niemand stillhalten, während noch etwas lädt oder eine Serie fertig wird.
+  async function scanPage(get, live = false) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
-      const found = await (await list()).open(scanner, get, () => mine === run); if (mine !== run) return;
+      const shot = await get(); if (mine !== run) return; if (live) taken(true);
+      hint('Karten werden gesucht …');
+      const found = await (await list()).open(scanner, () => shot, () => mine === run); if (mine !== run) return;
       hint(found ? ready() : 'Keine Karten gefunden. Geh näher heran und achte auf Spiegelungen.');
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
-    if (mine === run) { busy = false; controls(); }
+    if (mine === run) { busy = false; taken(false); controls(); }
   }
   async function scan(get, unasked = false) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
-      const frames = await get(), sheet = await list(); await sheet.idle(); if (mine !== run) return;
-      hint('Karte wird erkannt …'); await new Promise(r => setTimeout(r, 30));
+      const frames = await get(); if (mine !== run) return;
+      hint('Karte wird erkannt …'); const sheet = await list(); await sheet.idle(); if (mine !== run) return; await new Promise(r => setTimeout(r, 30));
       const found = await sheet.single(scanner, frames); if (mine !== run) return;
       // Von selbst ausgelöst und nichts erkannt: Da lag vielleicht gar keine Karte, also nicht mit einer Auswahl stören.
       if (unasked && !found.known) hint(`Nicht erkannt.${tools.playing() ? ` Eingestellt ist ${tools.playing()}.` : ''} Lege die Karte neu hin oder drücke den Auslöser.`);
       else { results = found.results; hint(ready()); results[0].sure ? pick(results[0]) : showHits(); }
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
-    if (mine === run) { busy = false; controls(); }
+    if (mine === run) { busy = false; taken(false); controls(); }
   }
   function shoot(unasked = false) {
-    if (mode === 'page') return scanPage(() => capture.pageFromVideo(video(), $('scan-frame')));
+    if (mode === 'page') return scanPage(() => capture.pageFromVideo(video(), $('scan-frame')), true);
     // Auch nach einem Foto von Hand weiß die App, welche Karte sie schon hat.
-    const burst = async () => { const frames = await capture.burst(video(), $('scan-frame')); try { watch?.taken(capture.glance(video(), $('scan-frame'))); } catch (e) { console.error(e); } return frames; };
+    const burst = async () => { const mine = run, frames = await capture.burst(video(), $('scan-frame')); if (mine === run) taken(true, mode === 'series'); try { watch?.taken(capture.glance(video(), $('scan-frame'))); } catch (e) { console.error(e); } return frames; };
     return mode === 'series' ? shootSeries(async function* () { yield await burst(); }) : scan(burst, unasked);
   }
   $('scan-shot').onclick = () => shoot();
