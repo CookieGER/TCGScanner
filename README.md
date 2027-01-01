@@ -216,11 +216,16 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 ### Tauschrechner
 
-`docs/sammlung/tausch.js` stellt zwei Seiten gegenüber. Er rechnet nur und ändert keine Sammlung.
+`docs/sammlung/tausch.js` stellt zwei Seiten gegenüber und vergleicht ihren Wert. `docs/sammlung/abschluss.js` trägt den Tausch ein.
 
 - „Du gibst“ kommt aus der eigenen Sammlung, „Du bekommst“ aus der Sammlung eines Freundes oder aus dem ganzen Katalog.
 - Fair heißt: höchstens 5 % oder 50 Cent Unterschied (`FAIR`, `FAIR_CENTS`). Fehlt ein Preis, gibt es kein Urteil.
-- Ein Tausch wird nicht gespeichert, auch weil Daten von Freunden nicht auf dem Gerät bleiben sollen.
+- Auf dem Gerät wird kein Tausch gespeichert, auch weil Daten von Freunden dort nicht bleiben sollen.
+- Allein ändert `trade_complete` nur die eigene Sammlung. Mit einem Freund legt `trade_propose` einen Vorschlag an (`trades`), und erst `trade_accept` des Freundes tauscht die Karten in beiden Sammlungen aus, ganz oder gar nicht. Die Zugriffsregel der Sammlung bleibt „nur eigene Einträge“, `trades` ist nur über die Funktionen erreichbar.
+- Abgezogen wird zuerst vom gewählten Eintrag, dann von gleichen Karten, die zum Tauschen vorgemerkt sind. Für Karten aus dem Katalog wird niemandem etwas abgezogen. Fehlt beim Annehmen eine Karte, ändert sich nichts.
+- Neue Karten erfüllen passende Wünsche, wie beim Hinzufügen von Hand. Der Tauschwert wird nur auf Wunsch zum Kaufpreis, jede Seite entscheidet das für sich.
+- Vor jedem Tausch entsteht eine Sicherung (`before_trade`), je Person bleiben die letzten fünf.
+- Vorschläge und Antworten meldet `anfragen.yml` wie Freundschaftsanfragen. Endet die Freundschaft, verschwinden sie.
 
 ### Sammlung per Link
 

@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.47', date: '2027-01-01', title: 'Tausch abschließen', news: [
+    'Im Tauschrechner gibt es jetzt „Tausch abschließen“: Was du gibst, verschwindet aus deiner Sammlung, was du bekommst, kommt dazu. Passende Wünsche werden erledigt.',
+    'Ist dein Freund in der App, kannst du ihm den Tausch vorschlagen. Erst wenn er zustimmt, ändern sich beide Sammlungen. Vorschläge und Antworten stehen unter „Tauschen“ bei „Freunde“.',
+    'Auf Wunsch trägt die App den Tauschwert als Kaufpreis ein.',
+    'Vor jedem Tausch entsteht eine Sicherung, du findest sie unter „Import und Sicherung“.'] },
   { version: '1.46', date: '2027-01-01', title: 'Sehen, wann das Foto gemacht ist', news: [
     'Beim Scannen erscheint „Foto gemacht“ mit grünem Haken, sobald alles aufgenommen ist. Ab dann kannst du das Handy bewegen, auch wenn die App noch Karten sucht.',
     'Bei Binderseiten entsteht das Foto jetzt sofort beim Auslösen, auch wenn noch eine Serie erkannt wird.'] },

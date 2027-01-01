@@ -5,7 +5,7 @@ import { portrait } from './profil.js?v=7';
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
-// app: db, items(), wishes(), el, check, message, money, cards(zahl), toast, pocket, face, openCard, variantName, numberOf, title, setName, langs, search(karte, wörter), words(text), openDeal(id), alarmHint(), showTab() (Ansicht „Freunde“ zeigen), changed()
+// app: db, items(), wishes(), el, check, message, money, cards(zahl), toast, pocket, face, openCard, variantName, numberOf, title, setName, langs, search(karte, wörter), words(text), openDeal(id), trades (abschluss.js), alarmHint(), showTab() (Ansicht „Freunde“ zeigen), changed()
 export function initFriends(app) {
   const { el, check, cards, money } = app;
   // people: Zeilen aus friend_list. Bei Freunden mit Freigabe kommen items, wishes und have (Karte -> Anzahl) dazu.
@@ -26,7 +26,7 @@ export function initFriends(app) {
   async function load() {
     const mine = ++run, { db } = app, setProfile = app.profile.begin();
     try {
-      const [list, profile] = (await Promise.all([db.rpc('friend_list'), db.from('profiles').select('*')])).map(check);
+      const [deals, ...rest] = await Promise.all([app.trades.fetch(), db.rpc('friend_list'), db.from('profiles').select('*')]), [list, profile] = rest.map(check);
       const some = list.some(p => p.state === 'friend' && p.shares_with_me);
       const [items, wishes] = some ? await Promise.all([pages(() => db.rpc('friend_items').select(SLIM)), pages(() => db.rpc('friend_wishes').select('*'))]) : [[], []];
       if (mine !== run) return;
@@ -35,8 +35,8 @@ export function initFriends(app) {
         p.have = count(p.items);
       }
       // Unverändert, dann bleibt alles stehen. Neu gezeichnet würde sonst bei jedem Start die ganze Sammlung.
-      const now = JSON.stringify([list, profile[0]]), changed = !ready || now !== last; last = now;
-      people = list; setProfile(profile[0]); ready = true; if (changed) app.changed(); openIfAsked();
+      const now = JSON.stringify([list, profile[0], deals]), changed = !ready || now !== last; last = now;
+      people = list; app.trades.set(deals); setProfile(profile[0]); ready = true; if (changed) app.changed(); openIfAsked();
       if ($('friends').open) drawFriends();
       if (open) { open = sharing().find(p => p.friend_id === open.friend_id) || null; open ? await loadOpen() : $('friend').close(); }
     } catch (e) {
@@ -94,7 +94,7 @@ export function initFriends(app) {
     $('friends-open').hidden = !list.length; $('friends-count').textContent = n ? `${n} ${n === 1 ? 'Freund' : 'Freunde'}` : '';
     if (!ready) { $('friends-view').replaceChildren(el('p', 'quiet', 'Deine Freunde erscheinen, sobald du verbunden bist.')); return; }
     const hint = list.length ? [] : [el('p', 'quiet', 'Verbinde dich mit Freunden, die diese App nutzen. Dann siehst du, welche Karten ihr tauschen könnt.')];
-    $('friends-view').replaceChildren(...hint, ...list.map(p => {
+    $('friends-view').replaceChildren(...hint, ...app.trades.rows(), ...list.map(p => {
       const sides = deals.get(p) || [];
       const text = p.state === 'incoming' ? 'Möchte mit dir befreundet sein' : p.state === 'outgoing' ? 'Anfrage wartet auf Antwort'
         : !p.items ? 'Teilt die eigene Sammlung noch nicht' : `Teilt ${cards(sum(p.items, i => i.quantity))} mit dir${sides.length ? '' : ', noch nichts Passendes'}`;
@@ -162,15 +162,16 @@ export function initFriends(app) {
     $('account-dialog').close(); $('friends-error').textContent = ''; $('friend-email').value = ''; $('friends').querySelector('details').open = adding || !people.length;
     drawFriends(true); $('friends').showModal(); $('friends').scrollTop = 0; if (adding) ($('friend-name').value ? $('friend-email') : $('friend-name')).focus(); load();
   }
-  // Ein Tipp auf die Mitteilung öffnet die App mit #freunde.
+  // Ein Tipp auf die Mitteilung öffnet die App mit #freunde oder #tausch.
   function openIfAsked() {
-    if (location.hash !== '#freunde' || !ready) return;
+    const trade = location.hash === '#tausch'; if (!trade && location.hash !== '#freunde' || !ready) return;
     history.replaceState(null, '', location.pathname + location.search);
-    document.querySelectorAll('dialog[open]').forEach(d => d.close()); app.showTab(); openFriends();
+    document.querySelectorAll('dialog[open]').forEach(d => d.close()); app.showTab(); trade ? app.trades.openNews() : openFriends();
   }
-  addEventListener('hashchange', () => { if (location.hash === '#freunde' && app.userId()) load(); });
+  addEventListener('hashchange', () => { if (['#freunde', '#tausch'].includes(location.hash) && app.userId()) load(); });
   $('profile-friends').onclick = app.showTab;
-  $('friends-open').onclick = $('friend-ask').onclick = () => openFriends();
+  $('friends-open').onclick = () => openFriends();
+  $('friend-ask').onclick = () => people.some(p => p.state === 'incoming') ? openFriends() : app.showTab();
 
   function drawFriends(first = false) {
     if (first || !$('friend-name').value) $('friend-name').value = app.profile.name;
@@ -234,14 +235,14 @@ export function initFriends(app) {
 
   // Wird mit jeder Zeichnung der Sammlung aufgerufen.
   function draw(scope) {
-    const asking = people.filter(p => p.state === 'incoming'), n = asking.length;
+    const asking = people.filter(p => p.state === 'incoming'), trades = app.trades.news(), n = asking.length + trades.length;
     // Zähler am Punkt „Tauschen“
-    $('tab-asks').hidden = !n; $('tab-asks').textContent = n || ''; $('tab-asks').setAttribute('aria-label', `${n} ${n === 1 ? 'Freundschaftsanfrage' : 'Freundschaftsanfragen'}`);
+    $('tab-asks').hidden = !n; $('tab-asks').textContent = n || ''; $('tab-asks').setAttribute('aria-label', `${n} ${n === 1 ? 'Neuigkeit' : 'Neuigkeiten'} von Freunden`);
     // Zeile „Freunde“ im Profil, sie führt zur selben Ansicht
-    $('friends-state').classList.toggle('asking', !!n); $('friends-state').textContent = n ? `${n} ${n === 1 ? 'Anfrage' : 'Anfragen'}` : friends().map(p => p.name).join(', ');
-    $('friend-ask').hidden = !asking.length || scope === 'friends';
-    $('friend-ask').textContent = asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;
+    $('friends-state').classList.toggle('asking', !!n); $('friends-state').textContent = trades.length ? `${n} neu` : n ? `${n} ${n === 1 ? 'Anfrage' : 'Anfragen'}` : friends().map(p => p.name).join(', ');
+    $('friend-ask').hidden = !n || scope === 'friends';
+    $('friend-ask').textContent = !asking.length ? trades.length === 1 ? app.trades.headline(trades[0]) : `${trades.length} Neuigkeiten zu euren Tauschen` : asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;
     drawTab(scope === 'friends'); drawFriend();
   }
-  return { load, reset, draw, drawList, mark, describe, sharing, spare, cards: full, has: (p, c) => p.have.has(key(c)) };
+  return { load, reset, draw, drawList, person: id => people.find(p => p.friend_id === id), mark, describe, sharing, spare, cards: full, has: (p, c) => p.have.has(key(c)) };
 }

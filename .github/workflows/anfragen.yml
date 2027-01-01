@@ -1,6 +1,6 @@
-name: Freundschaftsanfragen
+name: Freundschaftsanfragen und Tausch
 
-# Schaut tagsüber alle halbe Stunde nach neuen Anfragen und schickt eine Mitteilung. Nachts bleibt es still.
+# Schaut tagsüber alle halbe Stunde nach neuen Anfragen und Tauschvorschlägen und schickt eine Mitteilung. Nachts bleibt es still.
 on:
   schedule:
     - cron: '13,43 6-20 * * *'

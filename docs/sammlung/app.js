@@ -2,9 +2,10 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=21';
 import { initTrend } from './verlauf.js?v=10';
 import { initOrder } from './ordnung.js?v=20';
-import { initBackup } from './sicherung.js?v=13';
-import { initFriends } from './freunde.js?v=16';
-import { initDeal } from './tausch.js?v=7';
+import { initBackup } from './sicherung.js?v=14';
+import { initFriends } from './freunde.js?v=17';
+import { initDeal } from './tausch.js?v=8';
+import { initTrades } from './abschluss.js?v=1';
 import { initStats } from './statistik.js?v=3';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=3';
@@ -33,7 +34,8 @@ const plain = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 const cards = n => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Karte' : 'Karten'}`;
 
 function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
-const message = e => !navigator.onLine || /fetch|network|load failed/i.test(e?.message || e || '') ? 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.' : `Das hat nicht geklappt: ${e?.message || e}`;
+// TR001: Hinweise zum Tausch, die die Datenbank schon fertig formuliert
+const message = e => e?.code === 'TR001' ? e.message : !navigator.onLine || /fetch|network|load failed/i.test(e?.message || e || '') ? 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.' : `Das hat nicht geklappt: ${e?.message || e}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
 class Hint extends Error {}   // Hinweis für die Person, kein technischer Fehler
 let toastTimer;
@@ -236,7 +238,7 @@ function rememberedUser() {
 async function enter(next) {
   if (next && next.id === user?.id) return;
   if (!next) { clearStand(); alarm.forget(); profile.forget(); keepView(''); } known = null; started = new Set(); $('start-games').replaceChildren();
-  shelf.clear(); details.clear(); gone.clear(); user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
+  shelf.clear(); details.clear(); gone.clear(); user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); trades.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
   $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
@@ -972,13 +974,16 @@ initBackup({
 const profile = initProfile({
   get db() { return db; }, userId: () => user.id, email: () => user?.email || '', items: () => items, check, message, toast, title, gamesChanged, changed: () => { friends.drawList(); keepStand(); },
 });
+const trades = initTrades({
+  get db() { return db; }, el, check, message, money, cards, toast, face, variantName, numberOf, title, setName, foreign, person: id => friends.person(id), reload: () => friends.load(), refresh: () => settled = refresh(),
+});
 // Kommt neuer Stand von Freunden, die sichtbaren Ansichten auffrischen.
 const friends = initFriends({
   get db() { return db; }, items: () => items, wishes: () => order.wishes, userId: () => user?.id, profile, el, check, message, money, cards, toast, pocket, face, openCard, variantName, numberOf, title, setName, langs: LANGS, showTab: () => { tab('swap'); order.go('friends'); }, alarmHint: () => alarm.friendHint(), words, search: matches,
-  openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
+  trades, openDeal: id => deal.open(id), changed: () => { drawCollection(); markOwned(); deal.refresh(); keepStand(); },
 });
 const deal = initDeal({
-  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, game: () => game, gameArg, example, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange,
+  get db() { return db; }, items: () => items, wishes: () => order.wishes, friends, language: () => lang, game: () => game, gameArg, example, el, check, message, money, cents, cards, toast, pocket, face, variantName, numberOf, title, setName, foreign, words, search: matches, rankVariants: arrange, conditions: CONDITIONS, trades,
 });
 const decks = initDecks({
   get db() { return db; }, items: () => items, sets: () => sets, wishes: () => order.wishes, language: () => lang, myGames, view: () => view, reveal, game: () => view || game, el, check, message, money, cards, toast, pocket, face, title, setName, numberOf, foreign, words, search: matches, openCard, refresh,

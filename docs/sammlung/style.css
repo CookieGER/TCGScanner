@@ -303,6 +303,8 @@ details .pair{margin-bottom:12px}
 .deal-set{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 .deal-count{display:grid;grid-template-columns:44px 32px 44px;align-items:center;text-align:center;font-variant-numeric:tabular-nums}.deal-count button{min-height:44px;padding:0;font-size:20px}
 .deal-price{display:flex;align-items:center;gap:6px}.deal-price input{width:92px;min-height:44px;padding-block:6px;text-align:right;font-variant-numeric:tabular-nums}.deal-price input[aria-invalid=true]{border-color:var(--bad)}
+.deal-kind{display:flex;align-items:center;gap:8px}.deal-kind>:first-child{flex:1;min-width:0}.deal-kind select:last-child{width:auto}.deal-line>.absent{grid-column:2;white-space:normal}
+#trade .deal-line .face{grid-row:1/6}#trade .row-head{min-height:0}#trade .bar>*{flex:1 0 100%}#trade-note{overflow-wrap:anywhere}
 #deal-tools{display:flex;justify-content:space-between;gap:16px}
 #deal-balance{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:auto}#deal-sums{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--quiet)}#deal-sums b{display:block;font:700 20px/1.2 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}#deal-sums span:last-child{text-align:right}
 /* Links, was du gibst, rechts, was du bekommst. Der Strich markiert die Mitte. */

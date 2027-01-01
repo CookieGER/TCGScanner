@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 <link rel="stylesheet" id="computer" href="computer.css?v=6" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -632,7 +632,19 @@
       <div id="deal-sums"><span>Du gibst <b id="deal-give-sum"></b></span><span>Du bekommst <b id="deal-get-sum"></b></span></div>
       <div id="deal-scale" aria-hidden="true"></div>
       <p role="status"><b id="deal-verdict"></b> <span id="deal-hint" class="quiet"></span></p>
+      <button id="deal-finish" type="button" class="primary" aria-haspopup="dialog" hidden>Tausch abschließen</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="trade" aria-labelledby="trade-title">
+  <div class="stack">
+    <header class="top"><h2 id="trade-title"></h2><button type="button" class="plain" data-close>Schließen</button></header>
+    <p id="trade-note"></p>
+    <section id="trade-give" class="deal-side"></section>
+    <section id="trade-get" class="deal-side"></section>
+    <label class="onoff"><input id="trade-cost" type="checkbox" role="switch"><span>Tauschwert als Kaufpreis eintragen</span></label>
+    <div class="bar"><p class="error" id="trade-error" role="alert"></p><button id="trade-yes" type="button" class="primary"></button><button id="trade-no" type="button"></button></div>
   </div>
 </dialog>
 
@@ -695,6 +707,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=57"></script>
+<script type="module" src="app.js?v=58"></script>
 </body>
 </html>
