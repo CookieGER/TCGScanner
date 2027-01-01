@@ -243,6 +243,8 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 `docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Die Sprache erkennt er selbst (`resolveFrames` in `docs/binder.js`, wie bei Serie und Binderseite). Die gewählte Sprache kommt zuerst dran, die anderen nur, wenn sie besser passen. Karten, die es nur auf Englisch gibt, findet er so auch bei eingestelltem Deutsch. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
 
+In der Auswahl „Welche Karte ist es?“ sucht `listHits` in allen Sprachen des Spiels. Wählt man dort eine Sprache, zeigt `versions` in `docs/scanner.js` die Vorschläge in dieser Sprache: gleiche Karte, gleiches Motiv oder gleicher Name.
+
 #### Automatisches Foto
 
 Bei „Karte“ und „Serie“ löst die App selbst aus. `docs/auto.js` sieht dafür mehrmals je Sekunde ein kleines Kamerabild an:

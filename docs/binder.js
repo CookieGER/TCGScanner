@@ -117,6 +117,7 @@ function consistent(list, model = null, loose = 0.05) {
 const range = (from, to, step) => { const out = []; for (let x = from; x <= to; x *= step) out.push(x); return out; };
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1];
 const MATCH = 0.68;    // ab hier liegt sicher diese Karte im Bild: richtige erreichen meist über 0.75, falsche selten 0.6
+const CLEAR = 0.71;   // ohne lesbaren Namen und Nummer muss es deutlicher sein
 const LOOKS = 6;       // so viele Lagen je Fundstelle vergleicht das Bildmodell
 
 // Ecken -> Lage, damit gefundene Karten die Suche nach den übrigen leiten.
@@ -251,12 +252,22 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   if (matched) {
     const first = results[0], row = first.card.v.toSorted((a, b) => (c.checked[b] || 0) - (c.checked[a] || 0))[0], image = await picture(row), from = scanner.pictureLang(row);
     const fit = image ? titleFit(title(card), image.title) : null, same = first.card.t.includes(first.card.n);
-    if (fit != null && first.lang === 'ja' && from !== 'ja') { if (fit > 0.55) { const there = ['de', 'en'].map(l => rankIn(l, [])).find(r => r[0].match >= MATCH); if (there) results = there; } }
+    if (fit != null && first.lang === 'ja' && from !== 'ja' && !first.number) {
+      if (fit > 0.55) { // Bevor die Sprache wechselt, zählt noch die Nummer: Japanische Sets haben andere.
+        if (!numbers.ja?.length) { try { await readAll('ja'); } catch { numbers.ja = []; } }
+        const own = rankIn('ja', numbers.ja), there = ['de', 'en'].map(l => rankIn(l, [])).find(r => r[0].match >= MATCH);
+        if (own[0].number) results = own; else if (there) results = there;
+      }
+    }
     else if (fit != null && fit < 0.47 && from === (first.lang === 'ja' ? 'ja' : 'de')) {
       scanner.setLang(first.lang); const other = first.lang === 'ja' ? 'ja' : scanner.printedLang(first.card, read);
       if (other === 'en') print = 'en';
       else { doubt = true; const twin = first.lang === 'ja' ? [] : rankIn('ja', []).filter(r => r.match > first.match - 0.05).slice(0, 3); results = [...twin, ...results]; }
     } else if (fit > 0.7 && from === 'en' && first.lang !== 'ja' && !same) print = 'en';
+    else if (fit != null && fit < 0.47 && from === 'en' && first.lang !== 'ja' && scanner.game.texts) { // Weder dieser Druck noch ein lesbarer Name: wohl japanisch
+      scanner.setLang(first.lang); const twin = [first.card.n, ...first.card.t].some(n => scanner.nameScore(read, n) >= 0.65) ? [] : rankIn('ja', []).filter(r => r.match > first.match - 0.05).slice(0, 3);
+      if (twin.length) { doubt = true; results = [...twin, ...results]; }
+    }
     // Heißt die Karte in beiden Sprachen gleich oder ist der Name nicht lesbar, entscheidet der übrige Text.
     const now = plainly === results || !doubt ? results[0] : plainly[0];
     if (now.lang !== 'ja' && scanner.game.texts) {
@@ -266,7 +277,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
         const [de, en] = await Promise.all(['de', 'en'].map(l => picture(row, l))), lead = both && de && en ? wordingFit(card, de, en) : 0;
         if (Math.abs(lead) > (doubt ? 0.15 : 0.05)) print = lead > 0 ? 'de' : 'en'; else if (!doubt && both && !en && from === 'de' && fit > 0.7 && !same) print = 'de';
         // Japanische Karten mit demselben Motiv haben meist ein eigenes Vergleichsbild.
-        const ja = unread ? rankIn('ja', [])[0] : null, line = ja?.match > now.match - 0.05 ? ja.card.v.find(v => scanner.image(v).startsWith('ja/')) : null, here = print === 'en' ? en || de : print === 'de' ? de || en : now.lang === 'en' ? en || de : de || en;
+        const ja = unread ? rankIn('ja', [])[0] : null, line = ja?.match > now.match - 0.05 ? ja.card.v.find(v => scanner.pictureLang(v) === 'ja') : null, here = print === 'en' ? en || de : print === 'de' ? de || en : now.lang === 'en' ? en || de : de || en;
         let clear = !(ja?.match > now.match - 0.05);
         if (line != null && here) { const there = await picture(line, 'ja'); clear = !!there; if (there && wordingFit(card, there, here) > 0.05) { results = rankIn('ja', []); print = null; doubt = false; } }
         // War der Namenszug fremd, klärt das der Text, sofern keine japanische Karte ohne eigenes Bild infrage kommt.
@@ -283,7 +294,7 @@ export async function resolveCard(scanner, src, c, lang, picture) {
   }
   const l = results[0].lang; scanner.setLang(l); let [top] = results;
   if (matched) { // sicher, wenn keine zweite Karte mit demselben Bild infrage kommt oder die Nummer entscheidet
-    top.sure = !doubt && top.match >= MATCH && (top.number || !twins(results));
+    top.sure = !doubt && top.match >= (top.number || top.name >= 0.65 ? MATCH : CLEAR) && (top.number || !twins(results));
   // Nachdrucke teilen sich bei Magic das Motiv, dort muss zusätzlich feststehen, welcher Druck es ist.
   } else top.sure = top.name >= 0.8 && (top.number || top.match > 0.5 && !(scanner.game.codes && twins(results)));
   // Mit und ohne Rahmen tragen beide dieselbe Nummer, da entscheidet nur das Bild.
