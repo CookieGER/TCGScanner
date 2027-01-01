@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.45', date: '2027-01-01', title: 'Bilder für japanische Karten', news: [
+    'Fast 5.800 japanische Karten haben jetzt ein Bild, zum Beispiel aus M1L, M2, M2a, M3, SV11B und SV11W sowie aus vielen alten Reihen.',
+    'Der Scanner vergleicht japanische Karten damit mit ihrem eigenen Bild statt mit dem der deutschen Fassung.'] },
   { version: '1.44', date: '2027-01-01', title: 'Beim Prüfen in allen Sprachen suchen', news: [
     'Bei „Welche Karte ist es?“ sucht die App jetzt in allen Sprachen. Darüber lässt sich auch eine einzelne wählen, dann stehen die Vorschläge in dieser Sprache da.',
     'Das gilt für einzelne Karten, die Serie und Binderseiten.',
