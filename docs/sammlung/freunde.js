@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id);
 const SLIM = 'id,friend_id,card_id,variant_key,lang,quantity,trade_quantity,finish,subtype,stamps,foil,size';
 import { portrait } from './profil.js?v=7';
+const NOT_READY = ['PGRST202', '42883'];   // Die Datenbank ist noch nicht aktualisiert.
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 0-7 4.9 4.9 0 0 1 7 0l.4.5.4-.5a4.9 4.9 0 0 1 7 0 4.9 4.9 0 0 1 0 7z"/></svg>';
 const sum = (list, f) => list.reduce((n, i) => n + f(i), 0);
 const key = c => `${c.card_id} ${c.lang || 'de'}`;
 
@@ -9,7 +11,8 @@ const key = c => `${c.card_id} ${c.lang || 'de'}`;
 export function initFriends(app) {
   const { el, check, cards, money } = app;
   // people: Zeilen aus friend_list. Bei Freunden mit Freigabe kommen items, wishes und have (Karte -> Anzahl) dazu.
-  let people = [], ready = false, run = 0;
+  // Ist die Datenbank schon so weit, kommt news dazu (friend_news). hearts: Herzen für meine eigenen Karten.
+  let people = [], hearts = [], ready = false, run = 0;
   const friends = () => people.filter(p => p.state === 'friend'), sharing = () => friends().filter(p => p.items);
   const button = (text, cls, onclick) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = onclick; return b; };
 
@@ -20,7 +23,7 @@ export function initFriends(app) {
   // Bestand eines Freundes mit Namen, Bildern und Preisen
   const full = id => pages(() => app.db.rpc('friend_items', { p_friend: id }).select('*'));
   let last = '';
-  function reset() { run++; last = ''; people = []; ready = false; open = null; draw(); }
+  function reset() { run++; last = ''; people = []; hearts = []; ready = false; open = null; draw(); }
 
   // Lädt im Hintergrund. Scheitert es, bleibt der letzte Stand stehen und die eigene Sammlung läuft weiter.
   async function load() {
@@ -29,19 +32,25 @@ export function initFriends(app) {
       const [deals, ...rest] = await Promise.all([app.trades.fetch(), db.rpc('friend_list'), db.from('profiles').select('*')]), [list, profile] = rest.map(check);
       const some = list.some(p => p.state === 'friend' && p.shares_with_me);
       const [items, wishes] = some ? await Promise.all([pages(() => db.rpc('friend_items').select(SLIM)), pages(() => db.rpc('friend_wishes').select('*'))]) : [[], []];
+      const [news, liked] = list.some(p => p.state === 'friend') ? await Promise.all(['friend_news', 'friend_hearts'].map(optional)) : [[], []];
       if (mine !== run) return;
       for (const p of list) if (p.state === 'friend' && p.shares_with_me) {
         p.items = items.filter(i => i.friend_id === p.friend_id); p.wishes = wishes.filter(w => w.friend_id === p.friend_id);
-        p.have = count(p.items);
+        p.have = count(p.items); p.news = news.filter(i => i.friend_id === p.friend_id);
       }
       // Unverändert, dann bleibt alles stehen. Neu gezeichnet würde sonst bei jedem Start die ganze Sammlung.
-      const now = JSON.stringify([list, profile[0], deals]), changed = !ready || now !== last; last = now;
-      people = list; app.trades.set(deals); setProfile(profile[0]); ready = true; if (changed) app.changed(); openIfAsked();
+      const now = JSON.stringify([list, profile[0], deals, liked]), changed = !ready || now !== last; last = now;
+      people = list; hearts = liked; app.trades.set(deals); setProfile(profile[0]); ready = true; if (changed) app.changed(); openIfAsked();
       if ($('friends').open) drawFriends();
       if (open) { open = sharing().find(p => p.friend_id === open.friend_id) || null; open ? await loadOpen() : $('friend').close(); }
     } catch (e) {
       if (mine === run && $('friends').open) $('friends-error').textContent = app.message(e);
     }
+  }
+  async function optional(name) {
+    const { data, error } = await app.db.rpc(name);
+    if (error && !NOT_READY.includes(error.code)) throw error;
+    return data || [];
   }
   const count = list => { const m = new Map(); for (const i of list) m.set(key(i), (m.get(key(i)) || 0) + i.quantity); return m; };
 
@@ -62,13 +71,62 @@ export function initFriends(app) {
     }
     return spares.get(p.items);
   }
-  function describe(c) {
-    return sharing().flatMap(p => {
+  // own: der eigene Eintrag, falls die Karte aus der eigenen Sammlung geöffnet ist. Sonst steht hier der Knopf für das Herz.
+  function describe(c, own) {
+    const likes = own ? fans(own.id) : [], theirs = own ? null : sharing().flatMap(p => p.news).find(i => i.id === c.id);
+    return [...(likes.length ? [liked(`Gefällt ${join(likes)}`)] : []), ...(theirs ? [heartRow(theirs)] : []), ...sharing().flatMap(p => {
       const has = p.items.filter(i => i.card_id === c.card_id), wants = p.wishes.some(w => w.card_id === c.card_id && w.lang === c.lang);
       if (!has.length && !wants) return [];
       const list = has.map(i => `${i.quantity}× ${app.variantName(i)}${i.lang === c.lang ? '' : ` (${app.langs[i.lang] || i.lang})`}${i.trade_quantity ? `, ${i.trade_quantity} zum Tauschen` : ''}`).join('; ');
       return el('p', '', el('b', '', p.name), has.length ? ` hat: ${list}` : ' sucht sie', has.length && wants ? '. Sucht sie noch.' : '');
-    });
+    })];
+  }
+
+  // --- Neue Karten und Herzen ---
+  const fans = id => hearts.filter(h => h.item_id === id).map(h => people.find(p => p.friend_id === h.friend_id)?.name).filter(Boolean);
+  const join = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`;
+  const unseen = p => p.news.filter(i => i.unseen).length;
+  function liked(text) { const row = el('p', 'likes', el('span', '', text)); row.insertAdjacentHTML('afterbegin', HEART); return row; }
+  function day(time) {
+    const d = new Date(time), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    return days < 1 ? 'heute' : days === 1 ? 'gestern' : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  }
+  // Zeigt das Herz sofort an und nimmt es zurück, wenn das Speichern scheitert.
+  // Mehrere Knöpfe können zur selben Karte gehören (Streifen und geöffnete Karte).
+  function heart(i, text) {
+    const b = button('', 'heart'); b.innerHTML = HEART; b.dataset.heart = i.id; if (text) b.append(el('span', '', text)); else b.setAttribute('aria-label', `Herz für ${app.title(i)}`);
+    b.setAttribute('aria-pressed', String(i.hearted));
+    b.onclick = async () => {
+      if (i.saving) return;
+      const on = !i.hearted, show = now => { i.hearted = now; document.querySelectorAll(`[data-heart="${i.id}"]`).forEach(x => x.setAttribute('aria-pressed', String(now))); };
+      i.saving = true; show(on);
+      try { if (!check(await app.db.rpc('friend_heart', { p_item: i.id, p_on: on }))) { show(false); app.toast('Diese Karte ist nicht mehr für dich freigegeben.'); } }
+      catch (e) { show(!on); app.toast(app.message(e)); }
+      i.saving = false;
+    };
+    return b;
+  }
+  const heartRow = i => heart(i, 'Gefällt mir');
+  const strip = nodes => el('div', 'strip', ...nodes);
+  const fresh = p => p.news.filter(i => i.recent);
+  const newCards = p => el('section', '', el('div', 'row-head', el('h3', '', `Neu bei ${p.name}`), el('span', 'quiet', 'letzte 30 Tage')),
+    strip(fresh(p).map(i => {
+      const look = button('', 'look', () => app.openCard(i)); look.append(app.face(i), el('span', 'name', app.title(i)));
+      return el('div', 'pocket', look, el('div', 'foot', el('span', 'sub', day(i.created_at)), heart(i)));
+    })));
+  // Meine Karten, denen Freunde ein Herz gegeben haben, das neueste Herz zuerst.
+  function myLiked() {
+    const mine = new Map(app.items().map(i => [i.id, i])), list = [...new Set(hearts.map(h => h.item_id))].filter(id => mine.has(id) && fans(id).length).slice(0, 24);
+    return !list.length ? [] : [el('section', 'liked', el('h3', '', 'Gefällt deinen Freunden'), strip(list.map(id => {
+      const i = mine.get(id), b = button('', 'pocket', () => app.openCard(i, i)); b.append(app.face(i), el('span', 'name', app.title(i)), liked(fans(id).join(', '))); return b;
+    })))];
+  }
+  // Wer die Karten eines Freundes sieht, hat auch die neuen gesehen.
+  function seen(p) {
+    if (!unseen(p)) return;
+    for (const i of p.news) i.unseen = false;
+    app.db.rpc('friend_seen', { p_friend: p.friend_id }).then(check).catch(() => {});   // Scheitert es, steht „neu“ beim nächsten Start wieder da.
+    drawTab(!$('friends-view').hidden);
   }
 
   // --- Tauschabgleich ---
@@ -99,7 +157,7 @@ export function initFriends(app) {
       const text = p.state === 'incoming' ? 'Möchte mit dir befreundet sein' : p.state === 'outgoing' ? 'Anfrage wartet auf Antwort'
         : !p.items ? 'Teilt die eigene Sammlung noch nicht' : `Teilt ${cards(sum(p.items, i => i.quantity))} mit dir${sides.length ? '' : ', noch nichts Passendes'}`;
       const row = button('', 'friend-row', () => p.items ? openFriend(p, 'trade') : openFriends());
-      row.append(portrait(p), el('span', 'who', el('b', '', p.name || p.email), el('span', p.state === 'incoming' ? 'sub asking' : 'sub', text)));
+      row.append(portrait(p), el('span', 'who', el('b', '', p.name || p.email), el('span', p.state === 'incoming' ? 'sub asking' : 'sub', text)), ...(p.items && unseen(p) ? [el('span', 'new', `${unseen(p)} neu`)] : []));
       row.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>');
       if (sides.length) row.append(el('span', 'sides', ...sides.map(([l, whose]) => {
         // Von Karten der Freunde liegt hier kein Bild vor, von den eigenen und den gewünschten schon.
@@ -107,7 +165,7 @@ export function initFriends(app) {
         return el('span', '', ...(shown ? [app.face(shown)] : []), el('span', '', `${cards(l.length)} ${whose}`));
       })));
       return row;
-    }), button('+ Freund hinzufügen', list.length ? 'plain' : 'primary', () => openFriends(true)));
+    }), ...myLiked(), button('+ Freund hinzufügen', list.length ? 'plain' : 'primary', () => openFriends(true)));
   }
 
   // --- Fenster eines Freundes ---
@@ -134,12 +192,18 @@ export function initFriends(app) {
     if (!open) return;
     const p = open; $('friend-title').textContent = p.name;
     for (const b of $('friend-parts').children) b.setAttribute('aria-pressed', String(b.dataset.part === part));
+    const fresher = unseen(p); $('friend-new').hidden = !fresher || part === 'cards'; $('friend-new').textContent = `${fresher} neu`;
     $('friend-tools').hidden = part !== 'cards' || !p.full; $('friend-lacking').setAttribute('aria-pressed', String(lacking));
+    if (part !== 'cards' || !p.full) $('friend-fresh').replaceChildren();
     if (!p.full) { $('friend-note').textContent = 'Karten werden geladen …'; $('friend-list').replaceChildren(); return; }
     if (part === 'cards') {
+      seen(p);
       const mine = count(app.items()), wanted = app.words($('friend-query').value);
       const list = p.full.filter(i => (!lacking || !mine.has(key(i))) && (!wanted.length || app.search(i, wanted))).sort((a, b) => (b.price || 0) * b.quantity - (a.price || 0) * a.quantity);
       $('friend-note').textContent = !p.full.length ? `${p.name} hat noch keine Karten eingetragen.` : list.length ? cards(sum(list, i => i.quantity)) : 'Keine Karte passt dazu.';
+      // Der Streifen steht über der Suche und bleibt beim Suchen und Filtern weg. Beim Neuzeichnen behält er seine Stelle.
+      const top = !wanted.length && !lacking && fresh(p).length, at = $('friend-fresh').querySelector('.strip')?.scrollLeft || 0;
+      $('friend-fresh').replaceChildren(...(top ? [newCards(p)] : [])); if (top) $('friend-fresh').querySelector('.strip').scrollLeft = at;
       $('friend-list').replaceChildren(...grid(list.map(i => app.pocket(i, i.quantity > 1 ? i.quantity : 0, sub(i), i.price, () => app.openCard(i)))));
       return;
     }
