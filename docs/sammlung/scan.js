@@ -53,7 +53,7 @@ export function initScan(tools) {
   }
 
   async function camera() {
-    const mine = run; capture ||= await import('../capture.js?v=15');
+    const mine = run; capture ||= await import('../capture.js?v=16');
     if (mine !== run) return;
     try { await capture.startCamera(video(), () => mine === run, mode === 'page'); return ''; } catch (e) {
       if (mine !== run) return;
@@ -71,6 +71,27 @@ export function initScan(tools) {
     if (brief) takenTimer = setTimeout(() => taken(false), 1200);
   }
 
+  // Seite fotografieren. Ein scharfes Bild zählt sofort. Sonst macht die App kurz weiter und fragt erst, wenn keines scharf wurde.
+  const RETRY = 1200;
+  async function sharpPage(mine) {
+    const end = Date.now() + RETRY; let best = null, grade = -1;
+    for (;;) {
+      const shot = capture.pageFromVideo(video(), $('scan-frame')), s = capture.sharpness(shot) ?? 100;   // ohne Urteil nicht stören
+      if (s > grade) { if (best) best.width = best.height = 0; best = shot; grade = s; } else shot.width = shot.height = 0;
+      if (grade >= capture.SHARP || Date.now() > end) break;
+      hint('Noch unscharf, kurz stillhalten …'); await new Promise(r => setTimeout(r, 120)); if (mine !== run) return null;
+    }
+    if (grade >= capture.SHARP || await keepBlurry()) return best;
+    best.width = best.height = 0; return null;                              // in Ruhe neu ausrichten und selbst auslösen
+  }
+  let decide = null;
+  function keepBlurry() {
+    hint(''); $('scan-blurry').hidden = false; $('blurry-again').focus({ preventScroll: true });
+    return new Promise(done => { decide = keep => { decide = null; $('scan-blurry').hidden = true; done(keep); }; });
+  }
+  $('blurry-again').onclick = () => decide?.(false);
+  $('blurry-keep').onclick = () => decide?.(true);
+
   async function open() {
     const mine = ++run; taken(false); watch?.forget(); scanner = scanners[game()]; busy = false; added = 0; results = []; count(); controls();
     if (mode === 'series') seriesReady().catch(e => console.error(e));
@@ -81,7 +102,7 @@ export function initScan(tools) {
     } catch (e) { console.error(e); if (mine === run) hint(FAILED); }
     if (mine === run) { controls(); look(mine); }
   }
-  dialog.addEventListener('close', () => { run++; taken(false); dialog.classList.remove('seen'); busy = false; page?.stop(); capture?.stopCamera(video()); });
+  dialog.addEventListener('close', () => { run++; decide?.(false); taken(false); dialog.classList.remove('seen'); busy = false; page?.stop(); capture?.stopCamera(video()); });
   const count = () => { $('scan-count').textContent = added ? `${added} neu` : ''; };
 
   // Automatisches Foto: Liegt eine Karte ruhig im Rahmen, löst die App selbst aus. Wann genau, entscheidet auto.js.
@@ -92,7 +113,7 @@ export function initScan(tools) {
   let ticking = 0;
   async function look(mine) {
     const own = ++ticking;
-    try { if (!watch) { const { Watch } = await import('../auto.js?v=8'); watch ||= new Watch(); } } catch (e) { return console.error(e); }   // dann eben nur von Hand
+    try { if (!watch) { const { Watch } = await import('../auto.js?v=9'); watch ||= new Watch(); } } catch (e) { return console.error(e); }   // dann eben nur von Hand
     while (own === ticking && mine === run) {
       // Nur solange die Kamera zu sehen ist und der Auslöser frei wäre. Danach beginnt das Beobachten von vorn.
       if (!auto || mode === 'page' || document.hidden || !capture || !video().videoWidth || $('scan-shot').disabled || document.querySelectorAll('dialog[open]').length > 1) { watch.reset(); dialog.classList.remove('seen'); }
@@ -115,7 +136,7 @@ export function initScan(tools) {
     if (!scanner) load().then(() => { if (mine === run) { hint(problem || ready()); controls(); } }).catch(() => { if (mine === run) hint(FAILED); });
   };
   // Die Prüfliste lädt erst, wenn sie gebraucht wird.
-  const list = async () => page ||= (await import('./seite.js?v=13')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
+  const list = async () => page ||= (await import('./seite.js?v=14')).initPage(tools, { toCard, choose, hint, saved, changed: controls, scanner: load, game });
   async function seriesReady() { await (await list()).restore(); controls(); }
   // Aufnehmen und sofort weiter, erkannt wird nebenher.
   async function shootSeries(get) {
@@ -133,10 +154,14 @@ export function initScan(tools) {
   async function scanPage(get, live = false) {
     const mine = run; busy = true; controls(); hint('Kurz stillhalten …');
     try {
-      const shot = await get(); if (mine !== run) return; if (live) taken(true);
-      hint('Karten werden gesucht …');
-      const found = await (await list()).open(scanner, () => shot, () => mine === run); if (mine !== run) return;
-      hint(found ? ready() : 'Keine Karten gefunden. Geh näher heran und achte auf Spiegelungen.');
+      const shot = await get(); if (mine !== run) return;
+      if (!shot) hint('Halte das Handy ruhig und löse noch einmal aus.');
+      else {
+        if (live) taken(true);
+        hint('Karten werden gesucht …');
+        const found = await (await list()).open(scanner, () => shot, () => mine === run); if (mine !== run) return;
+        hint(found ? ready() : 'Keine Karten gefunden. Geh näher heran und achte auf Spiegelungen.');
+      }
     } catch (e) { console.error(e); if (mine === run) hint('Das hat nicht geklappt. Bitte noch einmal.'); }
     if (mine === run) { busy = false; taken(false); controls(); }
   }
@@ -153,7 +178,7 @@ export function initScan(tools) {
     if (mine === run) { busy = false; taken(false); controls(); }
   }
   function shoot(unasked = false) {
-    if (mode === 'page') return scanPage(() => capture.pageFromVideo(video(), $('scan-frame')), true);
+    if (mode === 'page') { const mine = run; return scanPage(() => sharpPage(mine), true); }
     // Auch nach einem Foto von Hand weiß die App, welche Karte sie schon hat.
     const burst = async () => { const mine = run, frames = await capture.burst(video(), $('scan-frame')); if (mine === run) taken(true, mode === 'series'); try { watch?.taken(capture.glance(video(), $('scan-frame'))); } catch (e) { console.error(e); } return frames; };
     return mode === 'series' ? shootSeries(async function* () { yield await burst(); }) : scan(burst, unasked);
