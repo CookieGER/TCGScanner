@@ -87,9 +87,9 @@ export function initOrder(app) {
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
     $('scope-empty').hidden = ['all', 'folders', 'decks', 'sealed', 'friends'].includes(scope) || !!source().length;
     $('scope-empty').textContent = everything().length ? `Hier ist nichts von ${app.viewName()}. Oben kannst du ein anderes Spiel wählen.` : scope === 'wish' ? 'Noch keine Wünsche. Suche eine Karte und tippe auf „Wünschen“.'
-      : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe in der Sammlung auf den Haken, um zum Beispiel alle doppelten Karten vorzumerken.'
+      : scope === 'trade' ? 'Noch nichts zum Tauschen. Tippe in der Sammlung auf „Auswählen“ (Haken im Kreis), um zum Beispiel alle doppelten Karten vorzumerken.'
         : here?.rules ? 'Noch keine Karte passt zu den Regeln. Sobald eine dazukommt, erscheint sie hier von selbst.'
-        : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf den Haken und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
+        : 'Dieser Ordner ist leer. Tippe unter „Karten“ auf „Auswählen“ (Haken im Kreis) und sortiere Karten ein. Neue Karten kommen gleich hinein, solange der Ordner offen ist.';
   }
 
   // Jeder Ordner zeigt seine drei wertvollsten Karten als Fächer, ein leerer drei Umrisse.
