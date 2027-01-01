@@ -1,10 +1,12 @@
 // Ordnung in der Sammlung: Ordner, Wunschliste, Tauschliste und Mehrfachauswahl.
+import { artistNames, artistsOf, drawnBy, keyOf } from './zeichner.js?v=1';
+
 const $ = id => document.getElementById(id);
 const FIXED = ['all', 'folders', 'decks', 'sealed', 'wish', 'trade', 'friends'], SWAP = ['wish', 'trade', 'friends'];
 const FIRST = { collection: 'all', swap: 'wish' };   // Womit „Sammlung“ und „Tauschen“ beginnen
 const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
-// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items(), saveTrade(id, zahl)
+// app: db, sets(), copiesOf(eintrag), search(karte, wörter), words(text), currentFilter(), finishes, langs, el, check, message, money, cents, cards(zahl), face(karte), toast, variantName, numberOf, title(karte), setName(karte), foreign(karte), refresh, redraw, rescope (Ansicht gewechselt), wishHint() (Zeile zum Preisalarm), items(), saveTrade(id, zahl), showArtist(illustrator, spiel, sprache, auswahl), showCollection(), game()
 export function initOrder(app) {
   const { el, check, message, money } = app;
   // scope: in der Sammlung all, folders (Übersicht der Ordner), die ID des offenen Ordners, decks (decks.js) oder sealed (versiegelte
@@ -57,15 +59,15 @@ export function initOrder(app) {
   // --- Automatische Ordner: Regeln statt fester Karten, Preise in Cent ---
   const manual = () => folders.filter(f => !f.rules);
   function fits(rules) {
-    const wanted = app.words(rules.text || '');
-    return i => (!rules.set_id || i.set_id === rules.set_id) && (!rules.rarity || i.rarity === rules.rarity) && (!rules.finish || i.finish === rules.finish)
+    const wanted = app.words(rules.text || ''), artist = rules.artist && keyOf(rules.artist);
+    return i => (!rules.set_id || i.set_id === rules.set_id) && (!rules.rarity || i.rarity === rules.rarity) && (!rules.finish || i.finish === rules.finish) && (!artist || drawnBy(i, artist))
       && (!rules.game || app.gameId(i.card_id) === rules.game) && (!rules.lang || i.lang === rules.lang) && (rules.min == null || i.price != null && i.price >= rules.min) && (rules.max == null || i.price != null && i.price <= rules.max)
       && (!rules.double || app.copiesOf(i) > 1) && (!wanted.length || app.search(i, wanted));
   }
   const contents = f => app.items().filter(f?.rules ? fits(f.rules) : i => i.folders.has(f?.id));
   const setLabel = id => { const s = app.sets().find(s => s.id === id); return s ? app.setName({ ...s, set_id: s.id, set_name: s.name, lang: id.startsWith('ja:') ? 'ja' : 'de' }) : id; };
   function describe(r) {
-    return [r.text && `„${r.text}“`, r.set_id && setLabel(r.set_id), r.rarity, r.finish && app.finishes[r.finish], r.game && app.games[r.game]?.name, r.lang && app.langs[r.lang],
+    return [r.text && `„${r.text}“`, r.artist && `Illustrator ${r.artist}`, r.set_id && setLabel(r.set_id), r.rarity, r.finish && app.finishes[r.finish], r.game && app.games[r.game]?.name, r.lang && app.langs[r.lang],
       r.min != null && `ab ${money(r.min)}`, r.max != null && `bis ${money(r.max)}`, r.double && 'doppelt'].filter(Boolean).join(', ');
   }
 
@@ -73,6 +75,17 @@ export function initOrder(app) {
   const again = () => setScope(folder() ? 'folders' : scope);
   function setScope(next) { scope = next; last[area()] = next; stopPicking(); app.rescope(); }
   for (const id of ['scopes', 'swap-scopes', 'kinds']) $(id).onclick = e => { const next = e.target.closest('[data-scope]')?.dataset.scope; if (next) setScope(next); };
+  // Was vom Illustrator noch fehlt, steht in der Suche.
+  $('folder-artist').onclick = () => {
+    const { rules } = folder(), first = contents(folder())[0], [artist] = artistsOf(rules.artist);
+    app.showArtist(artist, rules.game || (first ? app.gameId(first.card_id) : app.game()), rules.lang || first?.lang, 'missing');
+  };
+  // Öffnet den automatischen Ordner zu einem Illustrator oder legt ihn an.
+  const folderOf = ({ artist, game }) => folders.find(f => f.rules?.artist && keyOf(f.rules.artist) === artist && Object.keys(f.rules).every(k => k === 'artist' || k === 'game' && f.rules.game === game));
+  function artistFolder({ artist, name, game }) {
+    const there = folderOf({ artist, game });
+    if (there) { app.showCollection(); setScope(there.id); } else editFolder(null, null, { artist: name, game }, name);
+  }
   $('folder-back').onclick = () => setScope('folders');
   function drawScopes() {
     const here = folder();
@@ -81,7 +94,7 @@ export function initOrder(app) {
     for (const b of document.querySelectorAll('#scopes button, #swap-scopes button')) b.setAttribute('aria-pressed', String(b.dataset.scope === (here ? 'folders' : scope === 'sealed' ? 'all' : scope)));
     for (const b of $('kinds').children) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
     $('decks').hidden = $('decks-head').hidden = scope !== 'decks';
-    $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || ''; $('folder-rule-shown').hidden = !here?.rules; $('folder-rule-shown').textContent = here?.rules ? `Automatisch: ${describe(here.rules)}` : '';
+    $('folder-head').hidden = !here; $('folder-name-shown').textContent = here?.name || ''; $('folder-rule-shown').hidden = !here?.rules; $('folder-rule-shown').textContent = here?.rules ? `Automatisch: ${describe(here.rules)}` : ''; $('folder-artist').hidden = !here?.rules?.artist;
     $('folders').hidden = $('folders-head').hidden = scope !== 'folders'; if (scope === 'folders') drawFolders();
     $('scope-share').hidden = !['wish', 'trade'].includes(scope) || !source().length || picking;
     $('pick').hidden = !ready || scope === 'wish' || !source().length || picking;
@@ -110,9 +123,9 @@ export function initOrder(app) {
   // --- Ordner anlegen, umbenennen, löschen ---
   let editing = null, afterFolder = null, auto = false;
   // then: Ordner entsteht nebenbei beim Einsortieren und ist deshalb nie automatisch. rules: Vorbelegung.
-  function editFolder(f, then = null, rules = f?.rules) {
+  function editFolder(f, then = null, rules = f?.rules, name = f?.name || '') {
     editing = f; afterFolder = then; auto = !!rules; $('folder-kind').hidden = !!f || !!then; fillRules(rules || {}); drawKind(); $('folder-title').textContent = f ? 'Ordner bearbeiten' : 'Neuer Ordner';
-    $('folder-name').value = f?.name || ''; $('folder-error').textContent = ''; $('folder-remove').hidden = !f;
+    $('folder-name').value = name.slice(0, 40); $('folder-error').textContent = ''; $('folder-remove').hidden = !f;
     $('folder-remove').textContent = 'Ordner löschen'; $('folder-remove').dataset.armed = '';
     $('folder').showModal(); $('folder-name').focus();
   }
@@ -130,6 +143,8 @@ export function initOrder(app) {
     $('rule-text').value = r.text || ''; $('rule-min').value = euro(r.min); $('rule-max').value = euro(r.max); $('rule-double').checked = !!r.double;
     choice('rule-set', 'Alle Sets', app.items().map(i => [i.set_id, app.setName(i)]), r.set_id);
     choice('rule-rarity', 'Jede Seltenheit', app.items().filter(i => i.rarity).map(i => [i.rarity, i.rarity]), r.rarity);
+    const drawn = artistNames(app.items()); if (r.artist) drawn.set(keyOf(r.artist), r.artist);
+    choice('rule-artist', 'Alle Illustratoren', [...drawn.values()].map(n => [n, n]), r.artist); $('rule-artist').parentElement.hidden = !drawn.size;
     choice('rule-finish', 'Jede Ausführung', Object.entries(app.finishes), r.finish);
     choice('rule-game', 'Alle Spiele', app.myGames().map(g => [g, app.games[g].name]), r.game); $('rule-game').parentElement.hidden = $('rule-game').options.length < 3;
     choice('rule-lang', 'Alle Sprachen', Object.entries(app.langs), r.lang);
@@ -139,7 +154,7 @@ export function initOrder(app) {
     if (Number.isNaN(min) || Number.isNaN(max)) return { problem: 'Schreibe Preise so: 12,50' };
     if (min != null && max != null && min > max) return { problem: '„Preis ab“ ist höher als „Preis bis“.' };
     if ($('rule-text').value.trim()) r.text = $('rule-text').value.trim();
-    for (const [key, id] of [['set_id', 'rule-set'], ['rarity', 'rule-rarity'], ['finish', 'rule-finish'], ['game', 'rule-game'], ['lang', 'rule-lang']]) if ($(id).value) r[key] = $(id).value;
+    for (const [key, id] of [['set_id', 'rule-set'], ['rarity', 'rule-rarity'], ['artist', 'rule-artist'], ['finish', 'rule-finish'], ['game', 'rule-game'], ['lang', 'rule-lang']]) if ($(id).value) r[key] = $(id).value;
     if (min != null) r.min = min; if (max != null) r.max = max; if ($('rule-double').checked) r.double = true;
     return Object.keys(r).length ? { rules: r } : { problem: 'Lege mindestens eine Regel fest.' };
   }
@@ -164,7 +179,7 @@ export function initOrder(app) {
       const isNew = !editing;
       folders = [...folders.filter(f => f.id !== saved[0].id), saved[0]].sort((a, b) => byName.compare(a.name, b.name));
       $('folder').close();
-      if (then) then(saved[0]); else if (isNew) setScope(saved[0].id);
+      if (then) then(saved[0]); else if (isNew) { app.showCollection(); setScope(saved[0].id); }
       app.redraw();
     } catch (err) { $('folder-error').textContent = err?.code === '23505' ? 'Einen Ordner mit diesem Namen gibt es schon.' : message(err); }
     $('folder-save').disabled = false;
@@ -350,7 +365,7 @@ export function initOrder(app) {
   return {
     // Für den Stand auf dem Gerät (geraet.js)
     snapshot: () => ({ ready, folders, wishes }), restore: s => { ({ ready, folders, wishes } = s); },
-    load, reset, again, home: () => setScope(FIRST[area()]), enter: a => setScope(last[a]), go: setScope, get area() { return area(); }, get first() { return scope === FIRST[area()]; }, source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
+    load, reset, folderOf, artistFolder, again, home: () => setScope(FIRST[area()]), enter: a => setScope(last[a]), go: setScope, get area() { return area(); }, get first() { return scope === FIRST[area()]; }, source, units, drawScopes, fillCard, drawOwned, sameFolders, tradeQuantity, saveFolders, openWish, wishesFor, met, fulfil, toggle,
     leave() { if (picking) { stopPicking(); app.redraw(); } },
     folderList: manual,   // Automatische Ordner füllen sich selbst
     async putInFolder(id, items) { if (id && items.length) check(await app.db.from('folder_items').upsert(items.map(i => ({ folder_id: id, item_id: i })), { onConflict: 'folder_id,item_id', ignoreDuplicates: true })); },

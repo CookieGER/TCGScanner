@@ -88,7 +88,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 /* Spiel und Sprache in einem Knopf, dazu das Fenster zum Ändern */
 .pool-open{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 18px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px;white-space:nowrap}.pool-open svg{width:18px;height:18px}
 @media(max-width:374px){#view-search .pool-open{padding:0 10px 0 13px;font-size:14px}#view-search h1,#swap-top h1{font-size:21px}#view-search>.top,#swap-top{gap:8px}}
-#view-search>.top{align-items:center;min-height:48px}
+#view-search>.top{align-items:center;min-height:48px}#view-search .pool-open{margin-left:auto}
 /* Umschalter für das Spiel: gelb in der Wert-Kachel, als Überschrift bei Decks und Suchen */
 .switch{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0;background:none;text-align:left}.switch svg{flex:none;width:24px;height:24px;color:var(--accent);stroke-width:2.4}
 h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
@@ -178,7 +178,7 @@ dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:
 #card-form,#password-form,#versions[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .top h2{padding-top:8px}
 #card-head{display:grid;grid-template-columns:38% minmax(0,1fr);gap:16px}#card-image .face{border-radius:9px}
-#card-head>div:last-child{display:grid;gap:10px;align-content:start}
+#card-head>div:last-child{display:grid;gap:10px;align-content:start}#card-artist{font-size:15px;overflow-wrap:anywhere}#card-artist .plain{min-height:44px;margin-block:-12px;padding:0;font-size:inherit;text-align:left}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:15px}dt{color:var(--quiet)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}dd.big{font:700 20px/1.2 var(--display)}
 /* Eine Karte oder ein Set lädt noch: graue Flächen in der späteren Größe. */
 .pocket.waiting .face,.loading #variants .variant{animation:waiting 1.4s ease-in-out infinite alternate}@keyframes waiting{to{opacity:.55}}
@@ -284,6 +284,16 @@ details .pair{margin-bottom:12px}
 #card-friends{display:grid;gap:4px;font-size:15px}#card-friends:empty,#friend-note:empty{display:none}
 #friend-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 #friend[open]{min-height:min(92dvh,640px)}#friend-list{gap:18px}#friend-list section{gap:6px}
+/* Neue Karten von Freunden und Herzen. Der Streifen läuft bis an den Rand des Fensters. */
+.new{flex:none;padding:2px 9px;border-radius:12px;background:var(--accent);color:var(--on-accent);font:700 14px/1.4 var(--display);white-space:nowrap}
+#friend-fresh,#friend-fresh section,.liked{min-width:0}#friend-fresh:empty{display:none}#friend-fresh .row-head{min-height:0}
+.strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px calc(var(--edge)*-1) 0;padding:0 var(--edge);scroll-padding-left:var(--edge);scroll-snap-type:x proximity}.strip::-webkit-scrollbar{display:none}
+.strip>.pocket{flex:0 0 118px;scroll-snap-align:start}.strip>div.pocket{padding-bottom:0}.look{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-height:0;padding:0;border-radius:5px;background:none;text-align:left}
+.foot{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-top:-4px}
+.heart{display:flex;justify-content:center;align-items:center;gap:8px;min-width:44px;min-height:44px;padding:0;background:none;color:var(--quiet)}.heart svg,.likes svg{flex:none;width:24px;height:24px}.foot .heart{margin-right:-5px;border-radius:22px}
+.heart[aria-pressed=true]{color:var(--ink)}.heart[aria-pressed=true] svg,.likes svg{fill:currentColor;color:#ff8296}
+#card-friends .heart{justify-self:start;padding:0 16px 0 12px;border-radius:22px;background:var(--pocket);font-size:16px;font-weight:600}
+.likes{display:flex;align-items:center;gap:7px}.strip .likes{min-height:26px}.strip .likes svg{width:17px;height:17px}.strip .likes span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #friend-list .page{content-visibility:auto;contain-intrinsic-height:auto 230px}
 
 /* Statistik */

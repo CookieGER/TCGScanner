@@ -1,9 +1,9 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { initScan } from './scan.js?v=21';
 import { initTrend } from './verlauf.js?v=10';
-import { initOrder } from './ordnung.js?v=20';
+import { initOrder } from './ordnung.js?v=21';
 import { initBackup } from './sicherung.js?v=14';
-import { initFriends } from './freunde.js?v=17';
+import { initFriends } from './freunde.js?v=18';
 import { initDeal } from './tausch.js?v=8';
 import { initTrades } from './abschluss.js?v=1';
 import { initStats } from './statistik.js?v=3';
@@ -13,7 +13,7 @@ import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=3';
 import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=49';
+import { initVersions } from './versionen.js?v=52';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
@@ -24,6 +24,7 @@ import { initProfile, portrait } from './profil.js?v=7';
 import { initSetBinders } from './setbinder.js?v=16';
 import { initSealed } from './versiegelt.js?v=4';
 import { initComputer } from './computer.js?v=2';
+import { artistId, artistNames, artistsOf, drawnBy, initArtists, poolArgs } from './zeichner.js?v=1';
 
 const $ = id => document.getElementById(id);
 const PAGE = 60, CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -113,9 +114,11 @@ function drawGames() {
 for (const b of document.querySelectorAll('.pool-open')) b.onclick = () => {
   const both = many() && !!b.closest('#scan'); $('pool-games').hidden = $('pool-lang').hidden = !both; $('pool-title').textContent = both ? 'Welche Karten?' : 'Sprache der Karten'; $('pool').showModal();
 };
+// Einen Illustrator gibt es in jeder Sprache, ein Set nicht.
+const leaveSet = () => { if (openSet?.artist && openSet.game === game) whole = null; else openSet = null; };
 let stale = false;   // Im Scanner gewechselt, die Suche dahinter zeigt noch das andere Spiel
-$('scan').addEventListener('close', () => { if (stale) { stale = false; openSet = null; search(); } });
-const switched = () => { if ($('scan').open) { stale = true; scan.switchGame(); } else { openSet = null; search(); } if ($('calendar').open) calendar.draw(); };
+$('scan').addEventListener('close', () => { if (stale) { stale = false; leaveSet(); search(); } });
+const switched = () => { if ($('scan').open) { stale = true; scan.switchGame(); } else { leaveSet(); search(); } if ($('calendar').open) calendar.draw(); };
 for (const b of document.querySelectorAll('.langs [data-lang]')) b.onclick = () => { if (b.dataset.lang !== lang) { setLang(b.dataset.lang); switched(); } };
 for (const b of document.querySelectorAll('.games [data-game]')) b.onclick = () => { if (b.dataset.game !== game) { setGame(b.dataset.game); switched(); } };
 
@@ -241,7 +244,7 @@ async function enter(next) {
   shelf.clear(); details.clear(); gone.clear(); user = next; progress = setVariants = null; fresh = false; setsFresh = false; standTime = null; $('update').hidden = !updateReady; items = []; sets = []; order.reset(); trades.reset(); friends.reset(); deal.reset(); alarm.reset(); decks.reset(); setBinders.reset(); sealed.reset(); profile.reset();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('login').hidden = !!user; $('app').hidden = !user;
-  $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).replaceChildren();
+  $('query').value = ''; $('filter').value = ''; showOnly = ''; for (const id of FILTERS) $(id).replaceChildren();
   $('results').replaceChildren(); $('binder').replaceChildren(); $('sets').replaceChildren();
   $('worth').textContent = '–'; $('value-open').disabled = true; $('empty').hidden = $('scopes').hidden = $('swap-scopes').hidden = $('bar').hidden = $('folder-head').hidden = $('offline').hidden = true; trend.load([]);
   if (!user) return;
@@ -352,6 +355,7 @@ async function saveTrade(id, trade_quantity) {
   return row;
 }
 
+const FILTERS = ['set-filter', 'rarity-filter', 'artist-filter', 'lang-filter'];
 const SORT = {
   new: (a, b) => b.created_at.localeCompare(a.created_at),
   value: (a, b) => (b.price ?? -1) * b.quantity - (a.price ?? -1) * a.quantity,
@@ -383,13 +387,14 @@ function drawCollection() {
   fillFilter('set-filter', 'Alle Sets', new Map(source.map(i => [i.set_id, setName(i)])));
   fillFilter('rarity-filter', 'Jede Seltenheit', new Map(source.filter(i => i.rarity).map(i => [i.rarity, i.rarity])));
 
+  const drawn = artistNames(source); fillFilter('artist-filter', 'Alle Illustratoren', drawn); $('artist-filter').parentElement.hidden = drawn.size < 2;
   const langs = Object.keys(LANGS).filter(l => source.some(i => i.lang === l));
   fillFilter('lang-filter', 'Alle Sprachen', new Map(langs.map(l => [l, LANGS[l]]))); $('lang-filter-row').hidden = langs.length < 2;
 
-  const wanted = words($('filter').value), set = $('set-filter').value, rarity = $('rarity-filter').value, inLang = $('lang-filter').value, only = wishing ? '' : showOnly;
-  const shown = source.filter(i => (!set || i.set_id === set) && (!rarity || i.rarity === rarity) && (!inLang || i.lang === inLang) && (!only || SHOW[only](i)) && (!wanted.length || matches(i, wanted))).sort(SORT[sortBy] || SORT.new);
+  const wanted = words($('filter').value), set = $('set-filter').value, rarity = $('rarity-filter').value, artist = $('artist-filter').value, inLang = $('lang-filter').value, only = wishing ? '' : showOnly;
+  const shown = source.filter(i => (!set || i.set_id === set) && (!rarity || i.rarity === rarity) && (!artist || drawnBy(i, artist)) && (!inLang || i.lang === inLang) && (!only || SHOW[only](i)) && (!wanted.length || matches(i, wanted))).sort(SORT[sortBy] || SORT.new);
   order.setShown(shown);
-  const active = [set, rarity, inLang, only].filter(Boolean).length, n = sum(shown, order.units);
+  const active = [set, rarity, artist, inLang, only].filter(Boolean).length, n = sum(shown, order.units);
   $('filter-count').hidden = !active; $('filter-count').textContent = active; $('filter-open').setAttribute('aria-label', active ? `Sortieren und filtern, ${active} aktiv` : 'Sortieren und filtern');
   $('filters-folder').hidden = !order.ready || order.scope !== 'all' || !currentFilter();
   $('filter-clear').hidden = !active || order.picking; $('filters-done').textContent = n ? `${cards(n)} zeigen` : 'Keine Karte passt dazu';
@@ -439,7 +444,7 @@ function fillNear() {
 wide.addEventListener('change', () => { if (user) drawCollection(); });
 // Suche und Filter als Regeln für einen automatischen Ordner. „Ohne Ordner“ und „Ohne Preis“ ergeben dort keinen Sinn.
 function currentFilter() {
-  const all = { text: $('filter').value.trim(), set_id: $('set-filter').value, rarity: $('rarity-filter').value, lang: $('lang-filter').value, game: view, double: showOnly === 'double' };
+  const all = { text: $('filter').value.trim(), set_id: $('set-filter').value, rarity: $('rarity-filter').value, artist: $('artist-filter').value && $('artist-filter').selectedOptions[0].text, lang: $('lang-filter').value, game: view, double: showOnly === 'double' };
   const rules = Object.fromEntries(Object.entries(all).filter(([, v]) => v));
   return Object.keys(rules).length ? rules : null;
 }
@@ -462,7 +467,7 @@ function fillFilter(id, all, options) {
   $(id).replaceChildren(new Option(all, ''), ...[...options].sort((a, b) => collator.compare(a[1], b[1])).map(([v, n]) => new Option(n, v)));
   $(id).value = options.has(chosen) ? chosen : '';
 }
-for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).oninput = drawCollection;
+for (const id of FILTERS) $(id).oninput = drawCollection;
 let filterTimer; $('filter').oninput = () => { clearTimeout(filterTimer); filterTimer = setTimeout(drawCollection, 120); };
 $('filter').onkeydown = e => { if (e.key === 'Enter') $('filter').blur(); };
 $('sort').onclick = e => {
@@ -470,7 +475,7 @@ $('sort').onclick = e => {
   sortBy = next; try { localStorage.setItem('sortierung', next); } catch { /* privater Modus */ } drawCollection();
 };
 $('show-filter').onclick = e => { const next = e.target.closest('[data-show]')?.dataset.show; if (next) { showOnly = showOnly === next ? '' : next; drawCollection(); } };
-const clearFilters = () => { showOnly = ''; for (const id of ['set-filter', 'rarity-filter', 'lang-filter']) $(id).value = ''; drawCollection(); };
+const clearFilters = () => { showOnly = ''; for (const id of FILTERS) $(id).value = ''; drawCollection(); };
 $('filter-clear').onclick = clearFilters;
 $('filters-reset').onclick = () => { sortBy = 'new'; try { localStorage.removeItem('sortierung'); } catch { /* privater Modus */ } clearFilters(); };
 $('filter-open').onclick = () => $('filters').showModal();
@@ -509,6 +514,7 @@ function variantName(v) {
 // Master-Set: Jede Karte zählt in jeder gewöhnlichen Ausführung. Was dazugehört, entscheidet die Datenbank (master_variants).
 const variantMap = list => { const of = new Map(); for (const v of list) of.set(v.card_id, [...(of.get(v.card_id) || []), v]); return of; };
 let master = false, extras = false, setVariants = null, progress = null; try { master = localStorage.getItem('master-set') === '1'; } catch { /* privater Modus */ }
+const byVariant = () => master && !openSet?.artist;   // Illustratoren zählen immer je Karte
 const drawMode = () => { for (const id of ['set-mode', 'set-master']) $(id).setAttribute('aria-checked', String(master)); };
 drawMode();
 $('set-master').onclick = $('set-mode').onclick = () => {
@@ -526,6 +532,7 @@ async function loadProgress() {
   if (!openSet && !$('query').value.trim()) drawSets();
 }
 
+// openSet: das geöffnete Set oder ein Illustrator, dann mit artist (Schlüssel) und game
 let openSet = null, whole = null, haveFilter = '', searchRun = 0, found = [], tiles = [], searchTimer;
 let counted = null, counts;
 function ownedCount(id, l) {
@@ -575,9 +582,10 @@ const markPart = (b, c) => friends.mark(b, c, c.split && (i => samePart(c, i)));
 
 async function search(more = false) {
   const q = $('query').value.trim(), run = ++searchRun;
-  $('sets').hidden = $('results').hidden = sealed.searching && !openSet; $('search-what').hidden = !!openSet || !sealed.ready; drawHeads(); $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet;
-  $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready; $('set-mode').hidden = !!openSet || !!q || sealed.searching; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(sealed.searching ? '' : q);
-  $('query').placeholder = openSet ? 'Im Set suchen' : sealed.searching ? 'z. B. Display oder Setname' : `z. B. ${GAMES[game].examples[lang]}`;
+  $('sets').hidden = $('results').hidden = sealed.searching && !openSet; $('search-what').hidden = !!openSet || !sealed.ready; drawHeads(); $('set-back').hidden = !openSet; $('view-search').querySelector('.pool-open').hidden = !!openSet && !openSet.artist;
+  $('have').hidden = !openSet; $('set-binder').hidden = !setBinders.ready || !!openSet?.artist; $('set-master').hidden = !!openSet?.artist; $('artist-folder').hidden = !order.ready || !openSet?.artist; if (openSet?.artist) $('artist-folder').textContent = order.folderOf(openSet) ? 'Ordner öffnen' : 'Automatischen Ordner anlegen'; $('set-mode').hidden = !!openSet || !!q || sealed.searching; if (!openSet) { whole = null; $('set-tile').hidden = true; } drawSetHits(sealed.searching ? '' : q);
+  const artistsReady = (q || openSet?.artist) && !sealed.searching && artists.load(game, lang).then(() => { if (run === searchRun) drawSetHits(q); });
+  $('query').placeholder = openSet ? openSet.artist ? 'In diesen Karten suchen' : 'Im Set suchen' : sealed.searching ? 'z. B. Display oder Setname' : `z. B. ${GAMES[game].examples[lang]}`;
   if (sealed.searching && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; return sealed.search(); }
   if (!q && !openSet) { found = []; $('results').replaceChildren(); $('more').hidden = true; $('search-note').textContent = ''; drawSets(); return; }
   $('sets').replaceChildren(); $('more').disabled = true;
@@ -590,8 +598,8 @@ async function search(more = false) {
     found = more ? [...found, ...fresh] : fresh;
     const nodes = tiles.map(c => { const b = pocket(c, partCount(c), `${partName(c)}${numberOf(c)} ${setName(c)}`, c.price, () => openCard(c)); b.tile = c; markPart(b, c); return b; });
     more ? $('results').append(...nodes) : $('results').replaceChildren(...nodes);
-    $('more').hidden = part.length <= PAGE;
-    $('search-note').textContent = found.length ? '' : `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`;
+    $('more').hidden = part.length <= PAGE; if (!found.length) await artistsReady; if (run !== searchRun) return;
+    $('search-note').textContent = found.length || $('set-hits').firstChild ? '' : `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`;
   } catch (e) { if (run === searchRun && $('results').querySelector('.waiting')) $('results').replaceChildren(); if (run === searchRun) $('search-note').textContent = e instanceof Hint ? e.message : message(e); }
   if (run === searchRun) $('more').disabled = false;
 }
@@ -603,7 +611,7 @@ async function loadVariants(id) {
   try { return await paged(() => db.rpc('set_variants', { p_set_id: id }).order('card_id').order('variant_key')); } catch (e) { throw new Hint(missingFunction(e)); }
 }
 async function loadCards(id, l, total) {
-  const part = async from => check(await db.rpc('search_cards', { p_query: '', p_lang: l, p_set_id: id, p_limit: 200, p_offset: from }));
+  const part = async from => check(await db.rpc('search_cards', { p_query: '', p_lang: l, ...poolArgs(id), p_limit: 200, p_offset: from }));
   // Wie viele Karten es sind, ist meist bekannt. Dann laufen die Abfragen gleichzeitig.
   const parts = await Promise.all(Array.from({ length: Math.max(1, Math.ceil((total || 0) / 200)) }, (_, n) => part(n * 200))), all = parts.flat();
   while (parts.at(-1).length === 200) { parts.push(await part(all.length)); all.push(...parts.at(-1)); }
@@ -617,10 +625,10 @@ async function keptSet(id, l) {
 }
 // Frisch aus der Datenbank. Wer dasselbe Set gleichzeitig braucht (Vorausladen, Binder, Suche), teilt sich den Abruf.
 const fetching = new Map();
-function freshSet(id, l, withVariants) {
+function freshSet(id, l, withVariants, total) {
   const owner = user.id, key = `${id} ${l}`, all = withVariants || !!shelf.get(key)?.variants, name = `${owner} ${key} ${all}`;
   if (!fetching.has(name)) fetching.set(name, (async () => {
-    const [cards, variants] = await Promise.all([loadCards(id, l, sets.find(s => s.id === id)?.total_count), all ? loadVariants(id) : null]);
+    const [cards, variants] = await Promise.all([loadCards(id, l, total ?? sets.find(s => s.id === id)?.total_count), all ? loadVariants(id) : null]);
     const next = { time: Date.now(), cards, tiles: await splitCards(cards), variants };
     if (owner === user?.id) { shelf.set(key, next); saveSet(owner, key, next); }
     return next;
@@ -628,44 +636,45 @@ function freshSet(id, l, withVariants) {
   return fetching.get(name);
 }
 async function showWhole(run) {
-  const set = openSet, owner = user.id, l = lang;
+  const set = openSet, owner = user.id, l = lang, each = byVariant();
+  if (set.artist) set.total_count = artists.count(set.game, l, set.artist);
   const show = kept => {
     if (kept.variants) setVariants = { id: set.id, of: variantMap(kept.variants) };
     found = whole = kept.cards; tiles = kept.tiles; $('more').hidden = true; drawSet();
   };
   if (!whole) drawWaiting(set);
   const kept = await keptSet(set.id, l); if (run !== searchRun) return;
-  const usable = kept && (!master || kept.variants); if (usable) show(kept);
+  const usable = kept && (!each || kept.variants); if (usable) show(kept);
   if (usable && Date.now() - kept.time < HOUR) return;
   try {
-    const next = await freshSet(set.id, l, master); if (owner !== user?.id) return;
+    const next = await freshSet(set.id, l, each, set.total_count); if (owner !== user?.id) return;
     if (run === searchRun && !(usable && JSON.stringify([kept.tiles, kept.variants]) === JSON.stringify([next.tiles, next.variants]))) show(next);
   } catch (e) { if (!usable) throw e; }   // Ohne Netz bleibt der letzte Stand.
 }
 // Bis die Karten da sind, stehen ihre leeren Plätze da und oben schon der Fortschritt.
 function drawWaiting(set) {
-  found = []; const own = new Set(items.filter(i => i.set_id === set.id && i.lang === lang).map(i => i.card_id)).size, total = set.total_count || set.official_count || 0;
-  $('set-tile').hidden = false; $('set-count').replaceChildren(el('b', '', master ? '…' : String(own)), master || !total ? '' : ` von ${total}`);
-  $('set-bar').max = total || 1; $('set-bar').value = master ? 0 : own; $('set-cost').textContent = 'Karten werden geladen';
+  found = []; const own = new Set(items.filter(i => (set.artist ? gameId(i.card_id) === set.game && drawnBy(i, set.artist) : i.set_id === set.id) && i.lang === lang).map(i => i.card_id)).size, total = set.total_count || set.official_count || 0;
+  $('set-tile').hidden = false; $('set-count').replaceChildren(el('b', '', byVariant() ? '…' : String(own)), byVariant() || !total ? '' : ` von ${total}`);
+  $('set-bar').max = total || 1; $('set-bar').value = byVariant() ? 0 : own; $('set-cost').textContent = 'Karten werden geladen';
   $('results').replaceChildren(...Array.from({ length: Math.min(total || 9, 30) }, () => { const p = el('div', 'pocket waiting', el('div', 'face'), el('span', 'name', '\u00a0'), el('span', 'sub', '\u00a0'), el('span', 'price', '\u00a0')); p.setAttribute('aria-hidden', 'true'); return p; }));
 }
 async function searchSet(q, run) {
-  if (master && setVariants?.id !== openSet.id) {
+  if (byVariant() && setVariants?.id !== openSet.id) {
     const id = openSet.id, list = await loadVariants(id); if (run !== searchRun) return;
     setVariants = { id, of: variantMap(list) };
   }
   const all = [];
   for (;;) {
-    const part = check(await db.rpc('search_cards', { p_query: queryOf(q, game), p_lang: lang, p_set_id: openSet.id, p_limit: 200, p_offset: all.length }));
+    const part = check(await db.rpc('search_cards', { p_query: queryOf(q, game), p_lang: lang, ...poolArgs(openSet.id), p_limit: 200, p_offset: all.length }));
     if (run !== searchRun) return;
     all.push(...part); if (part.length < 200) break;
   }
-  const split = master ? all : await splitCards(all); if (run !== searchRun) return;
+  const split = byVariant() ? all : await splitCards(all); if (run !== searchRun) return;
   found = all; tiles = split; $('more').hidden = true; drawSet();
 }
 function drawSet() {
   // Beim Umschalten steht kurz noch die alte Liste da, bis die Ausführungen geladen sind.
-  const each = master && setVariants?.id === openSet.id, id = each ? c => `${c.card_id} ${c.variant_key}` : c => c.card_id;
+  const each = byVariant() && setVariants?.id === openSet.id, id = each ? c => `${c.card_id} ${c.variant_key}` : c => c.card_id;
   const spread = cards => each ? cards.flatMap(c => (setVariants.of.get(c.card_id) || []).filter(v => extras || v.in_master).sort((a, b) => b.in_master - a.in_master || FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish) || collator.compare(variantName(a), variantName(b))).map(v => ({ ...c, ...v }))) : cards, all = each ? spread(found) : tiles;
   $('have-extra').hidden = !each || ![...setVariants.of.values()].some(l => l.some(v => !v.in_master)); $('have-extra').setAttribute('aria-checked', String(extras));
   const owned = new Map(); for (const i of items) if (i.lang === lang) owned.set(id(i), (owned.get(id(i)) || 0) + i.quantity);
@@ -691,12 +700,12 @@ function drawSet() {
   const list = haveFilter === 'have' ? have : haveFilter === 'missing' ? missing : friend ? [...swaps, ...theirs.filter(c => !swap.has(c))] : all;
   for (const b of $('have').querySelectorAll('[data-have]')) b.setAttribute('aria-pressed', String(b.dataset.have === haveFilter));
   $('results').replaceChildren(...list.map(c => {
-    const b = pocket(c, count(c), each ? `${gameId(c.card_id) === 'yugioh' ? numberOf(c) : c.number} ${variantName(c)}` : partName(c) + numberOf(c), c.price, () => openCard(c));
+    const b = pocket(c, count(c), each ? `${gameId(c.card_id) === 'yugioh' ? numberOf(c) : c.number} ${variantName(c)}` : `${partName(c)}${numberOf(c)}${openSet.artist ? ` ${setName(c)}` : ''}`, c.price, () => openCard(c));
     b.classList.toggle('missing', !count(c)); if (!each) markPart(b, c);
     if (swap.has(c)) { b.classList.add('swap'); b.append(el('span', 'target met', friend ? 'Tauschbar' : `Tauschbar: ${swap.get(c).map(p => p.name).join(', ')}`)); }
     return b;
   }));
-  $('search-note').textContent = !found.length ? `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`
+  $('search-note').textContent = !found.length && openSet.artist && !$('query').value.trim() ? `Keine Karten auf ${LANGS[lang]}.` : !found.length ? `Nichts gefunden. Versuche nur den Namen oder nur die Nummer, ${example()}.`
     : friend ? `${friend.name} hat ${theirs.length} von ${all.length}, davon fehlen dir ${theirs.filter(c => !count(c)).length}${swaps.length ? `. Tauschbar: ${swaps.length}` : ''}` : list.length ? '' : haveFilter === 'have' ? 'Davon hast du noch keine Karte.' : haveFilter === 'missing' ? 'Hier fehlt dir nichts mehr.' : '';
 }
 $('set-binder').onclick = () => setBinders.openFor(openSet.id, lang, master);
@@ -713,7 +722,13 @@ function fold(name, list, first, row) {
   return d;
 }
 
-function showSet(s) { sealed.show(false); openSet = s; whole = null; $('set-tile').hidden = true; haveFilter = ''; $('query').value = ''; search(); scrollTo(0, 0); }
+function showSet(s, have = '') { sealed.show(false); openSet = s; whole = null; $('set-tile').hidden = true; haveFilter = have; $('query').value = ''; search(); scrollTo(0, 0); }
+// have: '' für alle, 'missing' für die fehlenden Karten
+function showArtist({ key, name }, g, l, have = '') {
+  if (g !== game) setGame(g); if (l && l !== lang) setLang(l);
+  showSet({ id: artistId(g, key), name, artist: key, game: g }, have); tab('search'); scrollTo(0, 0);
+}
+$('artist-folder').onclick = () => order.artistFolder(openSet);
 function drawSets() {
   if (sealed.searching) return;
   if (master && (progress?.items !== items || progress.lang !== lang || progress.game !== game)) loadProgress();
@@ -740,6 +755,9 @@ function drawSetHits(q) {
   $('set-hits').replaceChildren(...hits.map(s => {
     const b = el('button', 'chip', `Set: ${setName({ ...s, set_name: s.name })}`); b.type = 'button';
     b.onclick = () => showSet(s); return b;
+  }), ...(openSet ? [] : artists.find(game, lang, wanted, plain)).map(a => {
+    const b = el('button', 'chip', `Illustrator: ${a.name}`); b.type = 'button';
+    b.onclick = () => showArtist(a, game); return b;
   }));
 }
 function markOwned() {
@@ -790,7 +808,7 @@ async function addMany(list, folder, condition) {
 const details = new Map();
 async function loadDetails(c) {
   const data = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id),
-    db.from('card_texts').select('lang,name,rarity,category,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
+    db.from('card_texts').select('lang,name,rarity,category,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id), db.from('cards').select('illustrator').eq('id', c.card_id)])).map(check);
   details.set(c.card_id, { time: Date.now(), data }); return data;
 }
 
@@ -799,7 +817,7 @@ async function openCard(c, existing = null, wish = null) {
   const others = items.filter(i => i.card_id === c.card_id && i.id !== existing?.id);
   const markable = !existing && order.ready; order.drawOwned(markable ? others : []);
   $('card-owned').textContent = others.length && !markable ? `${existing ? 'Außerdem' : 'Schon'} in deiner Sammlung: ${others.map(i => `${i.quantity}× ${variantName(i)}${i.lang === c.lang ? '' : ` (${LANGS[i.lang] || i.lang})`}`).join('; ')}` : '';
-  $('card-friends').replaceChildren(...friends.describe(c));
+  $('card-friends').replaceChildren(...friends.describe(c, existing));
   $('quantity').value = existing?.quantity ?? 1; $('condition').value = existing?.condition ?? 'NM';
   $('purchase-price').value = existing?.purchase_price != null ? (existing.purchase_price / 100).toFixed(2).replace('.', ',') : '';
   $('purchase-date').value = existing?.purchase_date ?? ''; $('note').value = existing?.note ?? '';
@@ -810,15 +828,15 @@ async function openCard(c, existing = null, wish = null) {
   order.fillCard(existing); $('card-history').open = !!existing;
   const wished = wish || order.wishesFor(c)[0]; $('wish-open').disabled = true;
   $('wish-open').textContent = wished ? 'Wunsch ändern' : 'Wünschen'; $('wish-open').onclick = () => order.openWish(c, variants, wished);
-  $('card-other').hidden = true; $('card-error').textContent = ''; trend.clearCard();
+  $('card-other').hidden = true; $('card-error').textContent = ''; drawArtists(existing?.illustrator); trend.clearCard();
   // Bis alle Angaben da sind, halten graue Zeilen den Platz und der Rest bleibt unsichtbar. So rutscht nichts unter dem Finger weg.
   const kept = details.get(c.card_id), ready = kept && Date.now() - kept.time < HOUR ? kept.data : null, bar = () => el('div', 'variant');
   $('card').classList.toggle('loading', !ready); $('card-prices').replaceChildren(...(ready ? [] : Array.from({ length: 6 }, (_, n) => el(n % 2 ? 'dd' : 'dt', '', '\u00a0'))));
   $('variants').lastElementChild.replaceChildren(...(ready ? [] : [bar(), bar()]));
   $('card').showModal(); $('card').scrollTop = 0; seatToast();
   try {
-    const [vs, ps, ts, st] = ready || await loadDetails(c);
-    if (card !== c) return;
+    const [vs, ps, ts, st, [made]] = ready || await loadDetails(c);
+    if (card !== c) return; drawArtists(made?.illustrator);
     const preset = existing?.variant_key ?? wish?.variant_key ?? c.variant_key;
     variants = arrange(vs, ps);
     if (!variants.length) throw new Error('Zu dieser Karte fehlt die Ausführung in der Datenbank.');
@@ -841,6 +859,17 @@ initZoom($('card-image'), () => $('card-name').textContent, async () => {
   const masks = gameId(c.card_id) === 'lorcana' && variant?.finish === 'foil' ? (await db.from('foil_masks').select('lang,url').eq('card_id', c.card_id)).data || [] : [];
   return foilOf(c, variant, category, masks.find(m => m.lang === c.lang)?.url);
 });
+// Ein Tipp auf den Namen zeigt alle Karten des Illustrators. Liegt die Karte über einem anderen Fenster, zum Beispiel
+// dem Scanner, bleibt es beim Namen, sonst ginge die Arbeit darin verloren.
+function drawArtists(credit) {
+  const list = artistsOf(credit), c = card, busy = [...document.querySelectorAll('dialog[open]')].some(d => d !== $('card'));
+  $('card-artist').hidden = !list.length;
+  $('card-artist').replaceChildren('Illustration: ', ...list.flatMap((a, n) => {
+    const b = el(busy ? 'span' : 'button', busy ? '' : 'plain', a.name);
+    if (!busy) { b.type = 'button'; b.setAttribute('aria-label', `Alle Karten von ${a.name} zeigen`); b.onclick = () => { $('card').close(); showArtist(a, gameId(c.card_id), c.lang); }; }
+    return n ? [' und ', b] : [b];
+  }));
+}
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(bigFace(c)); }
@@ -963,10 +992,12 @@ $('remove').onclick = () => {
 
 const trend = initTrend({ rpc: async (name, args) => check(await db.rpc(name, args)), el, money, face, openCard, variantName, numberOf, message, title, foreign, sealedRow: (i, from) => sealed.ownRow(i, from) });
 
+const artists = initArtists({ rpc: async (name, args) => check(await db.rpc(name, args)) });
+
 // --- Ordnung und Scannen ------------------------------------------------------------------
 
 const order = initOrder({
-  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, myGames, inView, viewName: () => GAMES[view]?.name, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade,
+  get db() { return db; }, items: () => items, sealed: () => sealed.items(), sets: () => sets, copiesOf, search: matches, words, currentFilter, finishes: FINISH, langs: LANGS, games: GAMES, myGames, inView, viewName: () => GAMES[view]?.name, gameId, el, check, message, money, cents, cards, face, rescope, toast, variantName, numberOf, title, setName, foreign, refresh, redraw: drawCollection, wishHint: () => alarm.wishHint(), saveTrade, showArtist, showCollection: () => tab('collection'), game: () => game,
 });
 initBackup({
   get db() { return db; }, items: () => items, sealed: () => sealed, sets: () => sets, userId: () => user.id, el, check, message, cards, toast, variantName, numberOf, face, refresh, folderNames: order.folderNames, wishesFor: order.wishesFor,
