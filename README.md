@@ -21,7 +21,7 @@ Web-App zum Scannen und Verwalten von Sammelkarten. Dabei sind Pokémon (Deutsch
 - Unter „Suchen“ sind die Serien zugeklappt, bis auf die neueste. Was man auf- oder zuklappt, merkt sich das Gerät.
 - `profil.js` verwaltet Name und Profilbild. Das Bild wird auf dem Gerät auf 192 × 192 Punkte verkleinert und steht als JPEG in `profiles.avatar`.
 - Fenster kommen von unten und lassen sich an der Kopfzeile wegwischen (`fenster.js`). Die wichtigste Schaltfläche bleibt in der Leiste `.bar` am unteren Rand sichtbar.
-- Das Bild in einer geöffneten Karte lässt sich antippen und erscheint groß (`gross.js`), in der App und in der Ansicht per Link.
+- Das Bild in einer geöffneten Karte lässt sich antippen und erscheint groß (`gross.js`), in der App und in der Ansicht per Link. Ziehen neigt es, dabei schimmert die Folie je nach Spiel, Seltenheit und Ausführung (`foilOf` in `neigen.js`). Wo sie bei Lorcana sitzt, steht in der Tabelle `foil_masks`.
 - Nach dem Speichern einer Karte lädt die App nur diesen Eintrag neu (`refreshOne`), nicht die ganze Sammlung.
 
 ### Schnellstart und Betrieb ohne Netz

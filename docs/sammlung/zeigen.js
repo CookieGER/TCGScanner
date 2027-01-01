@@ -4,7 +4,8 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { FINISH, numberOf, pictureUrl } from './spiele.js?v=6';
 import { stampName } from './stempel.js?v=1';
 import { initSheets } from './fenster.js?v=4';
-import { initZoom } from './gross.js?v=2';
+import { initZoom } from './gross.js?v=3';
+import { foilOf } from './neigen.js?v=2';
 
 const $ = id => document.getElementById(id);
 const CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
@@ -92,7 +93,9 @@ function pocket(c) {
   if (n > 1) { const s = el('span', 'count', String(n)); s.setAttribute('aria-label', `${n} Stück`); b.append(s); }
   b.type = 'button'; b.onclick = () => openCard(c); return b;
 }
+let shownCard = {};
 function openCard(c) {
+  shownCard = c;
   const wish = scope === 'wish';
   const facts = [['Set', setName(c)], ['Nummer', numberOf(c)], ['Seltenheit', c.rarity], ['Sprache', LANGS[c.lang] || c.lang], ['Ausführung', variantName(c) || 'egal'],
     ['Zustand', CONDITIONS[c.condition]], ['Anzahl', !wish && c.quantity], ['Davon zum Tauschen', !wish && c.trade_quantity], ['Preis je Karte', data.show_prices && money(c.price)]];
@@ -107,6 +110,6 @@ $('filter').onkeydown = e => { if (e.key === 'Enter') $('filter').blur(); };
 $('sort').onchange = draw; $('again').onclick = load;
 $('card-close').onclick = () => $('card').close();
 $('card').addEventListener('click', e => { if (e.target === $('card') && e.clientY < $('card').getBoundingClientRect().top) $('card').close(); });
-initSheets(); initZoom($('shown-image'), () => $('card-name').textContent);
+initSheets(); initZoom($('shown-image'), () => $('card-name').textContent, () => foilOf(shownCard, shownCard));
 addEventListener('hashchange', load);
 load();

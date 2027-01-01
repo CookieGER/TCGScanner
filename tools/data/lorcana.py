@@ -39,6 +39,25 @@ def variants_of(card_id, card):
     return out
 
 
+def place(card):
+    """Set, Nummer und Aufdruck einer Karte."""
+    printed = re.match(r'(\d+)([a-zA-Z]?)/(\w+)', card['fullIdentifier'])
+    number = str(card['number']) + (card.get('variant') or (printed[2] if printed else '')).lower()
+    return card.get('promoGrouping') or card['setCode'], number, printed
+
+
+def foil_masks(german, english, known):
+    """Adressen der Bilder, auf denen die Folie weiß ist: (card_id, lang, url). known: die übernommenen Karten."""
+    de, out = {c['id']: c for c in german['cards']}, {}
+    for c in sorted(english['cards'], key=lambda c: (c['id'] not in de, c['id'])):
+        card_id = '{}{}-{}'.format(PREFIX, *place(c)[:2])
+        for lang, own in (('de', de.get(c['id'])), ('en', c)):
+            url = own and set(own.get('foilTypes') or []) - {'None'} and own['images'].get('foilMask')
+            if url and card_id in known:
+                out.setdefault((card_id, lang), url)
+    return [(*key, url) for key, url in out.items()]
+
+
 def rows(german, english):
     """Liefert sets, set_texts, cards, card_texts, card_variants, card_rules und die übersprungenen Karten."""
     de = {c['id']: c for c in german['cards']}
@@ -47,9 +66,7 @@ def rows(german, english):
     # Trägt ein Aufdruck zwei Karten (26/P2 in zwei englischen Fassungen), gilt die, die es auch auf Deutsch gibt.
     for c in sorted(english['cards'], key=lambda c: (c['id'] not in de, c['id'])):
         g = de.get(c['id'])
-        code = c.get('promoGrouping') or c['setCode']
-        printed = re.match(r'(\d+)([a-zA-Z]?)/(\w+)', c['fullIdentifier'])
-        number = str(c['number']) + (c.get('variant') or (printed[2] if printed else '')).lower()
+        code, number, printed = place(c)
         card_id = f'{PREFIX}{code}-{number}'
         if card_id in cards:
             skipped.append(f"{card_id} {c['fullName']}")

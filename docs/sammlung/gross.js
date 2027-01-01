@@ -1,5 +1,5 @@
 // Kartenbild groß ansehen: antippen vergrößert es, noch einmal antippen bringt es zurück an seinen Platz. Ziehen neigt es.
-import { tilt } from './neigen.js?v=1';
+import { tilt } from './neigen.js?v=2';
 
 const TIME = 240, DARK = 'rgba(5,9,18,.94)', CLEAR = 'rgba(5,9,18,0)';
 let sheet = null, source = null, closing = false, tilted = null;
@@ -29,7 +29,7 @@ function build() {
   sheet.addEventListener('close', () => { tilted.stop(); b.replaceChildren(); source = null; });
 }
 
-// button: Knopf, in dem das Kartenbild steckt. name(): Name der Karte für Vorleseprogramme. foil(): Glanz aus foilOf, sonst nur ein Lichtreflex.
+// button: Knopf, in dem das Kartenbild steckt. name(): Name der Karte für Vorleseprogramme. foil(): Glanz aus foilOf, auch als Versprechen, sonst nur ein Lichtreflex.
 export function initZoom(button, name, foil = () => undefined) {
   button.addEventListener('click', () => {
     const img = button.querySelector('img'); if (!img?.naturalWidth || sheet?.open) return;

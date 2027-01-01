@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.42', date: '2027-01-01', title: 'Jede Folie glänzt anders', news: [
+    'Illustration Rares, Special Illustration Rares, Vollbild-, ex- und Goldkarten ab „Karmesin & Purpur“ haben beim Neigen ihren eigenen Glanz, samt feinen Rillen.',
+    'Foils von Lorcana glänzen dort, wo auch auf der echten Karte Folie sitzt.',
+    'Foils von Magic schimmern auf der ganzen Karte. Bei Yu-Gi-Oh! glänzen je nach Seltenheit auch der Name oder ein feines Gitter.',
+    'Reverse Holos ab „Mega-Entwicklung“ sind wie die echten Karten glatt, ohne Muster.'] },
   { version: '1.41', date: '2027-01-01', title: 'Karten neigen', news: [
     'Ziehst du mit dem Finger über eine vergrößerte Karte, neigt sie sich, und ein Glanz wandert mit.',
     'Bei gewöhnlichen Pokémon-Karten ab „Karmesin & Purpur“ schimmert bei Holo das Bild und bei Reverse Holo der Rest der Karte. Alle anderen Karten zeigen einen Lichtreflex.'] },
