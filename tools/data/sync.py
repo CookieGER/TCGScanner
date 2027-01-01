@@ -524,6 +524,8 @@ def lorcana(conn):
         sys.exit(f"Lorcana wirkt unvollständig ({len(german['cards'])} deutsche Karten), Abbruch.")
     *parts, skipped = lorcana_data.rows(german, english)
     new = store_catalog(conn, *parts)
+    with conn.transaction(), conn.cursor() as cur:
+        upsert_changed(cur, 'foil_masks', ['card_id', 'lang'], ['card_id', 'lang', 'url'], lorcana_data.foil_masks(german, english, {c[0] for c in parts[2]}))
     print(f'Lorcana: {len(parts[0])} Sets, {len(parts[2])} Karten, {new} neu oder geändert' + (f". Übersprungen: {', '.join(skipped)}" if skipped else ''))
 
 

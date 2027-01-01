@@ -9,8 +9,8 @@ import { initStats } from './statistik.js?v=3';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=4';
-import { initZoom } from './gross.js?v=2';
-import { foilOf } from './neigen.js?v=1';
+import { initZoom } from './gross.js?v=3';
+import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
 import { initVersions } from './versionen.js?v=42';
 import { initCalendar } from './kalender.js?v=7';
@@ -834,7 +834,11 @@ async function openCard(c, existing = null, wish = null) {
   } catch (e) { if (card === c) { $('card-error').textContent = message(e); $('variants').lastElementChild.replaceChildren(); $('card-prices').replaceChildren(); } }
   if (card === c) $('card').classList.remove('loading');
 }
-initZoom($('card-image'), () => $('card-name').textContent, () => foilOf(card, chosenVariant()?.finish, prints.find(t => t.lang === card.lang)?.category));
+initZoom($('card-image'), () => $('card-name').textContent, async () => {
+  const c = card, variant = chosenVariant(), category = prints.find(t => t.lang === c.lang)?.category;
+  const masks = gameId(c.card_id) === 'lorcana' && variant?.finish === 'foil' ? (await db.from('foil_masks').select('lang,url').eq('card_id', c.card_id)).data || [] : [];
+  return foilOf(c, variant, category, masks.find(m => m.lang === c.lang)?.url);
+});
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(bigFace(c)); }
