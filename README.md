@@ -61,7 +61,9 @@ Auch bei älteren Reihen hat TCGdex Lücken. Von Hand geprüfte Ergänzungen ste
 - `sets`: Deutsche Namen der Trainer Kits, die TCGdex auf Deutsch nicht kennt. Der Scanner bietet diese Karten nicht als deutsche an, weil sie dieselben Bilder wie normale Karten zeigen.
 - `broken`: Bilder, die TCGdex nennt, aber nicht ausliefert (`de:bw3-19`).
 
-Ohne Bild bleiben rund 130 Karten, vor allem ältere Trainer Kits und das „My First Battle“-Set.
+Japanische Karten ohne Bild bei TCGdex brauchen keinen Eintrag: `ja_sources` leitet die Adresse aus Set und Nummer ab, zuerst Limitless, dann Scrydex. Abweichende Namen und vertauschte Nummern stehen in `SCRYDEX_JA` und `JA_NUMBERS`. Die Bilder heißen `pkm:ja-M1L-077` und sind 400 Punkte breit (im Schnitt rund 40 KB). Neue Sets kommen so von selbst dazu. Ab `PICTURE_LIMIT` (900 MB) legt der Datenlauf nichts mehr ab, damit der Gratisspeicher von 1 GB nicht überläuft.
+
+Ohne Bild bleiben rund 130 internationale und neun japanische Karten, vor allem ältere Trainer Kits und das „My First Battle“-Set.
 
 ### Mehrere Kartenspiele
 

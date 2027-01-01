@@ -35,7 +35,7 @@ def fetch_all(pool, sets, lang):
 
 
 def promo_image(card):
-    return next((s for s in sync.promo_sources(card['id']) if sync.exists(s[1])), None)
+    return next((s for s in sync.promo_sources((sync.JA if card['lang'] == 'ja' else '') + card['id']) if sync.exists(s[1])), None)
 
 
 def save_image(args):
@@ -70,7 +70,7 @@ def load():
             c['image'] = c.get('image') or pictures.get(c['id']) or c.get('image_en')
         # Belegte deutsche Drucke, die TCGdex nur englisch führt, zeigt die App mit deutschem Bild.
         scans = {i for i, source in sync.GAPS['pictures'].items() if source.startswith('DE:')}
-        blank = [c for c in out['de'] + out['en'] if not c.get('image') or c['id'] in scans]
+        blank = [c for c in out['de'] + out['en'] if not c.get('image') or c['id'] in scans] + [c for c in out['ja'] if not c.get('image')]
         for c, found in zip(blank, pool.map(promo_image, blank)):
             if found:
                 c['image'], c['source'] = 'pkm:' + found[0], found[1]
