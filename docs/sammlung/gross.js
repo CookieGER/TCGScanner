@@ -29,8 +29,8 @@ function build() {
   sheet.addEventListener('close', () => { tilted.stop(); b.replaceChildren(); source = null; });
 }
 
-// button: Knopf, in dem das Kartenbild steckt. name(): Name der Karte für Vorleseprogramme. kind(): normal, holo oder reverse.
-export function initZoom(button, name, kind = () => 'normal') {
+// button: Knopf, in dem das Kartenbild steckt. name(): Name der Karte für Vorleseprogramme. foil(): Glanz aus foilOf, sonst nur ein Lichtreflex.
+export function initZoom(button, name, foil = () => undefined) {
   button.addEventListener('click', () => {
     const img = button.querySelector('img'); if (!img?.naturalWidth || sheet?.open) return;
     if (!sheet) build();
@@ -38,7 +38,7 @@ export function initZoom(button, name, kind = () => 'normal') {
     const box = document.createElement('div'), big = document.createElement('canvas'); box.className = 'card'; box.append(big); big.width = img.naturalWidth; big.height = img.naturalHeight;
     big.getContext('2d').drawImage(img, 0, 0); box.style.setProperty('--ratio', big.width / big.height);
     source = img; closing = false; sheet.setAttribute('aria-label', name()); sheet.firstChild.replaceChildren(box);
-    sheet.showModal(); tilted = tilt(sheet.firstChild, box, big, img.currentSrc, kind());
+    sheet.showModal(); tilted = tilt(sheet.firstChild, box, big, img.currentSrc, foil());
     const mine = tilted; move(false).onfinish = () => { if (!closing && tilted === mine) mine.begin(); };
   });
 }

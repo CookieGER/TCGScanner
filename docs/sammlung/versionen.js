@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.41', date: '2027-01-01', title: 'Karten neigen', news: [
+    'Ziehst du mit dem Finger über eine vergrößerte Karte, neigt sie sich, und ein Glanz wandert mit.',
+    'Bei gewöhnlichen Pokémon-Karten ab „Karmesin & Purpur“ schimmert bei Holo das Bild und bei Reverse Holo der Rest der Karte. Alle anderen Karten zeigen einen Lichtreflex.'] },
   { version: '1.39', date: '2026-12-31', title: 'Binder aufschlagen', news: [
     'Beim Öffnen klappt das Cover auf, und die leeren Fächer liegen sofort da. Die Karten blenden an ihrem Platz ein.',
     'Binder und Master-Sets laden deutlich schneller, weil die Datenbank nur noch die Karten des Sets durchsieht.',

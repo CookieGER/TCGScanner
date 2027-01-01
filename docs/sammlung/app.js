@@ -9,7 +9,8 @@ import { initStats } from './statistik.js?v=3';
 import { initShare } from './teilen.js?v=2';
 import { initAlarm } from './alarm.js?v=3';
 import { initSheets } from './fenster.js?v=4';
-import { initZoom } from './gross.js?v=1';
+import { initZoom } from './gross.js?v=2';
+import { foilOf } from './neigen.js?v=1';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
 import { initVersions } from './versionen.js?v=41';
 import { initCalendar } from './kalender.js?v=7';
@@ -774,7 +775,7 @@ async function addMany(list, folder, condition) {
 const details = new Map();
 async function loadDetails(c) {
   const data = (await Promise.all([db.from('card_variants').select('*').eq('card_id', c.card_id), db.from('variant_prices').select('*').eq('card_id', c.card_id),
-    db.from('card_texts').select('lang,name,rarity,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
+    db.from('card_texts').select('lang,name,rarity,category,image_url,other_names').eq('card_id', c.card_id), db.from('set_texts').select('lang,name').eq('set_id', c.set_id)])).map(check);
   details.set(c.card_id, { time: Date.now(), data }); return data;
 }
 
@@ -820,7 +821,7 @@ async function openCard(c, existing = null, wish = null) {
   } catch (e) { if (card === c) { $('card-error').textContent = message(e); $('variants').lastElementChild.replaceChildren(); $('card-prices').replaceChildren(); } }
   if (card === c) $('card').classList.remove('loading');
 }
-initZoom($('card-image'), () => $('card-name').textContent);
+initZoom($('card-image'), () => $('card-name').textContent, () => foilOf(card, chosenVariant()?.finish, prints.find(t => t.lang === card.lang)?.category));
 function drawImage() {
   const c = { ...card, variant_key: chosenVariant()?.variant_key ?? card.variant_key }, src = artOf(c) || card.card_id;
   if ($('card-image').dataset.src !== src || !$('card-image').firstChild) { $('card-image').dataset.src = src; $('card-image').replaceChildren(bigFace(c)); }
