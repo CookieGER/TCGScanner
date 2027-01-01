@@ -111,6 +111,13 @@ def upsert(cur, table, keys, columns, rows):
 
 # --- Schema -----------------------------------------------------------------
 
+def outdated(conn):
+    """Fehlen der Datenbank noch Migrationen? Gleich nach einem Merge ist das normal, daten.yml spielt sie ein."""
+    done = {r[0] for r in conn.execute('select name from sync.migrations')}
+    conn.commit()
+    return sorted(f.name for f in MIGRATIONS.glob('*.sql') if f.name not in done)
+
+
 def migrate(conn):
     conn.execute('create schema if not exists sync')
     conn.execute('create table if not exists sync.migrations (name text primary key, applied_at timestamptz default now())')
@@ -1297,4 +1304,8 @@ if __name__ == '__main__':
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     with connect() as connection:
-        commands[sys.argv[1]](connection)
+        # Mitteilungen laufen nach eigenem Zeitplan. Sie warten, bis die Datenbank zum Programm passt, statt zu scheitern.
+        if sys.argv[1] in ('alerts', 'requests') and (missing := outdated(connection)):
+            print('Die Datenbank wird gerade aktualisiert, der nächste Lauf holt alles nach. Es fehlt:', ', '.join(missing))
+        else:
+            commands[sys.argv[1]](connection)
