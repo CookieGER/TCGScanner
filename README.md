@@ -61,7 +61,9 @@ Auch bei älteren Reihen hat TCGdex Lücken. Von Hand geprüfte Ergänzungen ste
 - `sets`: Deutsche Namen der Trainer Kits, die TCGdex auf Deutsch nicht kennt. Der Scanner bietet diese Karten nicht als deutsche an, weil sie dieselben Bilder wie normale Karten zeigen.
 - `broken`: Bilder, die TCGdex nennt, aber nicht ausliefert (`de:bw3-19`).
 
-Ohne Bild bleiben rund 130 Karten, vor allem ältere Trainer Kits und das „My First Battle“-Set.
+Japanische Karten ohne Bild bei TCGdex brauchen keinen Eintrag: `ja_sources` leitet die Adresse aus Set und Nummer ab, zuerst Limitless, dann Scrydex. Abweichende Namen und vertauschte Nummern stehen in `SCRYDEX_JA` und `JA_NUMBERS`. Die Bilder heißen `pkm:ja-M1L-077` und sind 400 Punkte breit (im Schnitt rund 40 KB). Neue Sets kommen so von selbst dazu. Ab `PICTURE_LIMIT` (900 MB) legt der Datenlauf nichts mehr ab, damit der Gratisspeicher von 1 GB nicht überläuft.
+
+Ohne Bild bleiben rund 130 internationale und neun japanische Karten, vor allem ältere Trainer Kits und das „My First Battle“-Set.
 
 ### Mehrere Kartenspiele
 
@@ -243,6 +245,8 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 `docs/sammlung/scan.js` öffnet die Kamera und nutzt dieselbe Erkennung wie die Testseite (`docs/scanner.js`, `docs/capture.js`). Der Scanner lädt erst beim ersten Öffnen, etwa 45 MB. Die Sprache erkennt er selbst (`resolveFrames` in `docs/binder.js`, wie bei Serie und Binderseite). Die gewählte Sprache kommt zuerst dran, die anderen nur, wenn sie besser passen. Karten, die es nur auf Englisch gibt, findet er so auch bei eingestelltem Deutsch. Bei japanischen Karten zählen nur Bild und Nummer. Bei einem sicheren Treffer erscheint gleich das Kartenfenster, sonst eine Auswahl. Ob eine Karte Normal, Holo oder Reverse Holo ist, erkennt der Scanner nicht, das wählt man selbst.
 
+In der Auswahl „Welche Karte ist es?“ sucht `listHits` in allen Sprachen des Spiels. Wählt man dort eine Sprache, zeigt `versions` in `docs/scanner.js` die Vorschläge in dieser Sprache: gleiche Karte, gleiches Motiv oder gleicher Name.
+
 #### Automatisches Foto
 
 Bei „Karte“ und „Serie“ löst die App selbst aus. `docs/auto.js` sieht dafür mehrmals je Sekunde ein kleines Kamerabild an:
@@ -259,7 +263,7 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 1. `docs/binder.js` sucht Rechtecke im Kartenformat. Alle Karten einer Seite sind etwa gleich groß, das sortiert Fächer, Nähte und Toploader aus.
 2. Das Bildmodell schlägt je Fundstelle Karten vor. `docs/align.js` legt deren Vergleichsbild (von TCGdex geladen) genau auf das Foto. Die Übereinstimmung entscheidet: richtige Karten erreichen meist über 0,75, falsche selten 0,6. Die Schwelle ist `MATCH`.
 3. Sichere Karten verraten Größe und Schräge der Seite, damit sucht ein zweiter Durchgang die übrigen.
-4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild.
+4. Der Namenszug im Vergleichsbild zeigt, ob der Druck wirklich deutsch ist. Name und Nummer liest Tesseract, wo das Bild nicht reicht, etwa bei Promos ohne Vergleichsbild. Fehlt das eigene Bild einer japanischen Karte, stehen die ähnlichsten japanischen Karten oben und warten auf Bestätigung.
 
 Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis. Den Druck bestimmen Nummer und Setkürzel unten links, sonst wählt man ihn aus. Bei Yu-Gi-Oh! ist es ebenso, dort steht die Nummer unter dem Bild (`LOB-DE005`). Die Seltenheit erkennt der Scanner nicht.
 

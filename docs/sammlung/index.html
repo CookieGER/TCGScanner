@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 <link rel="stylesheet" id="computer" href="computer.css?v=6" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -125,6 +125,7 @@
     <button id="profile-edit" type="button" aria-haspopup="dialog" aria-label="Name und Bild ändern"><span id="profile-portrait"></span><span id="profile-camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span></button>
     <h1 id="profile-name"></h1>
     <div class="menu">
+      <button id="profile-friends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18.2 14.4a6.5 6.5 0 0 1 3.3 5.6"/></svg><span class="name">Freunde</span><span class="sub" id="friends-state"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <button id="share-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span class="name">Sammlung per Link zeigen</span><span class="sub" id="share-state"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <div class="menu">
@@ -203,6 +204,7 @@
   <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" id="hits-close" data-close>Neu scannen</button></header>
   <div id="hits-slot" hidden><div id="hits-photo"></div><div><p>Tippe auf die richtige Karte. Ist sie nicht dabei, suche sie.</p><button type="button" id="hits-drop"></button></div></div>
   <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Glurak 4/102" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+  <div id="hits-langs" class="segments" role="group" aria-label="In welcher Sprache suchen?"><button type="button" data-find="">Alle</button><button type="button" data-find="de">Deutsch</button><button type="button" data-find="en">Englisch</button><button type="button" data-find="ja">Japanisch</button></div>
   <button id="hits-game" type="button" class="plain" hidden>Gehört die Karte zu einem anderen Spiel?</button>
   <p id="hits-note" class="quiet" role="status"></p>
   <div id="hits-list" class="page"></div>
@@ -693,6 +695,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=52"></script>
+<script type="module" src="app.js?v=56"></script>
 </body>
 </html>

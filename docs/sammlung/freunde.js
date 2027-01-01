@@ -169,6 +169,7 @@ export function initFriends(app) {
     document.querySelectorAll('dialog[open]').forEach(d => d.close()); app.showTab(); openFriends();
   }
   addEventListener('hashchange', () => { if (location.hash === '#freunde' && app.userId()) load(); });
+  $('profile-friends').onclick = app.showTab;
   $('friends-open').onclick = $('friend-ask').onclick = () => openFriends();
 
   function drawFriends(first = false) {
@@ -236,6 +237,8 @@ export function initFriends(app) {
     const asking = people.filter(p => p.state === 'incoming'), n = asking.length;
     // Zähler am Punkt „Tauschen“
     $('tab-asks').hidden = !n; $('tab-asks').textContent = n || ''; $('tab-asks').setAttribute('aria-label', `${n} ${n === 1 ? 'Freundschaftsanfrage' : 'Freundschaftsanfragen'}`);
+    // Zeile „Freunde“ im Profil, sie führt zur selben Ansicht
+    $('friends-state').classList.toggle('asking', !!n); $('friends-state').textContent = n ? `${n} ${n === 1 ? 'Anfrage' : 'Anfragen'}` : friends().map(p => p.name).join(', ');
     $('friend-ask').hidden = !asking.length || scope === 'friends';
     $('friend-ask').textContent = asking.length === 1 ? `${asking[0].name} möchte mit dir befreundet sein` : `${asking.length} Freundschaftsanfragen`;
     drawTab(scope === 'friends'); drawFriend();

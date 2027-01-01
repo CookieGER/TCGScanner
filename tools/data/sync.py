@@ -59,6 +59,7 @@ YGO_NAMES = os.environ.get('YGO_NAMES_URL', 'https://dawnbrandbots.github.io/yam
 YGO_PICTURES = os.environ.get('YGO_PICTURES_URL', 'https://images.ygoprodeck.com/images/cards')
 SUPABASE = os.environ.get('SUPABASE_URL', '')
 PICTURE_MINUTES = 30
+PICTURE_LIMIT = 900_000_000   # Supabase erlaubt gratis 1 GB
 SCRYFALL = os.environ.get('SCRYFALL_URL', 'https://api.scryfall.com')
 PRODUCT_FILE = os.environ.get(
     'PRODUCT_FILE_URL',
@@ -235,14 +236,14 @@ def in_german(card):
 
 
 # Scrydex antwortet auch ohne Bild mit Status 200 und schickt dann diese Kartenrückseite. Erkennbar an der Größe.
-SCRYDEX_BLANK = 275368
+SCRYDEX_BLANK = (275368, 368235)   # internationale und japanische Rückseite
 
 
 def exists(url):
     for attempt in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'tcg-catalog-sync'}), timeout=30) as r:
-                return 'scrydex' not in url or r.headers.get('Content-Length') != str(SCRYDEX_BLANK)
+                return 'scrydex' not in url or r.headers.get('Content-Length') not in map(str, SCRYDEX_BLANK)
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
                 return False
@@ -325,7 +326,7 @@ def catalog(conn):
 
         own = own_pictures(conn)
         # Verzeichnete Bilder, die es bei TCGdex nicht gibt. Ohne Adresse kommt das Bild aus einer anderen Quelle.
-        broken = {lang: [i[3:] for i in GAPS['broken'] if i.startswith(lang + ':')] for lang in ('de', 'en')}
+        broken = {lang: [i if lang == 'ja' else i[3:] for i in GAPS['broken'] if i.startswith(lang + ':')] for lang in ('de', 'en', 'ja')}
         for lang, ids in broken.items():
             conn.execute('update public.card_texts set image_url = null where lang = %s and card_id = any(%s) and image_url like %s',
                          [lang, ids, f'{ASSETS}/{lang}/%'])
@@ -568,7 +569,7 @@ def store_picture(secret, path, source, width, quality=70):
     """Holt ein Bild, verkleinert es und legt es im geschützten Bereich „karten“ ab."""
     with urllib.request.urlopen(urllib.request.Request(source, headers={'User-Agent': 'tcg-catalog-sync'}), timeout=60) as r:
         data = r.read()
-    if 'scrydex' in source and len(data) == SCRYDEX_BLANK:
+    if 'scrydex' in source and len(data) in SCRYDEX_BLANK:
         raise urllib.error.HTTPError(source, 404, 'nur Kartenrückseite', None, None)
     image = Image.open(io.BytesIO(data))
     if image.mode != 'RGB':   # durchsichtige Ecken würden sonst schwarz
@@ -634,9 +635,36 @@ def file_name(card_id):
     return card_id.replace('%3F', 'frage').replace('!', 'ausruf')
 
 
+# Japanische Karten: Limitless hat die neueren Sets unter ihrem Kürzel, Scrydex die meisten, manche unter anderem Namen.
+SCRYDEX_JA = {**{f'PMCG{i}': f'base{i}' for i in range(1, 5)}, 'PMCG5': 'gym1', 'PMCG6': 'gym2', 'BW8a': 'bw8s',
+              **{f'E{i}': f'ecard{i}' for i in range(1, 6)}}
+JA_ENERGY = {'GRA': 'G', 'FIR': 'R', 'WAT': 'W', 'LIG': 'L', 'PSY': 'P', 'FIG': 'F', 'DAR': 'D', 'MET': 'M'}
+# Bei TCGdex vertauschte Nummern, nach dem Namen auf dem Bild zugeordnet.
+JA_NUMBERS = {'S8-126': '127', 'S8-127': '128', 'S8-128': '129', 'S8-129': '126'}
+
+
+def ja_sources(card_id):
+    """Wie promo_sources, für eine japanische Karte ohne „ja:“. Der Name in der Ablage beginnt mit „ja-“."""
+    set_id, number = card_id.rsplit('-', 1)
+    code, number = set_id.replace('-', ''), JA_NUMBERS.get(card_id, number)
+    if number.isdigit():
+        number = str(int(number))
+    swsh = re.fullmatch(r'S(\d+\w?)', set_id)
+    scrydex = SCRYDEX_JA.get(set_id) or ('swsh' + swsh[1].lower() if swsh else code.lower())
+    sources = []
+    # Ältere Reihen hat Limitless nicht.
+    if re.match('M|S|CP|WCS|XY', code) and (number.isdigit() or number in JA_ENERGY):   # sonst stünde „R“ bei Limitless für Feuer-Energie, bei TCGdex für ein Mew
+        sources.append(f"{LIMITLESS.removesuffix('i')}/{code}/{code}_{JA_ENERGY.get(number, number)}_R_JP_LG.png")
+    if number not in JA_ENERGY:
+        sources.append(f'{SCRYDEX}/{scrydex}_ja-{number}/large')
+    return [('ja-' + card_id, source) for source in sources]
+
+
 def promo_sources(card_id):
     """Mögliche Bilder einer Karte als (Name in der Ablage, Adresse), das deutsche zuerst. Am „en-“ im Namen erkennt
     der Scanner, dass der Text auf dem Bild englisch ist."""
+    if card_id.startswith(JA):
+        return ja_sources(card_id[len(JA):])
     if card_id in GAPS['pictures']:   # „DE:BRS_TG1“ oder „EN:…“ bei Limitless, „scrydex:mcd11-1“ englisch bei Scrydex
         place, name = GAPS['pictures'][card_id].split(':')
         if place == 'scrydex':
@@ -654,32 +682,47 @@ def promo_sources(card_id):
 
 def promo_pictures(conn, secret):
     """Ergänzt Bilder, die TCGdex fehlen. In der Datenbank steht dann „pkm:mep-116“. Sobald TCGdex ein eigenes hat, gilt dieses."""
-    missing = {r[0] for r in conn.execute('''select distinct t.card_id from public.card_texts t join public.cards c on c.id = t.card_id
+    missing = {r[0]: r[1] for r in conn.execute('''select distinct t.card_id, extract(epoch from s.release_date)::bigint
+        from public.card_texts t join public.cards c on c.id = t.card_id join public.sets s on s.id = c.set_id
         where (c.set_id = any(%(sets)s) or c.id = any(%(gaps)s)) and t.lang in ('de', 'en') and t.image_url is null
-          or c.id = any(%(german)s) and t.lang = 'de' and t.image_url like %(en)s''', {
+          or c.id = any(%(german)s) and t.lang = 'de' and t.image_url like %(en)s or t.card_id like 'ja:%%' and t.image_url is null''', {
         'sets': list(PROMO_SETS), 'gaps': list(GAPS['pictures']), 'en': ASSETS + '/en/%',
         'german': [i for i, source in GAPS['pictures'].items() if source.startswith('DE:')]})}
     stored = own_pictures(conn)
     conn.commit()
-    done, failed = {}, []
-    for card_id in sorted(missing - stored.keys()):
+    used = conn.execute("select coalesce(sum((metadata->>'size')::bigint), 0)::bigint from storage.objects").fetchone()[0]
+    conn.commit()
+    # Internationale zuerst, sie sind wenige, dann die neuesten japanischen Reihen. Was nicht mehr in die Zeit oder den Gratisspeicher passt, bleibt weg.
+    todo = sorted(missing.keys() - stored.keys(), key=lambda i: (i.startswith(JA), -(missing[i] or 0), i)) if used < PICTURE_LIMIT else []
+    done, failed, end = {}, [], time.monotonic() + PICTURE_MINUTES * 60
+    pace, turn = threading.Lock(), [time.monotonic()]
+
+    def copy(card_id):
         for name, source in promo_sources(card_id):
+            if time.monotonic() > end or len(failed) >= 50:
+                return
+            with pace:   # höchstens acht Abrufe je Sekunde
+                turn[0] = max(turn[0] + .125, time.monotonic())
+                wait = turn[0] - time.monotonic()
+            time.sleep(wait)
             try:
-                time.sleep(.3)
-                store_picture(secret, f'pkm/{name}.webp', source, 600, 80)
+                store_picture(secret, f'pkm/{name}.webp', source, *((400, 75) if name.startswith('ja-') else (600, 80)))
                 done[card_id] = name
-                break
+                return
             except urllib.error.HTTPError as e:
                 if e.code not in (403, 404):
-                    failed.append(f'{card_id}: {e}')
-                    break
+                    return failed.append(f'{card_id}: {e}')
             except (OSError, ValueError) as e:
-                failed.append(f'{card_id}: {e}')
-                break
+                return failed.append(f'{card_id}: {e}')
+
+    with ThreadPoolExecutor(12) as pool:
+        list(pool.map(copy, todo))
     with conn.transaction(), conn.cursor() as cur:
-        cur.executemany("update public.card_texts set image_url = %s where card_id = %s and lang in ('de', 'en') and (image_url is null or lang = 'de' and image_url like %s and %s)",
+        cur.executemany("update public.card_texts set image_url = %s where card_id = %s and lang in ('de', 'en', 'ja') and (image_url is null or lang = 'de' and image_url like %s and %s)",
                         [('pkm:' + name, card_id, ASSETS + '/en/%', not name.startswith('en-')) for card_id, name in (stored | done).items() if card_id in missing])
-    print(f'Eigene Bilder für Pokémon: {len(done)} neu abgelegt, {len(missing - stored.keys() - done.keys())} fehlen noch')
+    print(f'Eigene Bilder für Pokémon: {len(done)} neu abgelegt, {len(missing.keys() - stored.keys() - done.keys())} fehlen noch, Ablage vorher {used / 1e6:.0f} MB')
+    if used >= PICTURE_LIMIT:
+        print('::warning::Der Gratisspeicher für Bilder ist fast voll, es kommen keine neuen dazu.')
     if failed:
         print(f'::warning::{len(failed)} Pokémon-Bilder ließen sich nicht ablegen, zum Beispiel {failed[0]}')
 
@@ -689,7 +732,10 @@ def own_pictures(conn):
     if not conn.execute("select to_regclass('storage.objects')").fetchone()[0]:
         return {}
     ids = {file_name(i): i for i in GAPS['pictures']}
-    return {ids.get(name.removeprefix('en-'), name.removeprefix('en-')): name for name in (r[0][4:-5] for r in conn.execute("select name from storage.objects where bucket_id = 'karten' and name like 'pkm/%'"))}
+    def card_id(name):
+        plain = name.removeprefix('en-')
+        return JA + name[3:] if name.startswith('ja-') else ids.get(plain, plain)
+    return {card_id(name): name for name in (r[0][4:-5] for r in conn.execute("select name from storage.objects where bucket_id = 'karten' and name like 'pkm/%'"))}
 
 
 # --- Magic, Download ----------------------------------------------------------

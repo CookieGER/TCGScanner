@@ -7,7 +7,7 @@ const url = p => new URL(p, import.meta.url).href;
 // Je Spiel ein eigenes Verzeichnis. data hochzählen, wenn sich dessen Dateien ändern. images: Anfang der Bildadressen,
 // name: Feld mit dem Kartennamen. compare: Vergleichsbilder dürfen geladen und Pixel für Pixel verglichen werden.
 const GAMES = {
-  pokemon: { path: 'data/', data: '?v=6', images: 'https://assets.tcgdex.net/', size: '/low.webp', texts: true, name: [0.13, 0.025, 0.62, 0.085], compare: true },
+  pokemon: { path: 'data/', data: '?v=7', images: 'https://assets.tcgdex.net/', size: '/low.webp', texts: true, name: [0.13, 0.025, 0.62, 0.085], compare: true },
   // Der Name steht mit seinem Zusatz in zwei Zeilen unter dem Motiv, die Nummer nennt auch Sprache und Set: 42/204 • DE • 7.
   lorcana: { path: 'data/lorcana/', data: '?v=1', images: 'https://api.lorcana.ravensburger.com/images/', size: '', name: [0.03, 0.53, 0.94, 0.1], line: [0.02, 0.936, 0.34, 0.054], light: true, compare: false,
     // Orte sind quer bedruckt.
@@ -213,7 +213,7 @@ export class Scanner {
     this.images ||= [...this.meta.cards, ...this.meta.ja.filter(c => c.im)].map(c => c.im || c.ie); return this.images[row];
   }
   // Sprache auf dem Vergleichsbild.
-  pictureLang(row) { const im = this.image(row); return this.game.pictures || (im.startsWith('pkm:') ? im.startsWith('pkm:en-') ? 'en' : 'de' : im.slice(0, 2)); }
+  pictureLang(row) { const im = this.image(row); return this.game.pictures || (im.startsWith('pkm:') ? im.match(/^pkm:(en|ja)-/)?.[1] || 'de' : im.slice(0, 2)); }
   // Bildadresse, wie sie auch in der Datenbank steht.
   stored(card) { return !card.im ? null : card.im.startsWith?.('pkm:') ? card.im : this.game.stored ? this.game.stored + (typeof card.im === 'number' || card.o ? card.im : uuid(card.im)) : this.game.images + card.im; }
   // Bilder mit „pkm:“ liegen in der eigenen Ablage, weil TCGdex sie nicht hat (Promos).
@@ -387,6 +387,15 @@ export class Scanner {
     if (lang === this.lang) return card;
     const p = this.pools[lang] ||= this.pool(lang);
     return p.cards.find(c => c.id === card.id && c.o === card.o) || p.rest.find(c => c.id === card.id) || null;
+  }
+
+  // Dieselbe Karte in einer anderen Sprache, soweit es sich sagen lässt: erst gleiche Karte, dann gleiches Motiv, dann gleicher Name.
+  // Japanische Karten haben eigene Nummern, deshalb gibt es dort meist mehrere Möglichkeiten.
+  versions(card, lang, top = 9) {
+    const p = this.pools[lang] ||= this.pool(lang), key = t => t && nameKey(t.replace(/-(?=(ex|gx|v|vmax|vstar)$)/i, ' ')), names = c => [c.n, ...c.t].map(key).filter(Boolean);
+    const rows = new Set(card.v || []), known = new Set(names(card)), out = [];
+    for (const c of [...p.cards, ...p.rest]) { const near = c.id === card.id ? 0 : c.v?.some(row => rows.has(row)) ? 1 : names(c).some(n => known.has(n)) ? 2 : 3; if (near < 3) out.push([near, c]); }
+    return out.sort((a, b) => a[0] - b[0] || !!b[1].im - !!a[1].im).slice(0, top).map(([, c]) => ({ card: c, set: p.sets[c.s] }));
   }
 
   // Liefert Treffer, sicherster zuerst. sure = Nummer und zusätzlich Bild oder Name nennen dieselbe Karte.
