@@ -243,7 +243,10 @@ details .pair{margin-bottom:12px}
   #binder{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));align-items:start}#binder section.wide{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px 18px;align-items:start}#binder section h2{grid-column:1/-1}
   #results,#hits-list{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
   #sets section,#sets .sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 28px}#sets h2{grid-column:1/-1}
-  #value-tile{flex:0 1 420px}.top{justify-content:space-between}#scopes,#swap-scopes,#bar,.langs,.games,#set-mode,#set-tile,#have,#query,.notice{max-width:560px}
+  /* Suche: Umschalter und Feld teilen sich eine Zeile, ebenso Suche und Filter im Set */
+  #app>#view-search:where(:has(>#search-what:not([hidden]))){grid-template-columns:repeat(2,minmax(0,1fr))}#view-search>*{grid-column:1/-1}#search-what:not([hidden]){grid-column:1}#search-what:not([hidden])~#query{grid-column:2}
+  #app>#view-search:where(:has(>#set-tile:not([hidden]))){grid-template-columns:repeat(2,minmax(0,1fr))}#set-tile:not([hidden])~#query{grid-column:1}#set-tile:not([hidden])~#have{grid-column:2}
+  #set-mode{width:auto;justify-self:start}#sealed-own,#sealed-results{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}#sealed-own>p:first-child{grid-column:1/-1}
   #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
   #tabs{grid-template-columns:repeat(5,112px);justify-content:center}#view-profile{max-width:560px!important}
 }
@@ -308,7 +311,7 @@ details .pair{margin-bottom:12px}
 #deal-pick .bar{align-items:center}#deal-picked{flex:1 1 auto}
 
 /* Kalender für neue Sets */
-.next-set{display:grid;gap:2px;width:100%;max-width:560px;padding:12px 16px 14px;border-radius:16px;background:var(--pocket);text-align:left}.next-set b{font:700 20px/1.25 var(--display)}
+.next-set{display:grid;gap:2px;width:100%;padding:12px 16px 14px;border-radius:16px;background:var(--pocket);text-align:left}.next-set b{font:700 20px/1.25 var(--display)}
 #calendar-list,#calendar-list section{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}#calendar-list{gap:22px}#calendar-list h3{margin:0}
 .release{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;min-height:64px;padding:8px 14px 8px 8px;border-radius:12px;background:var(--pocket);text-align:left}
 .release .day{grid-row:1/3;display:grid;justify-items:center;padding:5px 0;border-radius:8px;background:var(--page);font-size:13px;line-height:1.2}.release .day b{font:700 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
@@ -318,7 +321,7 @@ details .pair{margin-bottom:12px}
 .button{display:grid;place-items:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--raised);color:var(--ink);text-align:center;text-decoration:none}
 #share-url{text-overflow:ellipsis}
 #shown-head{display:grid;gap:4px}#shown-head p{font-size:17px}
-#shown-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;max-width:560px}
+#shown-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #shown-image{width:min(100%,46dvh*63/88);margin:auto}#shown-image .face{border-radius:12px}#card-facts dd{font-size:16px;overflow-wrap:anywhere}
 #shown-foot{display:grid;gap:4px;padding-top:10px;font-size:13px}#shown-prices:empty{display:none}
 
@@ -424,7 +427,6 @@ details .pair{margin-bottom:12px}
 .art img.display{top:52%;height:34%}.art img.trainer{top:42%;height:42%}.art img.box,.art img.case{left:15%;width:58%;top:38%}.art img.deck{left:28%;width:36%;top:40%;height:30%}.art img.booster{left:29%;width:42%;top:26%}.art img.case{top:52%;height:28%}.art img.blister{left:28%;width:44%}
 #sealed-head{display:grid;grid-template-columns:34% minmax(0,1fr);gap:16px;align-items:start}#sealed-owned:empty,#sealed-original:empty{display:none}
 .segments.scroll{display:flex;overflow-x:auto;scrollbar-width:none}.segments.scroll::-webkit-scrollbar{display:none}.segments.scroll button{flex:1 0 auto;padding-inline:12px;border-radius:11px;white-space:nowrap}
-@media(min-width:700px){#search-what,#sealed-kinds,#sealed-own,#sealed-find{max-width:560px}}
 
 /* Punktezähler: Jede Seite ist zweigeteilt, links weniger, rechts mehr. Alles übrige liegt darüber. */
 .pill{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:22px;background:var(--pocket);font-weight:600;font-size:16px}.pill svg{width:22px;height:22px;color:var(--accent)}
