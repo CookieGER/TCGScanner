@@ -144,6 +144,7 @@ Yu-Gi-Oh!:
 - Eine Karte kann in mehreren Ordnern liegen. Ordner gelten für den ganzen Eintrag. Wer Exemplare trennen will, legt einen zweiten Eintrag an. Beim Hinzufügen werden nur Einträge mit gleichen Angaben und gleichen Ordnern zusammengezählt.
 - Die Tauschliste ist eine Zahl am Eintrag (`trade_quantity`), nie größer als die Anzahl.
 - Vormerken ändert nie die Anzahl. Es geht im Eintrag selbst, nach „Auswählen“ über „Zum Tausch“ und beim Öffnen einer vorhandenen Karte aus Suche, Set oder Scanner (Bereich „Schon in deiner Sammlung“, speichert sofort).
+- Die Ansicht (`layout` in `app.js`: Raster, Liste, Nur Bilder) gilt für Karten, Ordner, Wünsche und „Abzugeben“ und bleibt auf dem Gerät gespeichert. Zeilen und Bilder sind auch `.pocket`, damit Auswahl und Tasten gleich arbeiten.
 - Gelöscht wird einzeln oder nach „Auswählen“ gesammelt (`removeItems` in `app.js`), immer ganze Einträge. Bei mehreren fragt die App nach. „Rückgängig“ setzt die gelöschten Zeilen samt Ordnern wieder ein, Herzen von Freunden kommen nicht zurück.
 - Ein Wunsch gilt für eine bestimmte Ausführung oder für alle. Er verschwindet, sobald eine passende Karte in die Sammlung kommt.
 

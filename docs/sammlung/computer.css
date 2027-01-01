@@ -33,7 +33,8 @@ input,select,button{min-height:42px}
 #binder,#binder section,#binder section.wide{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}#binder section{grid-column:1/-1}#binder .page{display:contents}
 #results{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;padding:0;background:none}
 #binder .pocket,#results .pocket{padding:8px 8px 10px;border-radius:10px;font-size:14px;transition:background .12s,translate .12s}#binder .face,#results .face{border-radius:7px}
-#binder .pocket{content-visibility:auto;contain-intrinsic-height:auto 290px}
+#binder .pocket{content-visibility:auto;contain-intrinsic-height:auto 290px}#binder.as-list .page{content-visibility:visible}#binder.as-list .row{contain-intrinsic-height:auto 78px}#binder.as-list .row:hover{translate:none}
+#binder.as-pics,#binder.as-pics section,#binder.as-pics section.wide{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}#binder.as-pics .pic{contain-intrinsic-height:auto 130px}
 .pocket:hover,.folder:hover,.product:hover,.menu button:hover,.mover:hover{background:var(--raised)}#binder .pocket:hover,#results .pocket:hover{translate:0 -2px}
 .pocket.current{background:var(--raised);box-shadow:0 0 0 2px var(--accent)}
 #folders,#decks,#binders{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}

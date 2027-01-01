@@ -13,7 +13,7 @@ import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=3';
 import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=57';
+import { initVersions } from './versionen.js?v=58';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
@@ -80,6 +80,8 @@ try { sortBy = localStorage.getItem('sortierung') || 'new'; } catch { /* private
 // --- Spiel und Sprache der Karten für Suche und Scanner ----------------------
 
 const remembered = (key, known, otherwise) => { try { const v = localStorage.getItem(key); return known[v] ? v : otherwise; } catch { return otherwise; } };
+const LAYOUTS = { grid: 'Raster', list: 'Liste', pics: 'Nur Bilder' };
+let layout = remembered('sammlung-ansicht', LAYOUTS, 'grid');   // So zeigt die Sammlung ihre Karten
 let game = remembered('karten-spiel', GAMES, 'pokemon'), lang = remembered('karten-sprache', LANGS, 'de');
 const gameArg = () => game === 'pokemon' ? {} : { p_game: game };   // Pokémon ist die Vorgabe der Datenbank
 const example = () => `z. B. ${GAMES[game].examples[lang].split(' ').at(-1)}`;
@@ -363,7 +365,7 @@ const SORT = {
   new: (a, b) => b.created_at.localeCompare(a.created_at),
   value: (a, b) => (b.price ?? -1) * b.quantity - (a.price ?? -1) * a.quantity,
   name: (a, b) => collator.compare(title(a), title(b)),
-  set: (a, b) => (b.release_date || '').localeCompare(a.release_date || '') || collator.compare(a.set_id, b.set_id) || (a.sort_number ?? 1e9) - (b.sort_number ?? 1e9) || collator.compare(a.number, b.number),
+  set: (a, b) => (b.release_date || '').localeCompare(a.release_date || '') || collator.compare(a.set_id, b.set_id) || a.lang.localeCompare(b.lang) || (a.sort_number ?? 1e9) - (b.sort_number ?? 1e9) || collator.compare(a.number, b.number),
   dex: (a, b) => (a.dex_ids[0] ?? 1e9) - (b.dex_ids[0] ?? 1e9) || collator.compare(title(a), title(b)),
 };
 const sameCard = i => `${i.card_id} ${i.variant_key} ${i.lang}`;
@@ -411,7 +413,8 @@ function drawCollection() {
   $('bar').hidden = !kinds && !source.length; $('tools').hidden = $('summary').hidden = !source.length;
   $('found').hidden = !source.length || !active && !wanted.length; $('filtered').textContent = shown.length ? worth(shown) : 'Keine Karte passt dazu.';
 
-  const groups = [];
+  drawLayout();
+  const groups = [], size = { grid: 9, list: 12, pics: 30 }[layout];
   for (const i of shown) {
     const title = sortBy === 'set' ? setName(i) : '';
     if (!groups.length || groups.at(-1).title !== title) groups.push({ title, list: [] });
@@ -419,7 +422,7 @@ function drawCollection() {
   }
   $('binder').replaceChildren(...groups.flatMap(g => {
     const pages = [];
-    for (let n = 0; n < g.list.length; n += 9) pages.push(binderPage(g.list.slice(n, n + 9)));
+    for (let n = 0; n < g.list.length; n += size) pages.push(binderPage(g.list.slice(n, n + size)));
     return g.title ? [el('section', pages.length > 1 ? 'wide' : '', el('h2', '', g.title), ...pages)] : pages;
   }));
   fillNear();
@@ -429,7 +432,7 @@ function drawCollection() {
 const wide = matchMedia($('computer').media), unfilled = new Map();
 const filler = new IntersectionObserver(seen => { for (const s of seen) if (s.isIntersecting) fillPage(s.target); }, { rootMargin: '1500px 0px' });
 function binderPage(list) {
-  const p = el('div', 'page'); p.style.setProperty('--rows', Math.ceil(list.length / 3));
+  const p = el('div', 'page'); p.style.setProperty('--rows', Math.ceil(list.length / { grid: 3, list: 1, pics: innerWidth < 700 ? 5 : 10 }[layout]));
   if (wide.matches) p.append(...list.map(binderPocket)); else { p.classList.add('wait'); unfilled.set(p, list); filler.observe(p); }
   return p;
 }
@@ -441,6 +444,7 @@ function fillPage(p) {
 function fillNear() {
   for (const p of [...unfilled.keys()]) if (!p.isConnected) { unfilled.delete(p); filler.unobserve(p); }
   const first = $('binder').querySelector('.page'); if (!first || !unfilled.size) return;
+  first.style.contentVisibility = 'visible';   // Sonst lässt sich die Höhe vor dem ersten Zeichnen nicht messen
   fillPage(first); const row = first.firstChild.offsetHeight; if (row) $('binder').style.setProperty('--row', `${row}px`);
   for (const [p] of [...unfilled]) { const r = p.getBoundingClientRect(); if (r.height && r.bottom > -300 && r.top < innerHeight + 300) fillPage(p); }
 }
@@ -458,13 +462,41 @@ function matches(i, wanted) {
   return wanted.every(w => texts.get(i).includes(w));
 }
 function binderPocket(i) {
-  const n = order.units(i), b = pocket(i, n > 1 ? n : 0, ['Normal', ''].includes(variantName(i)) ? numberOf(i) : variantName(i), i.price,
-    () => order.picking ? order.toggle(i, b) : i.wish ? openCard(i, null, i) : openCard(i, i));
+  const n = order.units(i), open = () => order.picking ? order.toggle(i, b) : i.wish ? openCard(i, null, i) : openCard(i, i);
+  const b = layout === 'list' ? listRow(i, n, open) : layout === 'pics' ? listPicture(i, n, open) : pocket(i, n > 1 ? n : 0, ['Normal', ''].includes(variantName(i)) ? numberOf(i) : variantName(i), i.price, open);
   if (order.picking) b.setAttribute('aria-pressed', String(order.isPicked(i)));
+  if (layout === 'pics') return b;
   if (i.wish) friends.mark(b, i);
   if (i.wish && i.max_price != null) b.append(el('span', order.met(i) ? 'target met' : 'target', `${order.met(i) ? 'Erreicht: ' : 'bis '}${money(i.max_price)}`));
   return b;
 }
+// Dieselbe Karte als Zeile. Die Klasse pocket bleibt, damit Auswählen, Markierung und Pfeiltasten genauso arbeiten.
+function listRow(i, n, onclick) {
+  const kind = el('span', 'kind'), variant = variantName(i); kind.innerHTML = flag(i.lang);
+  kind.append(el('span', '', [i.lang.toUpperCase(), i.condition, i.wish && !i.variant_key ? '' : variant].filter(Boolean).join(', ')));
+  const b = el('button', 'pocket row', face(i), el('span', 'name', title(i)), el('span', 'where', `${setName(i)} ${numberOf(i)}`), kind, el('span', 'price', money(i.price)), el('span', 'amount', n > 1 ? `${n}×` : ''));
+  b.type = 'button'; b.dataset.card = i.card_id; b.dataset.cardLang = i.lang; b.onclick = onclick; return b;
+}
+// Nur das Bild, dazu die Anzahl ab zwei Exemplaren. Name und Nummer hört man mit VoiceOver.
+function listPicture(i, n, onclick) {
+  const b = el('button', 'pocket pic', face(i), ...(n > 1 ? [badge(n)] : [])); b.setAttribute('aria-label', `${title(i)}, ${setName(i)} ${numberOf(i)}${foreign(i)}${n > 1 ? `, ${n} Exemplare` : ''}`);
+  b.type = 'button'; b.dataset.card = i.card_id; b.dataset.cardLang = i.lang; b.onclick = onclick; return b;
+}
+function drawLayout() {
+  $('binder').classList.toggle('as-list', layout === 'list'); $('binder').classList.toggle('as-pics', layout === 'pics');
+  for (const b of $('layouts').children) { const on = b.dataset.layout === layout; b.setAttribute('aria-pressed', String(on)); if (on) $('layout').firstElementChild.replaceWith(b.firstElementChild.cloneNode(true)); }
+  $('layout').setAttribute('aria-label', `Ansicht: ${LAYOUTS[layout]}`);
+}
+// Die kleine Auswahl steht unter ihrem Symbol und schließt beim Scrollen oder mit einem Tipp daneben.
+$('layouts').addEventListener('toggle', e => {
+  const open = e.newState === 'open'; $('layout').setAttribute('aria-expanded', String(open)); if (!open) return;
+  const r = $('layout').getBoundingClientRect(); $('layouts').style.top = `${r.bottom + 6}px`; $('layouts').style.right = `${Math.max(8, document.documentElement.clientWidth - r.right)}px`;
+});
+addEventListener('scroll', () => { if ($('layouts').matches(':popover-open')) $('layouts').hidePopover(); }, { passive: true });
+$('layouts').onclick = e => {
+  const next = e.target.closest('[data-layout]')?.dataset.layout; if (!next) return;
+  layout = next; $('binder').style.removeProperty('--row'); try { localStorage.setItem('sammlung-ansicht', layout); } catch { /* privater Modus */ } $('layouts').hidePopover(); $('layout').focus({ preventScroll: true }); drawCollection();
+};
 function fillFilter(id, all, options) {
   const chosen = $(id).value;
   $(id).replaceChildren(new Option(all, ''), ...[...options].sort((a, b) => collator.compare(a[1], b[1])).map(([v, n]) => new Option(n, v)));
