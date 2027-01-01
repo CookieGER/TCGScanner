@@ -4,7 +4,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
 import { FINISH, numberOf, pictureUrl } from './spiele.js?v=6';
 import { stampName } from './stempel.js?v=1';
 import { initSheets } from './fenster.js?v=4';
-import { initZoom } from './gross.js?v=1';
+import { initZoom } from './gross.js?v=2';
 
 const $ = id => document.getElementById(id);
 const CONDITIONS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };

@@ -1,6 +1,9 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.41', date: '2027-01-01', title: 'Karten neigen', news: [
+    'Ziehst du mit dem Finger über eine vergrößerte Karte, neigt sie sich, und ein Glanz wandert mit.',
+    'Bei gewöhnlichen Pokémon-Karten ab „Karmesin & Purpur“ schimmert bei Holo das Bild und bei Reverse Holo der Rest der Karte. Alle anderen Karten zeigen einen Lichtreflex.'] },
   { version: '1.40', date: '2027-01-01', title: 'Mehr Platz fürs Tauschen', news: [
     'Unten gibt es jetzt „Tauschen“ mit deinen Wünschen, den Karten zum Abgeben und deinen Freunden. Der Tauschrechner steht dort immer oben.',
     'Unter „Freunde“ siehst du auf einen Blick, wie viele Karten für dich und von dir passen. Auch Freundschaftsanfragen erscheinen dort.',
