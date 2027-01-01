@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=53">
-<link rel="stylesheet" id="computer" href="computer.css?v=7" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
+<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" id="computer" href="computer.css?v=8" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
 <main id="login" hidden>
@@ -152,6 +152,7 @@
     <button id="pick-all">Alle</button>
     <button id="pick-done">Fertig</button>
     <button id="pick-sort">Einsortieren</button>
+    <button id="pick-delete">Löschen</button>
     <button id="pick-trade" class="primary">Zum Tausch</button>
   </div>
 </div>
@@ -230,11 +231,10 @@
     <header class="top"><h2 id="card-name"></h2><button type="button" class="plain" data-close>Schließen</button></header>
     <button id="card-other" type="button" hidden>Das ist eine andere Karte</button>
     <div id="card-head"><button type="button" id="card-image" aria-label="Kartenbild vergrößern"></button>
-      <div><p id="card-set"></p><p id="card-artist" class="quiet" hidden></p><dl id="card-prices"></dl><p id="card-owned"></p></div>
+      <div><p id="card-set"></p><p id="card-artist" class="quiet" hidden></p><dl id="card-prices"></dl><label id="card-lang-row">Sprache<span id="card-lang-shown" aria-hidden="true"></span><select id="card-lang"></select></label><p id="card-owned"></p></div>
     </div>
     <section id="card-have" aria-labelledby="card-have-title" hidden><h3 id="card-have-title">Schon in deiner Sammlung</h3><p class="quiet fine">Wie viele davon zum Tausch? Wird sofort gespeichert.</p><div id="card-have-list"></div></section>
     <div id="card-friends"></div>
-    <label id="card-lang-row">Sprache<select id="card-lang"></select></label>
     <fieldset id="variants"><legend>Ausführung</legend><div></div></fieldset>
     <div class="pair">
       <div><span id="qty-label">Anzahl</span><div class="stepper" role="group" aria-labelledby="qty-label">
@@ -734,6 +734,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=64"></script>
+<script type="module" src="app.js?v=65"></script>
 </body>
 </html>

@@ -156,7 +156,7 @@ h1 .switch{min-height:44px;font:inherit;letter-spacing:inherit}
 h3{font:600 18px/1.3 var(--display);color:var(--ink);margin:6px 0 0}.stack.tight h3{font-size:15px;color:var(--quiet)}
 .variant input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
 #pick-bar{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--cover);border-top:1px solid #33446c;padding:6px var(--edge) max(6px,env(safe-area-inset-bottom));font-size:15px}
-#pick-bar button{width:auto;padding-inline:12px}#pick-count{flex:1 0 40%}#pick-sort,#pick-trade{flex:1 1 40%}
+#pick-bar button{width:auto;padding-inline:12px}#pick-count{flex:1 0 40%}#pick-sort,#pick-trade{flex:1 1 auto}#pick-delete{color:var(--bad)}#assign p{margin:0}#assign .delete{background:var(--bad);color:var(--on-accent);font-weight:700}@media(max-width:350px){#pick-bar button{padding-inline:8px;font-size:15px}#pick-delete{order:-1}#pick-count{order:-2;flex-basis:auto}}
 #app:has(#pick-bar:not([hidden]))>main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}body:has(#pick-bar:not([hidden])) #toast{bottom:calc(124px + env(safe-area-inset-bottom))}
 
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--cover);border-top:1px solid #33446c;padding:6px 10px max(6px,env(safe-area-inset-bottom))}
@@ -179,6 +179,10 @@ dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:
 .top h2{padding-top:8px}
 #card-head{display:grid;grid-template-columns:38% minmax(0,1fr);gap:16px}#card-image .face{border-radius:9px}
 #card-head>div:last-child{display:grid;gap:10px;align-content:start}#card-artist{font-size:15px;overflow-wrap:anywhere}#card-artist .plain{min-height:44px;margin-block:-12px;padding:0;font-size:inherit;text-align:left}
+/* Sprache klein neben dem Bild. Die Auswahl liegt unsichtbar über der ganzen Zeile, so bleibt sie gut zu treffen. */
+#card-lang-row{position:relative;display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-block:-6px;cursor:pointer}#card-lang{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#card-lang-shown{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 8px 0 10px;border-radius:17px;background:var(--raised);color:var(--ink);font-weight:600}#card-lang-shown svg{width:16px;height:16px}#card-lang-shown .flag-of{width:21px;height:15px;border-radius:3px;stroke:none}#card-lang-shown .flag-of path[stroke]{stroke-linecap:butt}
+#card-lang-row:focus-within{outline:3px solid var(--accent);outline-offset:2px;border-radius:12px}.tapped #card-lang-row:focus-within{outline:none}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:15px}dt{color:var(--quiet)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}dd.big{font:700 20px/1.2 var(--display)}
 /* Eine Karte oder ein Set lädt noch: graue Flächen in der späteren Größe. */
 .pocket.waiting .face,.loading #variants .variant{animation:waiting 1.4s ease-in-out infinite alternate}@keyframes waiting{to{opacity:.55}}

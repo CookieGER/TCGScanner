@@ -1,6 +1,11 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.54', date: '2027-01-01', title: 'Mehrere Karten löschen', news: [
+    'Nach „Auswählen“ in der Sammlung löschst du mehrere Karten auf einmal. Die App nennt vorher die Anzahl, und danach kannst du es kurz rückgängig machen.',
+    'In einem Ordner oder auf der Tauschliste kannst du stattdessen nur dort herausnehmen.',
+    'Die Sprache einer Karte steht jetzt klein mit Fahne neben dem Bild, zum Beispiel „DE“. Ein Tipp darauf ändert sie.',
+    'Am Computer sind die kurzen Hinweise am unteren Rand wieder zu sehen, auch „Rückgängig“.'] },
   { version: '1.53', date: '2027-01-01', title: 'Schärfe-Check für Binderseiten', news: [
     'Beim Fotografieren einer Binderseite prüft die App, ob das Bild scharf ist. Wenn nicht, macht sie kurz selbst weitere Bilder.',
     'Wird keines scharf, kannst du neu fotografieren oder trotzdem weitermachen.'] },
