@@ -250,6 +250,7 @@ Das Cover (`cover.js`) besteht aus einer Farbe und höchstens einem Motiv: Karte
 
 - Die Sicherungsdatei (JSON) enthält Karten, versiegelte Produkte, Ordner, Decks, Wunsch- und Tauschliste. Die Tabelle für Excel ist nur zum Ansehen und Weitergeben gedacht.
 - Der tägliche Lauf legt geänderte Sammlungen in `collection_backups` ab: 30 Tage lang jeden Stand, danach ein Jahr lang einen pro Monat. Das hilft bei Versehen, aber nicht, wenn die Datenbank selbst verloren geht. Dafür ist die Datei da.
+- `docs/sammlung/markt.js` liest Käufe aus Cardmarket: die Datei je Bestellung (`ArticlesFromShipment….csv`, auch mehrere) über die Produktnummer, kopierten Text wie eine Wants-Liste über Set und Nummer oder „(V.1) (Erweiterung)“. Die Vorschau fragt je Karte nach der Anzahl. Noch nicht Angekommenes liegt im Ordner „Unterwegs“, `ordnung.js` löst ihn auf.
 - Wiederherstellen und Import laufen über `collection_load`, ganz oder gar nicht. Vorher entsteht immer eine Sicherung.
 - Die Spalten von Collectr und TCGplayer sind bekannt. Bei anderen Apps werden sie am Namen erkannt oder von Hand zugeordnet. Abweichende Setnamen stehen in `ALIAS`.
 - Bewertungen wie PSA 9 landen in der Notiz, andere Spiele und versiegelte Produkte werden beim CSV-Import übersprungen und aufgelistet.
@@ -281,6 +282,8 @@ Im Scanner gibt es neben „Karte“ den Modus „Binderseite“ (`docs/sammlung
 Bei Magic teilen sich viele Drucke ein Motiv und damit eine Zeile im Verzeichnis. Den Druck bestimmen Nummer und Setkürzel unten links, sonst wählt man ihn aus. Bei Yu-Gi-Oh! ist es ebenso, dort steht die Nummer unter dem Bild (`LOB-DE005`). Die Seltenheit erkennt der Scanner nicht.
 
 Bei Lorcana gibt es kein Vergleichsbild. Dort entscheiden der gelesene Name und der Abstand zum zweitbesten Treffer, es bleiben also mehr Karten zum Bestätigen.
+
+Von Hand sucht `search` in `scanner.js` nach Name, Nummer, Setname oder aufgedrucktem Kürzel („Geowaz JTG“). Die Kürzel kommen aus der Tabelle `sets` (`abbreviation`).
 
 Übernommen werden nur sichere und von Hand bestätigte Karten. `addMany` in `app.js` lässt sich nach einem Verbindungsfehler wiederholen, ohne doppelt zu zählen. Ohne Netz fehlen die Vergleichsbilder, sofern sie nicht schon auf dem Gerät liegen, dann muss man mehr Karten bestätigen.
 

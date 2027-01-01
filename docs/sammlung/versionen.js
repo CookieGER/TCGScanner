@@ -1,6 +1,13 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.52', date: '2027-01-01', title: 'Beim Prüfen nach Setkürzel suchen', news: [
+    'Bei „Welche Karte ist es?“ kannst du jetzt auch das Kürzel eintippen, das auf der Karte steht, zum Beispiel „Geowaz JTG“ oder „JTG 81“. Die Reihenfolge ist egal.'] },
+  { version: '1.51', date: '2027-01-01', title: 'Karten aus Cardmarket übernehmen', news: [
+    'Unter „Import und Sicherung“ liest die App die Datei einer Cardmarket-Bestellung ein, mit Zustand, Sprache und Kaufpreis. Mehrere Bestellungen gehen auf einmal.',
+    'Auch eine Wantliste geht: bei Cardmarket kopieren und unter „Liste von Cardmarket einfügen“ einsetzen.',
+    'Vor dem Import wählst du je Karte, wie viele in deine Sammlung kommen. Das hilft, wenn ihr zusammen bestellt habt.',
+    'Was noch nicht angekommen ist, kommt auf Wunsch in den Ordner „Unterwegs“. Ein Tipp auf „Alles angekommen“ löst ihn auf. Passende Wünsche werden erledigt.'] },
   { version: '1.50', date: '2027-01-01', title: 'Sprache einer Karte ändern', news: [
     'In jeder Karte deiner Sammlung lässt sich unter „Sprache“ jetzt auch zwischen Japanisch und Deutsch oder Englisch wechseln.',
     'Japanische Karten haben eigene Nummern. Die App schlägt deshalb passende Karten vor, und du tippst auf die richtige.',

@@ -1,8 +1,8 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1';
-import { initScan } from './scan.js?v=21';
+import { initScan } from './scan.js?v=22';
 import { initTrend } from './verlauf.js?v=10';
-import { initOrder } from './ordnung.js?v=21';
-import { initBackup } from './sicherung.js?v=14';
+import { initOrder } from './ordnung.js?v=22';
+import { initBackup } from './sicherung.js?v=15';
 import { initFriends } from './freunde.js?v=18';
 import { initDeal } from './tausch.js?v=8';
 import { initTrades } from './abschluss.js?v=1';
@@ -13,7 +13,7 @@ import { initSheets } from './fenster.js?v=4';
 import { initZoom } from './gross.js?v=3';
 import { foilOf } from './neigen.js?v=2';
 import { clearStand, initDevice, readSet, readStand, saveSet, saveStand } from './geraet.js?v=2';
-import { initVersions } from './versionen.js?v=53';
+import { initVersions } from './versionen.js?v=55';
 import { initCalendar } from './kalender.js?v=7';
 import { initDecks } from './decks.js?v=11';
 import { initCounter } from './zaehler.js?v=2';
@@ -1056,7 +1056,7 @@ const alarm = initAlarm({
   get db() { return db; }, items: () => items, userId: () => user?.id, el, check, message, money, toast, face, openCard, variantName, numberOf, title, foreign,
 });
 const scan = initScan({
-  openCard, pocket, el, ownedCount, numberOf, language: () => lang, game: () => game, playing: () => playable().length > 1 && GAMES[game].name, askGame: () => chooseGame('scan'), userId: () => user?.id, cards, message, variantName, lookup, addMany,
+  sets: () => sets, openCard, pocket, el, ownedCount, numberOf, language: () => lang, game: () => game, playing: () => playable().length > 1 && GAMES[game].name, askGame: () => chooseGame('scan'), userId: () => user?.id, cards, message, variantName, lookup, addMany,
   folders: () => order.ready ? order.folderList() : [], openFolder: () => order.folderList().some(f => f.id === order.scope) ? order.scope : '',
 });
 const chooseCounterpart = initCounterpart({
