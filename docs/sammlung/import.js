@@ -53,7 +53,7 @@ export const FIELDS = {
   watch: ['Beobachtet', 'watchlist', 'wishlist', 'wunschliste'],
 };
 const plain = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
-const words = t => plain(t).replace(/['’`.]/g, '').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const words = t => plain(t).replace(/['’`.]/g, '').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 export function guessColumns(header) {
   const keys = header.map(h => words(h.replace(/\([^)]*\)/g, ''))), found = {};
@@ -64,25 +64,25 @@ export function guessColumns(header) {
   return found;
 }
 
-const CONDITIONS = {
+export const CONDITIONS = {
   mint: 'MT', 'gem mint': 'MT', mt: 'MT', m: 'MT', 'near mint': 'NM', nm: 'NM', 'near mint or better': 'NM', excellent: 'EX', ex: 'EX', good: 'GD', gd: 'GD',
   'light played': 'LP', lp: 'LP', played: 'PL', pl: 'PL', poor: 'PO', po: 'PO',
   // Die amerikanische Skala ist gröber, hier die übliche Entsprechung bei Cardmarket.
   'lightly played': 'EX', 'slightly played': 'EX', sp: 'EX', 'moderately played': 'GD', mp: 'GD', 'heavily played': 'PL', hp: 'PL', damaged: 'PO', dmg: 'PO', dm: 'PO', d: 'PO',
 };
-const LANGS = {
+export const LANGS = {
   de: 'de', ger: 'de', deu: 'de', german: 'de', deutsch: 'de', en: 'en', eng: 'en', english: 'en', englisch: 'en',
   ja: 'ja', jp: 'ja', jpn: 'ja', japanese: 'ja', japanisch: 'ja',
 };
-const yes = t => /^(1|true|yes|ja|x|y)$/i.test(t);
+export const yes = t => /^(1|true|yes|ja|x|y)$/i.test(t);
 
-function toCents(t) {
+export function toCents(t) {
   t = (t || '').replace(/[^\d.,-]/g, ''); if (!t || t.startsWith('-')) return null;
   if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) t = t.replaceAll(',', '');
   else if (t.includes(',')) t = t.replaceAll('.', '').replace(',', '.');
   const n = Math.round(parseFloat(t) * 100); return n > 0 && n < 1e9 ? n : null;   // 0 heißt bei Collectr: nicht eingetragen
 }
-function toDay(t) {
+export function toDay(t) {
   let m = (t || '').match(/^(\d{4})-(\d{2})-(\d{2})/), y, mo, d;
   if (m) [, y, mo, d] = m.map(Number);
   else if ((m = (t || '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/))) [, d, mo, y] = m.map(Number);
@@ -171,7 +171,7 @@ export function setFinder(sets) {
 
 // --- Karte finden ------------------------------------------------------------
 
-const numberKey = t => plain(t).split('/')[0].replace(/[^a-z0-9?!]/g, '').replace(/(^|[a-z])0+(?=\d)/g, '$1');
+export const numberKey = t => plain(t).split('/')[0].replace(/[^a-z0-9?!]/g, '').replace(/(^|[a-z])0+(?=\d)/g, '$1');
 const totalOf = t => { const m = t.match(/\/\s*0*(\d+)\s*$/); return m ? Number(m[1]) : null; };
 const nameKey = t => words(t.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s[-–]\s.*$/, ' ').replace(/[a-z]{0,5}\d+\/[a-z]{0,5}\d+/gi, ' ')).split(' ').filter(Boolean);
 export function sameName(a, b) {

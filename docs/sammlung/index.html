@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=53">
 <link rel="stylesheet" id="computer" href="computer.css?v=7" media="(min-width:1000px) and (hover:hover) and (pointer:fine)">
 </head>
 <body>
@@ -53,7 +53,7 @@
     <div id="swap-scopes" class="lines" role="group" aria-label="Ansicht beim Tauschen" hidden>
       <button type="button" data-scope="wish">Wünsche</button><button type="button" data-scope="trade">Abzugeben</button><button type="button" data-scope="friends">Freunde</button>
     </div>
-    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p><button id="folder-artist" type="button" class="plain" hidden>Fehlende Karten zeigen</button></div>
+    <div id="folder-head" hidden><button id="folder-back" type="button" class="plain" aria-label="Zurück zu allen Ordnern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="folder-name-shown"></h2><button id="scope-edit" type="button" class="plain">Bearbeiten</button><p id="folder-rule-shown" class="quiet" hidden></p><button id="folder-artist" type="button" class="plain" hidden>Fehlende Karten zeigen</button><button id="folder-arrived" type="button" hidden>Alles angekommen</button></div>
     <div id="bar" hidden>
       <div id="kinds" role="group" aria-label="Karten oder versiegelte Produkte" hidden><button type="button" data-scope="all">Karten<span></span></button><button type="button" data-scope="sealed">Versiegelt<span></span></button></div>
       <p id="counted" class="quiet"></p>
@@ -204,7 +204,7 @@
 <dialog id="hits" aria-labelledby="hits-title">
   <header class="top"><h2 id="hits-title">Welche Karte ist es?</h2><button type="button" class="plain" id="hits-close" data-close>Neu scannen</button></header>
   <div id="hits-slot" hidden><div id="hits-photo"></div><div><p>Tippe auf die richtige Karte. Ist sie nicht dabei, suche sie.</p><button type="button" id="hits-drop"></button></div></div>
-  <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Glurak 4/102" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
+  <input id="hits-query" type="search" placeholder="Nicht dabei? z. B. Geowaz JTG" aria-label="Andere Karte suchen" autocomplete="off" autocorrect="off" enterkeyhint="search">
   <div id="hits-langs" class="segments" role="group" aria-label="In welcher Sprache suchen?"><button type="button" data-find="">Alle</button><button type="button" data-find="de">Deutsch</button><button type="button" data-find="en">Englisch</button><button type="button" data-find="ja">Japanisch</button></div>
   <button id="hits-game" type="button" class="plain" hidden>Gehört die Karte zu einem anderen Spiel?</button>
   <p id="hits-note" class="quiet" role="status"></p>
@@ -265,6 +265,13 @@
       <button id="save" class="primary"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="twin" aria-labelledby="twin-title">
+  <header class="top"><h2 id="twin-title"></h2><button type="button" class="plain" data-close>Abbrechen</button></header>
+  <input id="twin-query" type="search" placeholder="Nicht dabei? Name, Set oder Nummer" autocomplete="off" autocorrect="off" enterkeyhint="search">
+  <p id="twin-note" class="quiet" role="status"></p>
+  <div id="twin-list" class="page"></div>
 </dialog>
 
 <dialog id="sealed" aria-labelledby="sealed-name">
@@ -677,13 +684,25 @@
     <button id="backup-save" class="primary">Sicherung speichern</button>
     <button id="backup-table">Als Tabelle für Excel speichern</button>
     <h3>Einlesen</h3>
-    <p>Sicherung aus dieser App oder CSV-Datei, etwa aus Collectr oder Sparkl. Du siehst zuerst eine Vorschau.</p>
-    <label id="backup-pick" class="filepick">Datei auswählen<input id="backup-file" type="file"></label>
+    <p>Bestellung von Cardmarket (gern mehrere auf einmal), CSV-Datei, etwa aus Collectr oder Sparkl, oder Sicherung aus dieser App. Du siehst zuerst eine Vorschau.</p>
+    <label id="backup-pick" class="filepick">Datei auswählen<input id="backup-file" type="file" multiple></label>
+    <button id="market-open" type="button">Liste von Cardmarket einfügen</button>
     <p class="error" id="backup-note" role="status"></p>
     <h3>Automatische Sicherungen</h3>
     <p>Jede Nacht nach Änderungen und vor jedem Import. <span id="backup-auto"></span></p>
     <details id="backup-older" hidden><summary>Früheren Stand wiederherstellen</summary><div id="backup-list"></div></details>
   </div>
+</dialog>
+
+<dialog id="market" aria-labelledby="market-title">
+  <form id="market-form" class="stack">
+    <header class="top"><h2 id="market-title">Liste von Cardmarket</h2><button type="button" class="plain" data-close>Abbrechen</button></header>
+    <p>Öffne bei Cardmarket deine Wantliste, kopiere die Karten und füge sie hier ein. Auch der Text einer Bestellung geht.</p>
+    <label>Kopierter Text<textarea id="market-text" rows="9" required autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="1x Pikachu (30C 025)"></textarea></label>
+    <p class="quiet">Hast du schon bestellt, ist die Datei zur Bestellung genauer. Sie enthält auch Zustand, Sprache und Kaufpreis.</p>
+    <p class="error" id="market-error" role="alert"></p>
+    <div class="bar"><button id="market-go" class="primary">Karten suchen</button></div>
+  </form>
 </dialog>
 
 <dialog id="load" aria-labelledby="load-title">
@@ -700,9 +719,13 @@
         <option value="add">Dazuzählen</option></select></label>
       <label class="onoff"><input id="load-prices" type="checkbox" role="switch" checked><span>Kaufpreise als Euro übernehmen</span></label>
       <label class="onoff"><input id="load-folders" type="checkbox" role="switch" checked><span>Ordner anlegen: <span id="load-folders-names"></span></span></label>
+      <label class="onoff"><input id="load-underway" type="checkbox" role="switch"><span>Noch nicht angekommen, in den Ordner „Unterwegs“ legen</span></label>
     </div>
+    <p id="load-wants" class="quiet">Eine Wantliste sagt nicht, was du wirklich gekauft hast. Stelle Karten auf 0, die du nicht bestellt hast. Als Zustand gilt Near Mint.</p>
+    <p id="load-wished" class="quiet"></p>
     <p class="error" id="load-error" role="alert"></p>
     <section id="load-check" class="stack"><h3 id="load-check-title"></h3><div id="load-check-list" class="stack"></div></section>
+    <section id="load-found" class="stack"><header class="part-head"><h3>Erkannte Karten</h3><span><button id="load-all" type="button" class="plain">Alle</button><button id="load-none" type="button" class="plain">Keine</button></span></header><div id="load-found-list" class="stack"></div></section>
     <details id="load-missing"><summary id="load-missing-title"></summary><ul id="load-missing-list"></ul><button id="load-missing-save" type="button">Diese Zeilen als Datei speichern</button></details>
     <details id="load-columns"><summary>Spalten zuordnen</summary><div id="load-fields" class="stack"></div></details>
     <div class="bar"><button id="load-go" class="primary"></button></div>
@@ -711,6 +734,6 @@
 
 <p id="toast" role="status" popover="manual"></p>
 <script src="../vendor/supabase/supabase.js"></script>
-<script type="module" src="app.js?v=61"></script>
+<script type="module" src="app.js?v=64"></script>
 </body>
 </html>

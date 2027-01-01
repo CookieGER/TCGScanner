@@ -1,5 +1,5 @@
 // Kamerabilder und Fotos auf den Ausschnitt zuschneiden, den der Scanner erwartet: Karte plus Rand.
-import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=16';
+import { CARD_W, CARD_H, MARGIN } from './scanner.js?v=17';
 export { MARGIN };
 
 // Startet die Rückkamera. Jeder Start bekommt ein neues Video-Element unter derselben id, also danach neu nachschlagen:

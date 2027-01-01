@@ -409,19 +409,28 @@ export class Scanner {
     return order.map((i, r) => ({ card: this.cards[i], set: this.sets[this.cards[i].s], score: scores[i], number: hit[i], name: names[i], sure: r === 0 && hit[i] && (scores[i] >= scores[first] && (!this.game.codes || scores[i] > 0.5) || names[i] >= 0.8) }));
   }
 
-  // Sucht nach Name, Nummer oder Setname, auch in Karten ohne Vergleichsbild.
-  search(text, top = 30) {
-    const flat = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), words = flat(text).split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
+  // Sucht nach Name, Nummer, Setname oder Setkürzel, auch in Karten ohne Vergleichsbild.
+  // codes: aufgedruckte Kürzel je Set (sv09 → JTG), soweit sie nicht schon im Verzeichnis stehen.
+  search(text, top = 30, codes = new Map()) {
+    const flat = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     this.texts ||= [...this.cards, ...this.rest].map(c => {
       const set = this.sets[c.s], short = c.l.replace(/^0+(?=\d)/, '');
-      return [c, flat(`${c.n} ${c.t.join(' ')} ${set.n} ${set.k || ''}`), set.o ? [c.l, short, `${c.l}/${set.o}`, `${short}/${set.o}`].map(flat) : [flat(c.l), flat(short)]];
+      return [c, flat(`${c.n} ${c.t.join(' ')}`), flat(`${set.n} ${set.k || ''}`), set.o ? [c.l, short, `${c.l}/${set.o}`, `${short}/${set.o}`].map(flat) : [flat(c.l), flat(short)]];
     });
-    const out = [];
-    for (const [card, t, nums] of this.texts) {
-      if (words.every(w => /\d/.test(w) ? nums.includes(w) || t.split(' ').includes(w) : t.includes(w))) { out.push({ card, set: this.sets[card.s], image: !!card.im }); if (out.length >= top) break; }
+    // Teilsets heißen etwa „SIT:TG“, auf der Karte steht nur SIT.
+    const byCode = new Map();
+    for (const id in this.sets) for (const code of new Set([this.sets[id].k || '', codes.get(id) || ''].flatMap(k => [flat(k), flat(k).split(':')[0]]))) if (code) byCode.has(code) ? byCode.get(code).add(id) : byCode.set(code, new Set([id]));
+    // Auf der Karte steht hinter dem Kürzel die Sprache (JTG DE), die grenzt hier nichts ein.
+    const words = flat(text).split(/\s+/).filter((w, i, all) => w && !(i && /^(de|en|jp|ja)$/.test(w) && byCode.has(all[i - 1])));
+    if (!words.length) return [];
+    const sets = words.map(w => byCode.get(w)), coded = sets.some(Boolean), out = [];
+    for (const [card, name, set, nums] of this.texts) {
+      if (!words.every((w, i) => sets[i]?.has(card.s) || (/\d/.test(w) ? nums.includes(w) || name.split(' ').includes(w) || set.split(' ').includes(w) : name.includes(w) || set.includes(w)))) continue;
+      // „Mew“ ist auch das Kürzel von 151: Karten, die so heißen, stehen vor dem übrigen Set.
+      out.push({ hit: { card, set: this.sets[card.s], image: !!card.im }, rank: (coded && words.every(w => name.includes(w)) ? 0 : 2) + !sets.some(s => s?.has(card.s)) });
+      if (!coded && out.length >= top) break;
     }
-    return out;
+    return out.sort((a, b) => a.rank - b.rank).slice(0, top).map(o => o.hit);
   }
 
   // frames: mehrere kurz nacheinander aufgenommene Bilder derselben Karte. Glanz wandert, die Karte bleibt.
