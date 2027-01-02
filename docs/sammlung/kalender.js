@@ -1,5 +1,5 @@
 import { gameId, GAMES } from './spiele.js?v=6';
-import { CHECKED, RELEASES } from './termine.js?v=2';
+import { CHECKED, RELEASES } from './termine.js?v=3';
 
 // Kalender für neue Sets: angekündigte aus termine.js, erschienene aus dem Katalog.
 const RECENT_DAYS = 240;
