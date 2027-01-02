@@ -1,6 +1,8 @@
 // Versionshistorie, die neueste zuerst. Jede sichtbare Änderung an der App bekommt hier einen Eintrag:
 // mittlere Zahl für neue Funktionen, letzte Zahl (1.7.1) für reine Korrekturen.
 export const VERSIONS = [
+  { version: '1.56.1', date: '2027-01-02', title: 'Mehr Termine im Kalender', news: [
+    'Der Kalender für neue Sets zeigt jetzt auch die angekündigten Sets von Magic und Yu-Gi-Oh!.'] },
   { version: '1.56', date: '2027-01-02', title: 'Mehr im Binder', news: [
     'Hast du eine Karte mehrfach, steht die Anzahl im Binder an der Karte.',
     'Unter „Bearbeiten“ legst du je Binder fest, ob nur eine Sprache zählt oder Deutsch und Englisch zusammen. Karten in der anderen Sprache tragen eine kleine Fahne.'] },
